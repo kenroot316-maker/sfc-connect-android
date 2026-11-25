@@ -64,6 +64,8 @@ fun RoleHomeScreen(
         academicViewModel.clear()
         facultyViewModel.clear()
         studentViewModel.clear()
+        parentViewModel.clear()
+        showParentWorkspace = false
         showCommunication = false
         showAcademics = false
         showFacultyWorkspace = false
@@ -71,6 +73,10 @@ fun RoleHomeScreen(
     }
     if (showStudentWorkspace) {
         StudentWorkspaceScreen(viewModel = studentViewModel, onBack = { showStudentWorkspace = false })
+        return
+    }
+    if (showParentWorkspace) {
+        ParentWorkspaceScreen(viewModel = parentViewModel, onBack = { showParentWorkspace = false })
         return
     }
     if (showFacultyWorkspace) {
@@ -116,6 +122,15 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            if (destination == HomeDestination.PARENT) {
+                OutlinedButton(
+                    onClick = { showParentWorkspace = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("My family workspace", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (destination == HomeDestination.STUDENT) {
                 OutlinedButton(
                     onClick = { showStudentWorkspace = true },
@@ -210,6 +225,7 @@ fun RoleHomeScreen(
                     academicViewModel.clear()
                     facultyViewModel.clear()
                     studentViewModel.clear()
+                    parentViewModel.clear()
                     onSignOut()
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
