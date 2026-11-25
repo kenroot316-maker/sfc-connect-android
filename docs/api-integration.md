@@ -376,3 +376,86 @@ methods, role/audience tests, and a calendar screen with month/agenda views.
 Until then, the existing announcements feed is the only verified source for
 school-wide updates; its publication dates must remain clearly labelled as
 publication dates rather than scheduled activities.
+
+
+## Applicant admissions portal (implemented, intentionally disconnected)
+
+The anonymous applicant surface was inspected in
+`apps/api/src/modules/admissions/admissions.public.controller.ts`,
+`admissions.public.service.ts`, and `admissions.dto.ts`. It is separate from
+the JWT-protected registrar desk. Its credentials are the applicant's access
+keys, not a school login.
+
+### Verified public routes
+
+| Method | Route | Purpose | Credential |
+|---|---|---|---|
+| GET | `/v1/admissions/public/campuses/:code` | Resolve campus, current/next intake window, applicable requirements | Campus admission code in path |
+| POST | `/v1/admissions/public/applications` | Create a draft | Body `{ campusCode }` |
+| GET | `/v1/admissions/public/applications/:reference` | Resume draft | `x-draft-token` header |
+| PATCH | `/v1/admissions/public/applications/:reference` | Save draft values as `{ values }` | `x-draft-token` header |
+| POST | `/v1/admissions/public/applications/:reference/submit` | Submit a draft | `x-draft-token` header; body requires `consentName` |
+| POST | `/v1/admissions/public/lookup` | Verify application reference + tracking code | Body `{ reference, code }` |
+| GET | `/v1/admissions/public/applications/:reference/status` | Applicant status view | `x-tracking-code` header |
+| POST | `/v1/admissions/public/applications/:reference/documents/:requirementCode` | Upload applicant document | Draft or tracking credential header; multipart `file` |
+| POST | `/v1/admissions/public/applications/:reference/documents/:requirementCode/defer` | Defer an upload requirement | Draft or tracking credential header |
+| POST | `/v1/admissions/public/applications/:reference/documents/:requirementCode/declare` | Record a DECLARE requirement | Draft or tracking credential header |
+
+The public controller deliberately has no JWT guard. The campus admission code
+gates draft creation, the draft token gates unfinished draft access, and the
+tracking code gates submitted application status. Per-application secrets are
+sent in headers, not URL query parameters. Unknown campus codes and invalid
+applicant credentials use the same 404 response to reduce account/reference
+enumeration. The server applies per-IP route rate limits and validates that a
+draft's intake window is currently open for writes.
+
+The landing response contains campus metadata, the server-evaluated intake
+state, next-window information, and requirements filtered by applicable
+level/applicant type. Draft data is saved through the `values` object. The
+applicant status payload includes the server-derived next action, decision note,
+and document checklist. The server remains authoritative for level-specific
+rules: JHS, SHS, and College have different required fields and combinations.
+
+Applicant document uploads are capped at 5 MiB and the backend determines
+allowed content from file bytes, not filename or client MIME type. PDF, JPEG,
+PNG, and WebP are accepted by the inspected document pipeline; SVG is rejected.
+The backend also provides defer/declare operations for applicable checklist
+modes. The Android API surface declares these routes, but a native file picker,
+upload UI, and per-document action UI are not yet implemented.
+
+### Android implementation
+
+- Added typed Retrofit declarations for campus resolution, draft creation,
+  draft resume/save, submission contract, tracking lookup/status, document
+  upload, defer, and declare.
+- Added landing, draft, checklist, and status DTO/domain mappings.
+- Added an applicant repository for campus resolution, draft creation,
+  local draft resumption, draft saving, and status lookup.
+- Added a separate AES-GCM credential store backed by Android Keystore. Draft
+  tokens and tracking codes are kept encrypted in a separate preference file
+  and under a separate Keystore alias from the signed-in user's JWT.
+- Added the applicant admissions screen to the signed-out welcome flow. It
+  presents intake details, requirements, draft resumption/editing, and status.
+- Added unit tests for admission DTO mapping and the disconnected ViewModel
+  fallback.
+
+### Submission safety hold
+
+The mobile repository intentionally does not expose the one-way submit action
+yet. The public controller currently creates a new idempotency UUID inside each
+submit request. A retry after a lost response therefore does not reuse the same
+client idempotency key, while the tracking code is returned only once and is
+not recoverable from the stored hash. Before enabling mobile submission, the
+backend should provide a retry-safe idempotency contract or a secure recovery
+flow for the one-time tracking credential. Do not make automatic retries of
+this submit route.
+
+### Activation and verification status
+
+The MainActivity composition root supplies
+`ApplicantAdmissionsViewModel(repository = null)`. All applicant actions stay
+disabled; no admission code, personal information, draft, document, or tracking
+credential is sent to any API. The API factory requires an explicit HTTPS base
+URL and contains no production host. Applicant APIs must only be activated
+against an approved staging service and dedicated test intake. Android build
+and tests remain unverified pending a complete successful CI run.
