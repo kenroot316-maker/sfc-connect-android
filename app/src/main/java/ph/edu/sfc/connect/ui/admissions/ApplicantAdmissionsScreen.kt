@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.edu.sfc.connect.domain.model.AdmissionDocument
+import ph.edu.sfc.connect.domain.validation.ApplicantDocumentValidator
 
 private val Brown = Color(0xFF4A3024)
 private val BrownLight = Color(0xFF6B4938)
@@ -318,6 +320,21 @@ fun ApplicantAdmissionsScreen(
                     }
                 }
             }
+            state.uploadProgress?.let { progress ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LinearProgressIndicator(
+                        progress = progress,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Gold
+                    )
+                    Text(
+                        "Uploading " + state.uploadLabel.orEmpty() + " — " +
+                            (progress * 100).toInt().coerceIn(0, 100) + "%",
+                        color = BrownLight,
+                        fontSize = 11.sp
+                    )
+                }
+            }
             state.message?.let { Text(it, color = BrownLight, fontSize = 12.sp, lineHeight = 18.sp) }
             fileMessage?.let {
                 Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(10.dp)) {
@@ -433,23 +450,6 @@ private fun readApplicantDocument(context: Context, uri: Uri): SelectedApplicant
             } else null
         }?.takeIf(String::isNotBlank) ?: "applicant-document"
 
-    val reportedType = resolver.getType(uri)?.lowercase()
-    val extensionType = when (fileName.substringAfterLast('.', "").lowercase()) {
-        "pdf" -> "application/pdf"
-        "jpg", "jpeg" -> "image/jpeg"
-        "png" -> "image/png"
-        "webp" -> "image/webp"
-        else -> null
-    }
-    val contentType = when (reportedType) {
-        "image/jpg" -> "image/jpeg"
-        "application/x-pdf" -> "application/pdf"
-        else -> reportedType
-    }?.takeIf {
-        it in setOf("application/pdf", "image/jpeg", "image/png", "image/webp")
-    } ?: extensionType
-        ?: throw IllegalArgumentException("Choose a PDF, JPG, PNG, or WebP document.")
-
     val output = ByteArrayOutputStream()
     val input = resolver.openInputStream(uri)
         ?: throw IllegalArgumentException("The selected document could not be opened.")
@@ -460,13 +460,13 @@ private fun readApplicantDocument(context: Context, uri: Uri): SelectedApplicant
             val count = stream.read(buffer)
             if (count < 0) break
             total += count
-            if (total > 5 * 1024 * 1024) {
+            if (total > ApplicantDocumentValidator.MAX_BYTES) {
                 throw IllegalArgumentException("The document must be 5 MiB or smaller.")
             }
             output.write(buffer, 0, count)
         }
     }
     val bytes = output.toByteArray()
-    if (bytes.isEmpty()) throw IllegalArgumentException("The selected document is empty.")
-    return SelectedApplicantDocument(fileName, contentType, bytes)
+    val validated = ApplicantDocumentValidator.validate(fileName, bytes)
+    return SelectedApplicantDocument(validated.fileName, validated.contentType, bytes)
 }
