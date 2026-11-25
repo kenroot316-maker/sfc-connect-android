@@ -41,7 +41,7 @@ private val AdminIvory = Color(0xFFF7F2E9)
 private val AdminGold = Color(0xFFC6A15B)
 
 @Composable
-fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit) {
+fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, userRole: String = "") {
     val state by viewModel.state.collectAsState()
     var confirmAction by remember { mutableStateOf<String?>(null) }
     var createDialog by remember { mutableStateOf(false) }
