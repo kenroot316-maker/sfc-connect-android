@@ -197,7 +197,12 @@ fun RoleHomeScreen(
         ElectionsViewModel(repository = repositories?.elections, role = user.role)
     }
     val parentViewModel = remember(user.userId, user.role, user.isOfflineSession) {
-        ParentWorkspaceViewModel(repository = repositories?.parent, role = user.role)
+        ParentWorkspaceViewModel(
+            repository = repositories?.parent,
+            role = user.role,
+            offlineStore = offlineStore,
+            cacheNamespace = "account:${user.userId}:parent-workspace"
+        )
     }
     val studentViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         StudentWorkspaceViewModel(
@@ -208,10 +213,20 @@ fun RoleHomeScreen(
         )
     }
     val facultyViewModel = remember(user.userId, user.role, user.isOfflineSession) {
-        FacultyWorkspaceViewModel(repository = repositories?.academic, role = user.role)
+        FacultyWorkspaceViewModel(
+            repository = repositories?.academic,
+            role = user.role,
+            offlineStore = offlineStore,
+            cacheNamespace = "account:${user.userId}:faculty-workspace"
+        )
     }
     val academicViewModel = remember(user.userId, user.role, user.isOfflineSession) {
-        AcademicViewModel(repository = repositories?.academic, role = user.role)
+        AcademicViewModel(
+            repository = repositories?.academic,
+            role = user.role,
+            offlineStore = offlineStore,
+            cacheNamespace = "account:${user.userId}:academic-catalogue"
+        )
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
