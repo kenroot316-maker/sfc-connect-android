@@ -11,6 +11,7 @@ interface ElectionAdminRepository {
     suspend fun detail(id: String): Result<ElectionAdminOverview>
     suspend fun roll(id: String): Result<ElectionRollOverview>
     suspend fun audit(id: String): Result<ElectionAuditOverview>
+    suspend fun reporting(id: String): Result<ElectionReportingOverview>
     suspend fun lifecycle(id: String, action: String): Result<ElectionAdminOverview>
     suspend fun create(body: JsonObject): Result<ElectionAdminOverview>
     suspend fun updateConfig(id: String, body: JsonObject): Result<ElectionAdminOverview>
