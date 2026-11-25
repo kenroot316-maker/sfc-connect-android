@@ -48,10 +48,21 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
     var newTitle by remember { mutableStateOf("") }
     var newStart by remember { mutableStateOf("") }
     var newEnd by remember { mutableStateOf("") }
+    var newDescription by remember { mutableStateOf("") }
+    var newRoles by remember { mutableStateOf("STUDENT") }
+    var newLevels by remember { mutableStateOf("") }
+    var newGrades by remember { mutableStateOf("") }
+    var newPrograms by remember { mutableStateOf("") }
+    var newVisibility by remember { mutableStateOf("AFTER_CLOSE") }
+    var editConfig by remember { mutableStateOf(false) }
     var formMode by remember { mutableStateOf<String?>(null) }
     var formA by remember { mutableStateOf("") }
     var formB by remember { mutableStateOf("") }
     var formC by remember { mutableStateOf("") }
+    var formD by remember { mutableStateOf("") }
+    var formE by remember { mutableStateOf("") }
+    var formF by remember { mutableStateOf("") }
+    var targetId by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.refresh() }
     val actionLabel = when (confirmAction) {
         "open" -> "Open election and seal the voter roll"
@@ -67,36 +78,75 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                 OutlinedTextField(newTitle, { newTitle = it }, label = { Text("Election title") })
                 OutlinedTextField(newStart, { newStart = it }, label = { Text("Start date/time (ISO 8601)") })
                 OutlinedTextField(newEnd, { newEnd = it }, label = { Text("End date/time (ISO 8601)") })
+                OutlinedTextField(newDescription, { newDescription = it }, label = { Text("Description") })
+                OutlinedTextField(newRoles, { newRoles = it }, label = { Text("Eligible roles (comma-separated)") })
+                OutlinedTextField(newLevels, { newLevels = it }, label = { Text("Academic levels: JHS, SHS, COLLEGE") })
+                OutlinedTextField(newGrades, { newGrades = it }, label = { Text("Eligible grade levels (comma-separated)") })
+                OutlinedTextField(newPrograms, { newPrograms = it }, label = { Text("Eligible programs (comma-separated)") })
+                OutlinedTextField(newVisibility, { newVisibility = it.uppercase() }, label = { Text("Results visibility: AFTER_CLOSE / LIVE") })
             } },
             confirmButton = { TextButton(onClick = {
-                viewModel.createElection(newTitle, newStart, newEnd, "")
+                viewModel.createElection(newTitle, newStart, newEnd, newDescription, newRoles, newLevels, newGrades, newPrograms, newVisibility)
                 createDialog = false
             }) { Text("Create", color = AdminBrown) } },
             dismissButton = { TextButton(onClick = { createDialog = false }) { Text("Cancel") } })
+    }
+    if (editConfig && state.selected != null) {
+        val current = state.selected!!
+        AlertDialog(onDismissRequest = { editConfig = false },
+            title = { Text("Election settings & eligibility", color = AdminBrown) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(newTitle, { newTitle = it }, label = { Text("Election title") })
+                OutlinedTextField(newDescription, { newDescription = it }, label = { Text("Description") })
+                OutlinedTextField(newStart, { newStart = it }, label = { Text("Start date/time (ISO 8601)") })
+                OutlinedTextField(newEnd, { newEnd = it }, label = { Text("End date/time (ISO 8601)") })
+                OutlinedTextField(newVisibility, { newVisibility = it.uppercase() }, label = { Text("Results visibility: AFTER_CLOSE / LIVE") })
+                OutlinedTextField(newRoles, { newRoles = it }, label = { Text("Eligible roles (comma-separated)") })
+                OutlinedTextField(newLevels, { newLevels = it }, label = { Text("Academic levels: JHS, SHS, COLLEGE") })
+                OutlinedTextField(newGrades, { newGrades = it }, label = { Text("Grade levels (comma-separated)") })
+                OutlinedTextField(newPrograms, { newPrograms = it }, label = { Text("Programs (comma-separated)") })
+                Text("Eligibility can only change before the voter roll is sealed.", color = AdminMuted, fontSize = 11.sp)
+            } },
+            confirmButton = { TextButton(onClick = {
+                viewModel.updateElectionConfig(newTitle, newDescription, newStart, newEnd, newVisibility, newRoles, newLevels, newGrades, newPrograms)
+                editConfig = false
+            }) { Text("Save", color = AdminBrown) } },
+            dismissButton = { TextButton(onClick = { editConfig = false }) { Text("Cancel") } })
     }
     if (formMode != null) {
         val mode = formMode
         AlertDialog(onDismissRequest = { formMode = null },
             title = { Text(if (mode == "position") "Add ballot position" else if (mode == "candidate") "Add candidate" else "Appoint election officer", color = AdminBrown) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (mode == "position") {
+                if (mode == "position" || mode == "editPosition") {
                     OutlinedTextField(formA, { formA = it }, label = { Text("Position title") })
-                    OutlinedTextField(formB, { formB = it }, label = { Text("Max selections (1–50)") })
-                    Text("New positions use campus-wide scope.", color = AdminMuted, fontSize = 11.sp)
-                } else if (mode == "candidate") {
-                    OutlinedTextField(formA, { formA = it }, label = { Text("Position ID") })
+                    OutlinedTextField(formB, { formB = it }, label = { Text("Scope: CAMPUS / LEVEL / GRADE / PROGRAM") })
+                    OutlinedTextField(formC, { formC = it }, label = { Text("Max selections (1–50)") })
+                    OutlinedTextField(formD, { formD = it }, label = { Text("Academic level (for LEVEL)") })
+                    OutlinedTextField(formE, { formE = it }, label = { Text("Grade level (for GRADE)") })
+                    OutlinedTextField(formF, { formF = it }, label = { Text("Program (for PROGRAM)") })
+                    Text("Enter only the matching scope value. CAMPUS requires no extra value.", color = AdminMuted, fontSize = 11.sp)
+                } else if (mode == "candidate" || mode == "editCandidate") {
+                    if (mode == "candidate") OutlinedTextField(formA, { formA = it }, label = { Text("Position ID") })
                     OutlinedTextField(formB, { formB = it }, label = { Text("Candidate display name") })
-                    OutlinedTextField(formC, { formC = it }, label = { Text("Campus Person ID") })
+                    if (mode == "candidate") OutlinedTextField(formC, { formC = it }, label = { Text("Campus Person ID") })
+                    OutlinedTextField(formD, { formD = it }, label = { Text("Party (optional)") })
+                    OutlinedTextField(formE, { formE = it }, label = { Text("Slogan (optional)") })
+                    OutlinedTextField(formF, { formF = it }, label = { Text("Biography (optional)") })
                 } else {
                     OutlinedTextField(formA, { formA = it }, label = { Text("Campus user ID") })
                     OutlinedTextField(formB, { formB = it }, label = { Text("Officer role (e.g. MEMBER)") })
                 }
             } },
             confirmButton = { TextButton(onClick = {
-                if (mode == "position") viewModel.addPosition(formA, formB.toIntOrNull() ?: 1)
-                else if (mode == "candidate") viewModel.addCandidate(formA, formB, formC, false)
-                else viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
-                formA = ""; formB = ""; formC = ""; formMode = null
+                when (mode) {
+                    "position" -> viewModel.addScopedPosition(formA, "", formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
+                    "editPosition" -> viewModel.updatePosition(targetId, formA, "", formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
+                    "candidate" -> viewModel.addCandidate(formA, formB, formC, false)
+                    "editCandidate" -> viewModel.updateCandidate(targetId, formB, formD, formE, formF, "ACTIVE")
+                    else -> viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
+                }
+                formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formMode = null
             }) { Text("Save", color = AdminBrown) } },
             dismissButton = { TextButton(onClick = { formMode = null }) { Text("Cancel") } })
     }
@@ -146,8 +196,18 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                 Text("Schedule: ${selected.startsAt} — ${selected.endsAt}", color = AdminMuted, fontSize = 12.sp)
                 AdminSection("Ballot configuration")
                 if (selected.status in setOf("DRAFT", "SCHEDULED")) {
-                    Button(onClick = { formMode = "position" }, modifier = Modifier.fillMaxWidth()) { Text("Add position") }
-                    Button(onClick = { formMode = "candidate" }, modifier = Modifier.fillMaxWidth()) { Text("Add candidate") }
+                    Button(onClick = {
+                        newTitle = selected.title; newDescription = selected.description
+                        newStart = selected.startsAt; newEnd = selected.endsAt
+                        newRoles = selected.eligibilityRoles.joinToString(",")
+                        newLevels = selected.eligibleLevels.joinToString(",")
+                        newGrades = selected.eligibleGrades.joinToString(",")
+                        newPrograms = selected.eligiblePrograms.joinToString(",")
+                        newVisibility = selected.resultsVisibility
+                        editConfig = true
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Edit election settings & eligibility") }
+                    Button(onClick = { formA = ""; formB = "CAMPUS"; formC = "1"; formD = ""; formE = ""; formF = ""; formMode = "position" }, modifier = Modifier.fillMaxWidth()) { Text("Add position") }
+                    Button(onClick = { formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formMode = "candidate" }, modifier = Modifier.fillMaxWidth()) { Text("Add candidate") }
                 } else {
                     Text("Ballot positions and candidates are locked after opening.", color = AdminMuted, fontSize = 12.sp)
                 }
@@ -155,9 +215,34 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(position.title, color = AdminBrown, fontWeight = FontWeight.Bold)
-                            Text(position.scope + " • max " + position.maxSelections + " selections", color = AdminMuted, fontSize = 12.sp)
+                            Text(position.scope + " • max " + position.maxSelections + " selections" +
+                                listOfNotNull(position.levelType, position.gradeLevel, position.program).filter { it.isNotBlank() }.joinToString(prefix = " • "), color = AdminMuted, fontSize = 12.sp)
+                            if (selected.status in setOf("DRAFT", "SCHEDULED")) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        targetId = position.id; formA = position.title; formB = position.scope
+                                        formC = position.maxSelections.toString(); formD = position.levelType.orEmpty()
+                                        formE = position.gradeLevel.orEmpty(); formF = position.program.orEmpty()
+                                        formMode = "editPosition"
+                                    }) { Text("Edit", color = AdminBrown) }
+                                    TextButton(onClick = { viewModel.deletePosition(position.id) }) { Text("Delete", color = Color(0xFF9A2D24)) }
+                                }
+                            }
                             position.candidates.forEach { candidate ->
-                                Text(candidate.displayName + " • " + candidate.status, color = AdminBrown, fontSize = 13.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(candidate.displayName + " • " + candidate.status, color = AdminBrown, fontSize = 13.sp)
+                                        Text(candidate.party.orEmpty(), color = AdminMuted, fontSize = 11.sp)
+                                    }
+                                    if (selected.status in setOf("DRAFT", "SCHEDULED")) {
+                                        TextButton(onClick = {
+                                            targetId = candidate.id; formA = ""; formB = candidate.displayName
+                                            formC = ""; formD = candidate.party.orEmpty(); formE = candidate.slogan
+                                            formF = candidate.bio; formMode = "editCandidate"
+                                        }) { Text("Edit", color = AdminBrown) }
+                                        TextButton(onClick = { viewModel.deleteCandidate(candidate.id) }) { Text("Delete", color = Color(0xFF9A2D24)) }
+                                    }
+                                }
                                 if (selected.status in setOf("DRAFT", "SCHEDULED") && candidate.status == "ACTIVE") {
                                     TextButton(onClick = { viewModel.updateCandidateStatus(candidate.id, "WITHDRAWN") }) { Text("Withdraw candidate", color = AdminMuted) }
                                 }
