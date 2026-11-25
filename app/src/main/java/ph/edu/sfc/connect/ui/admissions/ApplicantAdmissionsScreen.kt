@@ -187,16 +187,24 @@ fun ApplicantAdmissionsScreen(
                 color = BrownLight, fontSize = 14.sp, lineHeight = 21.sp
             )
             if (!networkAvailable) {
+                val offlineMessage = when {
+                    state.hasPendingLocalEdits ->
+                        "You appear to be offline. Your latest unsent edits are encrypted on this device, but have not reached the school."
+                    state.draftSaveStatus == ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE ->
+                        "You appear to be offline. The latest edit could not be saved to encrypted device recovery; keep this screen open."
+                    else ->
+                        "You appear to be offline. Online admissions actions are unavailable until the connection returns. Check the draft recovery status before leaving this screen."
+                }
                 Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF1D8), shape = RoundedCornerShape(12.dp)) {
                     Text(
-                        "You appear to be offline. Your unsent form edits are encrypted on this device. Online actions are unavailable until the connection returns.",
+                        offlineMessage,
                         Modifier.padding(12.dp), color = Brown, fontSize = 12.sp, lineHeight = 17.sp
                     )
                 }
             } else if (state.hasPendingLocalEdits) {
                 Surface(Modifier.fillMaxWidth(), color = Color(0xFFEAF2E7), shape = RoundedCornerShape(12.dp)) {
                     Text(
-                        "Connection restored. You have unsent edits saved on this device; save them to update the school's copy.",
+                        "Unsent changes are saved in encrypted device storage. Save them to update the school's copy.",
                         Modifier.padding(12.dp), color = Brown, fontSize = 12.sp, lineHeight = 17.sp
                     )
                 }
