@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
 
 private val Brown = Color(0xFF4A3024)
 private val BrownLight = Color(0xFF6B4938)
@@ -52,6 +54,17 @@ fun AcademicScreen(viewModel: AcademicViewModel, onBack: () -> Unit) {
                 enabled = state.isConfigured && !state.isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = Brown)
             ) { Text("Refresh") }
+            if (state.isCached) {
+                val savedAt = state.lastSyncedAtMillis?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+                } ?: "an earlier session"
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFEFE8D9), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("OFFLINE COPY • SAVED ON THIS DEVICE", color = Brown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Last synced $savedAt. Academic catalogue is read-only until reconnected.", color = BrownLight, fontSize = 12.sp)
+                    }
+                }
+            }
             if (state.isLoading) {
                 Spacer(Modifier.height(12.dp))
                 CircularProgressIndicator(color = Gold)
