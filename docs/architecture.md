@@ -25,3 +25,12 @@ Use a restrained school palette: deep brown, warm ivory, and antique gold. Use t
 
 ## Environment separation
 Development, staging, and production API origins must be distinct configuration values. Production must never be the implicit target for local development. Do not add production credentials to the repository.
+
+## Authenticated home shell
+The Android UI includes a role-aware home shell that accepts only an API-resolved
+`AuthenticatedUser`. It displays the returned identity and role, and routes
+unknown role strings to an access-review state rather than granting a default
+dashboard. The shell is presentation only: no feature permissions or school
+records are fabricated, and every future feature must use backend-authorized
+API responses. The shell is not yet connected to a live session because the
+mobile API environment has not been approved.
