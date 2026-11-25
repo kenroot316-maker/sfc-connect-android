@@ -3,9 +3,11 @@ package ph.edu.sfc.connect.data.repository
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
 import ph.edu.sfc.connect.data.remote.admissions.ApplicantStatusLookupRequest
-import okhttp3.MultipartBody
+import okhttp3.BufferedSink
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import ph.edu.sfc.connect.domain.model.AdmissionDocument
 import ph.edu.sfc.connect.data.remote.admissions.CreateApplicantDraftRequest
 import ph.edu.sfc.connect.data.remote.admissions.PatchApplicantDraftRequest
@@ -19,6 +21,7 @@ import ph.edu.sfc.connect.domain.model.ApplicantDraft
 import ph.edu.sfc.connect.domain.model.ApplicantDraftValues
 import ph.edu.sfc.connect.domain.repository.ApplicantAdmissionsRepository
 import ph.edu.sfc.connect.domain.repository.ApplicantDraftStart
+import ph.edu.sfc.connect.domain.validation.ApplicantDocumentValidator
 import retrofit2.Response
 
 class ApplicantAdmissionsRepositoryImpl(
@@ -104,34 +107,70 @@ class ApplicantAdmissionsRepositoryImpl(
         requirementCode: String,
         fileName: String,
         contentType: String,
-        bytes: ByteArray
+        bytes: ByteArray,
+        onProgress: (sentBytes: Long, totalBytes: Long) -> Unit
     ): Result<AdmissionDocument> {
-        if (requirementCode.isBlank() || fileName.isBlank() || bytes.isEmpty()) {
-            return Result.failure(ApplicantAdmissionsFailure.InvalidInput)
-        }
-        if (bytes.size > MAX_APPLICANT_DOCUMENT_BYTES) {
-            return Result.failure(ApplicantAdmissionsFailure.FileTooLarge)
-        }
-        val credential = credentialStore.read()
-            ?: return Result.failure(ApplicantAdmissionsFailure.NoSavedAccess)
-        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').take(180)
-            .ifBlank { "applicant-document" }
-        val requestBody = bytes.toRequestBody(contentType.toMediaTypeOrNull())
-        val part = MultipartBody.Part.createFormData("file", safeName, requestBody)
-        val draftToken = credential.secret.takeIf {
-            credential.kind == ApplicantCredentialKind.DRAFT
-        }
-        val trackingCode = credential.secret.takeIf {
-            credential.kind == ApplicantCredentialKind.TRACKING
-        }
-        return request {
-            api.uploadDocument(
-                credential.reference,
-                requirementCode,
-                draftToken,
-                trackingCode,
-                part
-            ).checked { it.document.toDomain() }
+        try {
+            if (requirementCode.isBlank() || fileName.isBlank() || bytes.isEmpty()) {
+                return Result.failure(ApplicantAdmissionsFailure.InvalidInput)
+            }
+            if (bytes.size > MAX_APPLICANT_DOCUMENT_BYTES) {
+                return Result.failure(ApplicantAdmissionsFailure.FileTooLarge)
+            }
+
+            val validated = try {
+                ApplicantDocumentValidator.validate(fileName, bytes)
+            } catch (error: IllegalArgumentException) {
+                return Result.failure(
+                    if (bytes.size > MAX_APPLICANT_DOCUMENT_BYTES) {
+                        ApplicantAdmissionsFailure.FileTooLarge
+                    } else {
+                        ApplicantAdmissionsFailure.UnsupportedFile
+                    }
+                )
+            }
+            val actualType = contentType.toMediaTypeOrNull()
+            if (validated.contentType != contentType || actualType == null) {
+                return Result.failure(ApplicantAdmissionsFailure.UnsupportedFile)
+            }
+
+            val credential = credentialStore.read()
+                ?: return Result.failure(ApplicantAdmissionsFailure.NoSavedAccess)
+            val draftToken = credential.secret.takeIf {
+                credential.kind == ApplicantCredentialKind.DRAFT
+            }
+            val trackingCode = credential.secret.takeIf {
+                credential.kind == ApplicantCredentialKind.TRACKING
+            }
+            if (draftToken == null && trackingCode == null) {
+                return Result.failure(ApplicantAdmissionsFailure.NoSavedAccess)
+            }
+
+            val requestBody = ProgressRequestBody(bytes, actualType, onProgress)
+            val part = MultipartBody.Part.createFormData("file", validated.fileName, requestBody)
+            val result = request {
+                api.uploadDocument(
+                    credential.reference,
+                    requirementCode,
+                    draftToken,
+                    trackingCode,
+                    part
+                ).checked { it.document.toDomain() }
+            }
+            return result.fold(
+                onSuccess = { Result.success(it) },
+                onFailure = { error ->
+                    if (error is ApplicantAdmissionsFailure.NetworkUnavailable) {
+                        Result.failure(ApplicantAdmissionsFailure.UploadOutcomeUnknown)
+                    } else {
+                        Result.failure(error)
+                    }
+                }
+            )
+        } finally {
+            // The selected document is kept in memory only for this request.
+            // Clear the caller-owned byte array after the call completes.
+            bytes.fill(0)
         }
     }
 
@@ -218,7 +257,36 @@ sealed class ApplicantAdmissionsFailure(message: String) : Exception(message) {
     data object TooManyRequests : ApplicantAdmissionsFailure("Too many attempts. Please wait and try again.")
     data object ServiceUnavailable : ApplicantAdmissionsFailure("The admissions service is temporarily unavailable.")
     data object NetworkUnavailable : ApplicantAdmissionsFailure("Unable to connect. Check your internet connection.")
+    data object UploadOutcomeUnknown : ApplicantAdmissionsFailure("The connection was interrupted, so the upload result is uncertain. Resume the draft or refresh application status before trying again to avoid a duplicate upload.")
     data object InvalidResponse : ApplicantAdmissionsFailure("The admissions service returned an invalid response.")
     data object RequestRejected : ApplicantAdmissionsFailure("The request could not be completed.")
     data object Unexpected : ApplicantAdmissionsFailure("Something went wrong. Please try again.")
+}
+
+
+/**
+ * Streams a bounded in-memory document through OkHttp while reporting bytes
+ * written to the request sink. This is transport progress, not a server-side
+ * receipt acknowledgement; the API response remains the success signal.
+ */
+private class ProgressRequestBody(
+    private val content: ByteArray,
+    private val mediaType: MediaType,
+    private val onProgress: (sentBytes: Long, totalBytes: Long) -> Unit
+) : RequestBody() {
+    override fun contentType(): MediaType = mediaType
+
+    override fun contentLength(): Long = content.size.toLong()
+
+    override fun writeTo(sink: BufferedSink) {
+        val total = content.size
+        var offset = 0
+        onProgress(0L, total.toLong())
+        while (offset < total) {
+            val count = minOf(64 * 1024, total - offset)
+            sink.write(content, offset, count)
+            offset += count
+            onProgress(offset.toLong(), total.toLong())
+        }
+    }
 }
