@@ -12,6 +12,7 @@ interface ApplicantAdmissionsRepository {
     suspend fun resumeSavedDraft(): Result<ApplicantDraft>
     suspend fun saveDraft(values: ApplicantDraftValues): Result<ApplicantDraft>
     suspend fun checkSavedStatus(): Result<AdmissionStatus>
+    suspend fun refreshDocumentChecklist(): Result<List<AdmissionDocument>>
     suspend fun checkStatus(reference: String, trackingCode: String): Result<AdmissionStatus>
     suspend fun uploadDocument(
         requirementCode: String,
