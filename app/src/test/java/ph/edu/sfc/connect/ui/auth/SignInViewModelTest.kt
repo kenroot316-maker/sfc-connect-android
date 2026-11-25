@@ -24,6 +24,19 @@ class SignInViewModelTest {
         assertEquals(CharArray(password.size) { '\u0000' }.toList(), password.toList())
     }
 
+    @Test
+    fun missingRepositoryNeverAttemptsNetworkAndClearsPassword() {
+        val viewModel = SignInViewModel(authRepository = null, signInEnabled = true)
+        val password = "secret".toCharArray()
+
+        viewModel.signIn("student@example.edu", password)
+
+        assertEquals("Secure sign-in is not configured for this build.", viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isSubmitting)
+        assertNull(viewModel.uiState.value.authenticatedUser)
+        assertEquals(CharArray(password.size) { '\\u0000' }.toList(), password.toList())
+    }
+
     private class RecordingAuthRepository : AuthRepository {
         var signInCalls = 0
 
