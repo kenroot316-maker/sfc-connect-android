@@ -161,23 +161,27 @@ data class AdmissionDocumentDto(
     val code: String,
     val label: String,
     val description: String?,
+    val guidance: String?,
     val mode: String,
     val required: Boolean,
-    val guidance: String?,
-    val order: Int,
     val status: String,
-    val deferredUntil: String?,
     val reviewerNote: String?,
-    val filename: String?,
-    val byteSize: Long?,
-    val documentUrl: String?,
-    val id: String?,
-    val requirementId: String,
-    val receivedAt: String?
+    val deferredUntil: String?,
+    val fileName: String?,
+    val uploadedAt: String?
 ) {
     fun toDomain() = AdmissionDocument(
-        code, label, description, mode, required, guidance, status, deferredUntil,
-        reviewerNote, filename, byteSize, receivedAt
+        code = code,
+        label = label,
+        description = description,
+        guidance = guidance,
+        mode = mode,
+        required = required,
+        status = status,
+        deferredUntil = deferredUntil,
+        reviewerNote = reviewerNote,
+        fileName = fileName,
+        uploadedAt = uploadedAt
     )
 }
 
