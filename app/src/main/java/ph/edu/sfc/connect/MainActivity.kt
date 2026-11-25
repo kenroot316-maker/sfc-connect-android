@@ -47,6 +47,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
+import ph.edu.sfc.connect.data.remote.ApiClientFactory
+import ph.edu.sfc.connect.data.repository.AuthRepositoryImpl
+import ph.edu.sfc.connect.data.repository.ApplicantAdmissionsRepositoryImpl
+import ph.edu.sfc.connect.data.security.KeystoreTokenStore
+import ph.edu.sfc.connect.data.security.ApplicantCredentialStore
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
@@ -77,18 +82,40 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The debug APK is pinned to the separate SFC Connect QA API.
+        // Release builds deliberately receive an empty API URL and stay disconnected.
+        val qaApiBaseUrl = BuildConfig.API_BASE_URL
+        val qaApiEnabled = BuildConfig.DEBUG && qaApiBaseUrl.isNotBlank()
+        val sessionTokenStore = KeystoreTokenStore(applicationContext)
+        val authRepository = if (qaApiEnabled) {
+            AuthRepositoryImpl(
+                api = ApiClientFactory.createAuthApi(qaApiBaseUrl),
+                tokenStore = sessionTokenStore
+            )
+        } else {
+            null
+        }
+        val admissionsRepository = if (qaApiEnabled) {
+            ApplicantAdmissionsRepositoryImpl(
+                api = ApiClientFactory.createAdmissionsApi(qaApiBaseUrl),
+                credentialStore = ApplicantCredentialStore(applicationContext)
+            )
+        } else {
+            null
+        }
+
         val safeFactory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return when {
                     modelClass.isAssignableFrom(SessionViewModel::class.java) ->
-                        SessionViewModel(authRepository = null) as T
+                        SessionViewModel(authRepository = authRepository) as T
                     modelClass.isAssignableFrom(SignInViewModel::class.java) ->
-                        SignInViewModel(authRepository = null, signInEnabled = false) as T
+                        SignInViewModel(authRepository = authRepository, signInEnabled = authRepository != null) as T
                     modelClass.isAssignableFrom(CommunicationViewModel::class.java) ->
                         CommunicationViewModel(repository = null) as T
                     modelClass.isAssignableFrom(ApplicantAdmissionsViewModel::class.java) ->
-                        ApplicantAdmissionsViewModel(repository = null, editsStore = ApplicantDraftEditsStore(applicationContext)) as T
+                        ApplicantAdmissionsViewModel(repository = admissionsRepository, editsStore = ApplicantDraftEditsStore(applicationContext)) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: " + modelClass.name)
                 }
             }
@@ -344,8 +371,11 @@ private fun SignInFoundationScreen(
             )
             Spacer(Modifier.height(18.dp))
             Text(
-                uiState.errorMessage
-                    ?: "Secure connection setup is in progress. Sign-in will remain disabled until an approved non-production API is connected and tested.",
+                uiState.errorMessage ?: if (viewModel.isSignInConfigured) {
+                    "Connected to the isolated SFC Connect QA environment. Use a QA test account; actions here affect test records only."
+                } else {
+                    "Secure connection setup is in progress. Sign-in will remain disabled until an approved non-production API is connected and tested."
+                },
                 color = SfcBrownLight,
                 fontSize = 13.sp,
                 lineHeight = 19.sp
