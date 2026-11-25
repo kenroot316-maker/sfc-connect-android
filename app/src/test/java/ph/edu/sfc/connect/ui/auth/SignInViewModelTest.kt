@@ -34,7 +34,7 @@ class SignInViewModelTest {
         assertEquals("Secure sign-in is not configured for this build.", viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isSubmitting)
         assertNull(viewModel.uiState.value.authenticatedUser)
-        assertEquals(CharArray(password.size) { '\\u0000' }.toList(), password.toList())
+        assertEquals(CharArray(password.size) { '\u0000' }.toList(), password.toList())
     }
 
     private class RecordingAuthRepository : AuthRepository {
