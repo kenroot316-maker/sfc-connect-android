@@ -341,6 +341,12 @@ fun ApplicantAdmissionsScreen(
                                 "Complete the requirements that apply to your applicant type and school level. The admissions office confirms final acceptance of documents.",
                                 color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp
                             )
+                            if (draft.documents.isEmpty()) {
+                                Text(
+                                    "The school has not published a document checklist for this draft yet.",
+                                    color = BrownLight, fontSize = 11.sp
+                                )
+                            }
                             draft.documents.forEach { document ->
                                 AdmissionDocumentRow(
                                     document = document,
@@ -372,7 +378,7 @@ fun ApplicantAdmissionsScreen(
                                     enabled = state.isConfigured && !state.isLoading
                                 )
                                 Text(
-                                    "I have reviewed the details shown above.",
+                                    "I have reviewed the details shown above. This is only a review acknowledgement.",
                                     color = BrownLight, fontSize = 11.sp
                                 )
                             }
@@ -382,7 +388,7 @@ fun ApplicantAdmissionsScreen(
                             )
                             Button(
                                 onClick = viewModel::saveDraft,
-                                enabled = state.isConfigured && !state.isLoading,
+                                enabled = state.isConfigured && !state.isLoading && consentReviewed,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Brown)
                             ) { Text("Save reviewed draft") }
