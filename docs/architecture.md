@@ -34,3 +34,15 @@ dashboard. The shell is presentation only: no feature permissions or school
 records are fabricated, and every future feature must use backend-authorized
 API responses. The shell is not yet connected to a live session because the
 mobile API environment has not been approved.
+
+## Session lifecycle state holder
+`SessionViewModel` owns app-wide session state: loading, signed out,
+signed in, temporarily unavailable, signing out, and local sign-out failure.
+The entry point should call `restoreSession()` once; it asks the repository to
+validate a stored token through the API's `/auth/me` endpoint. A 401 is
+translated by the repository into a cleared local session and signed-out state.
+Network/service errors remain an unavailable state rather than silently
+discarding a potentially valid session. Successful sign-in can be handed to
+`acceptAuthenticatedUser()`; local sign-out clears the device token only.
+This state holder is not yet wired into MainActivity/navigation, and it does
+not enable live sign-in or choose an API environment.
