@@ -34,6 +34,8 @@ import ph.edu.sfc.connect.ui.communication.CommunicationScreen
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 import ph.edu.sfc.connect.ui.faculty.FacultyWorkspaceScreen
 import ph.edu.sfc.connect.ui.faculty.FacultyWorkspaceViewModel
+import ph.edu.sfc.connect.ui.student.StudentWorkspaceScreen
+import ph.edu.sfc.connect.ui.student.StudentWorkspaceViewModel
 
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcBrownLight = Color(0xFF6B4938)
@@ -49,15 +51,23 @@ fun RoleHomeScreen(
     var showCommunication by remember { mutableStateOf(false) }
     var showAcademics by remember { mutableStateOf(false) }
     var showFacultyWorkspace by remember { mutableStateOf(false) }
+    var showStudentWorkspace by remember { mutableStateOf(false) }
+    val studentViewModel = remember(user.userId, user.role) { StudentWorkspaceViewModel(repository = null, role = user.role) }
     val facultyViewModel = remember(user.userId, user.role) { FacultyWorkspaceViewModel(repository = null, role = user.role) }
     val academicViewModel = remember(user.userId, user.role) { AcademicViewModel(repository = null, role = user.role) }
     LaunchedEffect(user.userId) {
         communicationViewModel?.clearForSessionChange()
         academicViewModel.clear()
         facultyViewModel.clear()
+        studentViewModel.clear()
         showCommunication = false
         showAcademics = false
         showFacultyWorkspace = false
+        showStudentWorkspace = false
+    }
+    if (showStudentWorkspace) {
+        StudentWorkspaceScreen(viewModel = studentViewModel, onBack = { showStudentWorkspace = false })
+        return
     }
     if (showFacultyWorkspace) {
         FacultyWorkspaceScreen(viewModel = facultyViewModel, onBack = { showFacultyWorkspace = false })
@@ -102,6 +112,15 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            if (destination == HomeDestination.STUDENT) {
+                OutlinedButton(
+                    onClick = { showStudentWorkspace = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("My learning hub", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (destination == HomeDestination.FACULTY) {
                 OutlinedButton(
                     onClick = { showFacultyWorkspace = true },
