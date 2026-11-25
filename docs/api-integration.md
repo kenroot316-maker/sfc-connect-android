@@ -58,6 +58,11 @@ The app may use these values to choose presentation after the API returns them.
 Every protected request remains subject to backend authorization. A hidden
 screen or disabled button is never a security boundary.
 
+## Android implementation status
+- Typed Kotlin DTOs now mirror the verified login and current-user payloads.
+- A Retrofit `AuthApi` interface declares login and current-user calls. The current-user call requires an explicit bearer-token argument.
+- No Retrofit instance, API base URL, token store, or live request is configured yet. This keeps the app disconnected from production until a non-production environment is approved and available.
+
 ## Integration safety
 - Do not connect to production until a non-production API origin and test
   account are confirmed.
