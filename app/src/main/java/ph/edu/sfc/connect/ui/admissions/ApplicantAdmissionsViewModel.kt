@@ -225,12 +225,35 @@ class ApplicantAdmissionsViewModel(
             result.onSuccess { uploadedDocument ->
                 applyDocumentUpdate(uploadedDocument)
                 _uiState.value = _uiState.value.copy(
-                    message = uploadedDocument.label + " uploaded successfully."
+                    message = uploadedDocument.label + " upload was confirmed by the admissions service."
                 )
             }.onFailure { error ->
-                _uiState.value = _uiState.value.copy(
-                    message = error.message ?: "The document could not be uploaded."
-                )
+                if (error is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.UploadOutcomeUnknown) {
+                    val refreshed = try {
+                        source.refreshDocumentChecklist()
+                    } catch (_: Exception) {
+                        Result.failure(Exception("Checklist refresh failed."))
+                    }
+                    refreshed.onSuccess { documents ->
+                        _uiState.value = _uiState.value.copy(
+                            draft = _uiState.value.draft?.copy(documents = documents),
+                            applicationStatus = _uiState.value.applicationStatus?.copy(documents = documents),
+                            message = if (documents.any { it.code == requirementCode && it.status == "UPLOADED" }) {
+                                "The upload response was interrupted, but the refreshed checklist shows this document was recorded. Do not upload it again unless the school asks you to."
+                            } else {
+                                "The upload response was interrupted. The refreshed checklist does not confirm receipt. Keep your original file and contact admissions before retrying."
+                            }
+                        )
+                    }.onFailure {
+                        _uiState.value = _uiState.value.copy(
+                            message = "The upload result is unknown and the checklist could not be refreshed. Do not retry immediately; resume this draft or check application status first to avoid duplicate uploads."
+                        )
+                    }
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        message = error.message ?: "The document could not be uploaded."
+                    )
+                }
             }
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
