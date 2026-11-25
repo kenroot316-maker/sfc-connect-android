@@ -11,6 +11,8 @@ import ph.edu.sfc.connect.domain.model.AdmissionDocument
 import ph.edu.sfc.connect.domain.model.AdmissionStatus
 import ph.edu.sfc.connect.domain.model.ApplicantDraft
 import ph.edu.sfc.connect.domain.model.ApplicantDraftValues
+import ph.edu.sfc.connect.domain.model.ApplicantDraftSaveReconciliation
+import ph.edu.sfc.connect.domain.model.ApplicantDraftSaveReconciler
 import ph.edu.sfc.connect.domain.repository.ApplicantAdmissionsRepository
 import ph.edu.sfc.connect.data.security.ApplicantDraftEditsStore
 import ph.edu.sfc.connect.data.security.ApplicantDraftEditsSnapshot
@@ -258,8 +260,15 @@ class ApplicantAdmissionsViewModel(
             }
 
             result.onSuccess { draft ->
-                val serverMatchesSubmittedValues = draft.values == submittedValues
-                if (serverMatchesSubmittedValues) {
+                // The fields are disabled while saving, and this comparison is a
+                // second guard against overwriting edits made during the request.
+                val latestLocalValues = _uiState.value.draftValues
+                val reconciliation = ApplicantDraftSaveReconciler.reconcile(
+                    submittedValues = submittedValues,
+                    serverValues = draft.values,
+                    latestLocalValues = latestLocalValues
+                )
+                if (reconciliation == ApplicantDraftSaveReconciliation.SERVER_MATCHES_SUBMITTED_VALUES) {
                     val cleanupSucceeded = runCatching {
                         editsStore?.clear()
                         true
@@ -280,24 +289,28 @@ class ApplicantAdmissionsViewModel(
                     val store = editsStore
                     val localCopySaved = if (draft.reference.isNotBlank() && store != null) {
                         runCatching {
-                            store.write(ApplicantDraftEditsSnapshot(draft.reference, submittedValues))
+                            store.write(ApplicantDraftEditsSnapshot(draft.reference, latestLocalValues))
                         }.isSuccess
                     } else {
                         false
                     }
+                    val responseDiffers = draft.values != submittedValues
                     _uiState.value = _uiState.value.copy(
                         draft = draft,
-                        draftValues = submittedValues,
+                        draftValues = latestLocalValues,
                         hasPendingLocalEdits = localCopySaved,
                         draftSaveStatus = if (localCopySaved) {
                             ApplicantDraftSaveStatus.SERVER_CONFIRMED_WITH_LOCAL_CHANGES
                         } else {
                             ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE
                         },
-                        message = if (localCopySaved) {
-                            "The admissions service responded, but its returned draft differs from what you entered. The current API treats blank answers as not answered, so a previously saved value may remain on the server. Your entered version is preserved in encrypted device storage. Review it before continuing."
-                        } else {
-                            "The admissions service responded, but its returned draft differs from what you entered. Your current version remains only on this screen because encrypted recovery could not save it. Do not close the app; review the differences before continuing."
+                        message = when {
+                            !localCopySaved ->
+                                "The server replied, but your latest edits could not be protected in encrypted device recovery. Keep this screen open and review before continuing."
+                            !responseDiffers ->
+                                "The admissions service confirmed the version sent, but newer edits remain unsent. Those newer edits are preserved in encrypted device storage."
+                            else ->
+                                "The admissions service responded, but its returned draft differs from what you entered. The current API treats blank answers as not answered, so a previously saved value may remain on the server. Your latest entered version is preserved in encrypted device storage. Review it before continuing."
                         }
                     )
                 }
