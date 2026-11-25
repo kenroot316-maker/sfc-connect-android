@@ -25,6 +25,44 @@ class ElectionAdminRepositoryImpl(
                 json.int("withoutLogin"), json.objectCounts("byRole"), json.objectCounts("byLevel"))
         }
     }
+    override suspend fun reporting(id: String): Result<ElectionReportingOverview> {
+        return request { token, campus ->
+            val liveResponse = api.live(token, campus, id)
+            val resultsResponse = api.results(token, campus, id)
+            val chainResponse = api.chain(token, campus, id)
+            if (!liveResponse.isSuccessful) return@request liveResponse.failure()
+            if (!resultsResponse.isSuccessful) return@request resultsResponse.failure()
+            if (!chainResponse.isSuccessful) return@request chainResponse.failure()
+            val live = liveResponse.body() ?: return@request Result.failure(ElectionAdminFailure.InvalidResponse)
+            val results = resultsResponse.body() ?: return@request Result.failure(ElectionAdminFailure.InvalidResponse)
+            val chain = chainResponse.body() ?: return@request Result.failure(ElectionAdminFailure.InvalidResponse)
+            try {
+                val turnout = live.obj("turnout")
+                val positions = results.getAsJsonArray("positions")?.map { item ->
+                    val position = item.asJsonObject
+                    ElectionPositionResult(position.string("positionId"), position.string("title"),
+                        position.int("ballotsWithChoice"), position.int("abstentions"),
+                        position.getAsJsonArray("candidates")?.map { c ->
+                            val candidate = c.asJsonObject
+                            ElectionCandidateResult(candidate.string("candidateId"), candidate.string("displayName"),
+                                candidate.nullableString("party"), candidate.string("status"), candidate.int("votes"),
+                                candidate.double("percent"), candidate.int("rank"))
+                        }.orEmpty())
+                }.orEmpty()
+                val chainMatches = chain.get("matchesSealedHead")?.takeUnless { it.isJsonNull }?.asBoolean
+                Result.success(ElectionReportingOverview(
+                    ElectionTurnoutOverview(turnout.int("eligible"), turnout.int("voted"), turnout.double("percent"),
+                        turnout.int("recentVotes"), turnout.int("windowMinutes"), turnout.double("ratePerMinute"),
+                        live.getAsJsonArray("byRole").toCountMap("role"), live.getAsJsonArray("byLevel").toCountMap("levelType")),
+                    ElectionResultsOverview(results.int("ballotsCounted"), results.int("ballotsCast"),
+                        results.bool("chainMismatch"), positions),
+                    ElectionChainOverview(chainMatches, chain.nullableString("sealedHead"), chainMatches == true,
+                        chain.getAsJsonArray("ballots")?.size() ?: 0, chain.string("recipe"))
+                ))
+            } catch (_: Exception) { Result.failure(ElectionAdminFailure.InvalidResponse) }
+        }
+    }
+
     override suspend fun audit(id: String) = request { token, campus ->
         api.audit(token, campus, id).checked { json ->
             val consistency = json.obj("consistency")
@@ -102,6 +140,25 @@ class ElectionAdminRepositoryImpl(
         return try { Result.success(map(body)) } catch (_: Exception) { Result.failure(ElectionAdminFailure.InvalidResponse) }
     }
 
+    private fun <T> Response<T>.failure(): Result<Nothing> = Result.failure(when (code()) {
+        401 -> ElectionAdminFailure.SessionExpired
+        403 -> ElectionAdminFailure.Forbidden
+        404 -> ElectionAdminFailure.NotFound
+        409 -> ElectionAdminFailure.Conflict
+        429 -> ElectionAdminFailure.TooManyRequests
+        in 500..599 -> ElectionAdminFailure.ServiceUnavailable
+        else -> ElectionAdminFailure.RequestRejected
+    })
+    private fun com.google.gson.JsonArray?.toCountMap(key: String): Map<String, String> =
+        this?.associate { element ->
+            val item = element.asJsonObject
+            val label = item.get(key)?.takeUnless { it.isJsonNull }?.asString ?: "Unspecified"
+            val eligible = item.get("eligible")?.takeUnless { it.isJsonNull }?.asInt
+            val voted = item.get("voted")?.takeUnless { it.isJsonNull }?.asInt
+            val count = item.get("count")?.takeUnless { it.isJsonNull }?.asInt
+            label to if (eligible != null && voted != null) "$voted / $eligible" else (count ?: 0).toString()
+        } ?: emptyMap()
+
     private fun ElectionAdminSummaryDto.toDomain() = ElectionAdminSummary(id, title, kind, status,
         startsAt, endsAt, resultsVisibility, positions, candidates, eligible, voted, ballotsCast)
 
@@ -142,6 +199,7 @@ class ElectionAdminRepositoryImpl(
     private fun JsonObject.nullableString(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asString
     private fun JsonObject.strings(key: String) = getAsJsonArray(key)?.map { it.asString }.orEmpty()
     private fun JsonObject.int(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asInt ?: 0
+    private fun JsonObject.double(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asDouble ?: 0.0
     private fun JsonObject.bool(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asBoolean ?: false
     private fun JsonObject.objectCounts(key: String): Map<String, Int> =
         getAsJsonArray(key)?.associate { element ->
