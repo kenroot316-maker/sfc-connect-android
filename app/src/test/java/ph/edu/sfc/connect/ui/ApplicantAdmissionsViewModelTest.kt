@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
+import ph.edu.sfc.connect.ui.admissions.ApplicantDraftSaveStatus
 
 class ApplicantAdmissionsViewModelTest {
     @Test
@@ -51,6 +52,19 @@ class ApplicantAdmissionsViewModelTest {
         assertEquals("", values.program)
         assertEquals("", values.department)
         assertEquals("", values.priorStrand)
+    }
+
+    @Test
+    fun unconfiguredEditsAreNotClaimedAsLocallyRecoverable() {
+        val viewModel = ApplicantAdmissionsViewModel(repository = null)
+
+        viewModel.updateDraftField("firstName", "Alex")
+
+        val state = viewModel.uiState.value
+        assertEquals("Alex", state.draftValues.firstName)
+        assertEquals(false, state.hasPendingLocalEdits)
+        assertEquals(ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE, state.draftSaveStatus)
+        assert(state.message?.contains("could not be saved to encrypted device recovery") == true)
     }
 
     @Test
