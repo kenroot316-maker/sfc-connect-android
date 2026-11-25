@@ -468,6 +468,12 @@ document-detail shape.
   capped at the current date. Religion is explicitly optional and accompanied
   by a privacy note; the client does not require it.
 
+- The applicant document checklist summarizes the admissions API's actual
+  states: EXPECTED (action needed), DEFERRED (still outstanding), UPLOADED
+  (upload or applicant declaration recorded, not school approval), REQUESTED
+  (school-managed request), and unknown states (confirmation needed). Only
+  required items are included in the counts. The UI does not infer registrar
+  approval from an upload and does not claim submission eligibility.
 - The applicant editor is organized into five steps: academic placement,
   learner details, home address, guardian/previous school, and documents/review.
   Moving forward saves the complete current draft through the existing PATCH
