@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -63,6 +64,8 @@ fun ApplicantAdmissionsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingRequirementCode by remember { mutableStateOf<String?>(null) }
+    var activeStep by remember { mutableStateOf(0) }
+    var consentReviewed by remember { mutableStateOf(false) }
     var cameraOutputUri by remember { mutableStateOf<Uri?>(null) }
     var cameraOutputFile by remember { mutableStateOf<File?>(null) }
     var fileMessage by remember { mutableStateOf<String?>(null) }
@@ -222,6 +225,7 @@ fun ApplicantAdmissionsScreen(
                     state.draft?.let { draft ->
                         Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
                         Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        if (activeStep == 0) {
                         Text("APPLICANT DETAILS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(
                             "Choose the options that match your application. Fields marked optional may be left blank unless the school later requests them.",
@@ -268,6 +272,8 @@ fun ApplicantAdmissionsScreen(
                                 DraftField("priorStrand", "Previous SHS strand (optional)", state.draftValues.priorStrand, viewModel::updateDraftField)
                             }
                         }
+                        }
+                        if (activeStep == 1) {
                         Text("LEARNER INFORMATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         DraftField("firstName", "First name", state.draftValues.firstName, viewModel::updateDraftField)
                         DraftField("middleName", "Middle name (optional)", state.draftValues.middleName, viewModel::updateDraftField)
@@ -292,28 +298,41 @@ fun ApplicantAdmissionsScreen(
                             color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
                         )
                         DraftField("lrn", "Learner reference number (if applicable)", state.draftValues.lrn, viewModel::updateDraftField)
+                        }
+                        if (activeStep == 2) {
                         Text("HOME ADDRESS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         DraftField("addressStreet", "Street / sitio (optional)", state.draftValues.addressStreet, viewModel::updateDraftField)
                         DraftField("addressBarangay", "Barangay (optional)", state.draftValues.addressBarangay, viewModel::updateDraftField)
                         DraftField("addressCity", "City / municipality (optional)", state.draftValues.addressCity, viewModel::updateDraftField)
                         DraftField("addressProvince", "Province (optional)", state.draftValues.addressProvince, viewModel::updateDraftField)
+                        }
+                        if (activeStep == 3) {
                         Text("PARENT / GUARDIAN", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         DraftField("guardianName", "Parent / guardian name", state.draftValues.guardianName, viewModel::updateDraftField)
                         DraftField("guardianRelation", "Relationship to learner", state.draftValues.guardianRelation, viewModel::updateDraftField)
                         DraftField("guardianPhone", "Guardian phone", state.draftValues.guardianPhone, viewModel::updateDraftField)
                         DraftField("guardianEmail", "Guardian email (optional)", state.draftValues.guardianEmail, viewModel::updateDraftField)
+                        }
+                        if (activeStep == 3) {
                         Text("PREVIOUS SCHOOL", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         DraftField("previousSchool", "Previous school (optional)", state.draftValues.previousSchool, viewModel::updateDraftField)
                         DraftField("previousSchoolAddress", "Previous school address (optional)", state.draftValues.previousSchoolAddress, viewModel::updateDraftField)
                         DraftField("lastGradeCompleted", "Last grade completed (optional)", state.draftValues.lastGradeCompleted, viewModel::updateDraftField)
+                        }
+                        if (activeStep == 4) {
                         Button(
                             onClick = viewModel::saveDraft,
                             enabled = state.isConfigured && !state.isLoading,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Brown)
-                        ) { Text("Save application details") }
-                        if (draft.documents.isNotEmpty()) {
+                        ) { Text("Save draft") }
+                        }
+                        if (activeStep == 4) {
                             Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(
+                                "Complete the requirements that apply to your applicant type and school level. The admissions office confirms final acceptance of documents.",
+                                color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp
+                            )
                             draft.documents.forEach { document ->
                                 AdmissionDocumentRow(
                                     document = document,
@@ -324,6 +343,58 @@ fun ApplicantAdmissionsScreen(
                                     onCamera = { onCaptureDocument(document.code) }
                                 )
                             }
+                            Text("REVIEW YOUR APPLICATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(
+                                listOf(
+                                    "Applicant: " + listOf(state.draftValues.firstName, state.draftValues.middleName, state.draftValues.lastName).filter(String::isNotBlank).joinToString(" "),
+                                    "Type: " + state.draftValues.applicantType,
+                                    "Level: " + state.draftValues.levelType,
+                                    "Grade / year: " + state.draftValues.gradeLevel,
+                                    "Program / strand: " + state.draftValues.program,
+                                    "Birth date: " + state.draftValues.birthDate,
+                                    "Guardian: " + state.draftValues.guardianName,
+                                    "Contact: " + state.draftValues.guardianPhone
+                                ).filter { it.substringAfter(": ").isNotBlank() }.joinToString("\n"),
+                                color = BrownLight, fontSize = 12.sp, lineHeight = 19.sp
+                            )
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = consentReviewed,
+                                    onCheckedChange = { consentReviewed = it },
+                                    enabled = state.isConfigured && !state.isLoading
+                                )
+                                Text(
+                                    "I have reviewed the details shown above.",
+                                    color = BrownLight, fontSize = 11.sp
+                                )
+                            }
+                            Text(
+                                "Online submission is not enabled in this app yet. This review checkbox does not submit your application or provide legal consent. Save your draft and contact the admissions office for the approved submission process.",
+                                color = BrownLight, fontSize = 11.sp, lineHeight = 17.sp
+                            )
+                            Button(
+                                onClick = viewModel::saveDraft,
+                                enabled = state.isConfigured && !state.isLoading,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                            ) { Text("Save reviewed draft") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { activeStep = (activeStep - 1).coerceAtLeast(0) },
+                                enabled = activeStep > 0 && !state.isLoading,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Previous", color = Brown) }
+                            Button(
+                                onClick = {
+                                    if (activeStep < 4) {
+                                        viewModel.saveDraftThen { activeStep += 1 }
+                                    }
+                                },
+                                enabled = state.isConfigured && !state.isLoading && activeStep < 4,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                            ) { Text(if (activeStep == 3) "Save & review" else "Save & continue") }
                         }
                     }
                 }
