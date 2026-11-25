@@ -217,7 +217,7 @@ fun ApplicantAdmissionsScreen(
             Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("RESUME AN APPLICATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Continue the draft saved securely on this device.", color = BrownLight, fontSize = 12.sp)
+                    Text("Your draft access key is encrypted with Android Keystore. After reopening the app or restarting your phone, use Resume saved draft to reload the latest server copy.", color = BrownLight, fontSize = 12.sp, lineHeight = 17.sp)
                     OutlinedButton(
                         onClick = viewModel::resumeSavedDraft,
                         enabled = state.isConfigured && !state.isLoading,
@@ -507,8 +507,8 @@ fun ApplicantAdmissionsScreen(
                         color = Gold
                     )
                     Text(
-                        "Uploading " + state.uploadLabel.orEmpty() + " — " +
-                            (progress * 100).toInt().coerceIn(0, 100) + "%",
+                        "Sending " + state.uploadLabel.orEmpty() + " — " +
+                            (progress * 100).toInt().coerceIn(0, 100) + "% sent. Receipt is confirmed only after the admissions service responds.",
                         color = BrownLight,
                         fontSize = 11.sp
                     )
@@ -731,6 +731,11 @@ private fun readApplicantDocument(context: Context, uri: Uri): SelectedApplicant
         }
     }
     val bytes = output.toByteArray()
-    val validated = ApplicantDocumentValidator.validate(fileName, bytes)
-    return SelectedApplicantDocument(validated.fileName, validated.contentType, bytes)
+    return try {
+        val validated = ApplicantDocumentValidator.validate(fileName, bytes)
+        SelectedApplicantDocument(validated.fileName, validated.contentType, bytes)
+    } catch (error: Exception) {
+        bytes.fill(0)
+        throw error
+    }
 }
