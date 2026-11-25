@@ -31,6 +31,8 @@ import ph.edu.sfc.connect.ui.academic.AcademicScreen
 import ph.edu.sfc.connect.ui.academic.AcademicViewModel
 import ph.edu.sfc.connect.ui.communication.CommunicationScreen
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
+import ph.edu.sfc.connect.ui.faculty.FacultyWorkspaceScreen
+import ph.edu.sfc.connect.ui.faculty.FacultyWorkspaceViewModel
 
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcBrownLight = Color(0xFF6B4938)
@@ -45,12 +47,20 @@ fun RoleHomeScreen(
 ) {
     var showCommunication by remember { mutableStateOf(false) }
     var showAcademics by remember { mutableStateOf(false) }
+    var showFacultyWorkspace by remember { mutableStateOf(false) }
+    val facultyViewModel = remember(user.userId, user.role) { FacultyWorkspaceViewModel(repository = null, role = user.role) }
     val academicViewModel = remember(user.userId, user.role) { AcademicViewModel(repository = null, role = user.role) }
     LaunchedEffect(user.userId) {
         communicationViewModel?.clearForSessionChange()
         academicViewModel.clear()
+        facultyViewModel.clear()
         showCommunication = false
         showAcademics = false
+        showFacultyWorkspace = false
+    }
+    if (showFacultyWorkspace) {
+        FacultyWorkspaceScreen(viewModel = facultyViewModel, onBack = { showFacultyWorkspace = false })
+        return
     }
     if (showAcademics) {
         AcademicScreen(viewModel = academicViewModel, onBack = { showAcademics = false })
@@ -91,6 +101,15 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            if (destination == HomeDestination.FACULTY) {
+                OutlinedButton(
+                    onClick = { showFacultyWorkspace = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("My teaching workspace", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (canReadAcademicCatalogueRole(user.role)) {
                 OutlinedButton(
                     onClick = { showAcademics = true },
