@@ -61,7 +61,11 @@ screen or disabled button is never a security boundary.
 ## Android implementation status
 - Typed Kotlin DTOs now mirror the verified login and current-user payloads.
 - A Retrofit `AuthApi` interface declares login and current-user calls. The current-user call requires an explicit bearer-token argument.
-- No Retrofit instance, API base URL, token store, or live request is configured yet. This keeps the app disconnected from production until a non-production environment is approved and available.
+- A Retrofit client factory now requires an HTTPS base URL with no embedded credentials, query, or fragment. The caller must provide the base URL; none is hard-coded.
+- Session tokens are encrypted with AES-GCM using a non-exportable Android Keystore key. Private app preferences contain only the IV and ciphertext. A Keystore key invalidation or corrupt ciphertext clears the local session.
+- The authentication repository implements login, current-user lookup, and local sign-out. It never logs credentials or response bodies; 401 on current-user lookup clears the local session. Sign-out is local only because the inspected API has no remote logout endpoint.
+- No live API base URL or production request is configured. The app remains disconnected until an approved non-production HTTPS origin and test account are available.
+- The repository does not implement token refresh because the inspected API exposes no refresh endpoint.
 
 ## Integration safety
 - Do not connect to production until a non-production API origin and test
