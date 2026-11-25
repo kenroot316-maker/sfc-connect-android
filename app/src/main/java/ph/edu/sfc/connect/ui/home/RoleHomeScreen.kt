@@ -42,6 +42,9 @@ import ph.edu.sfc.connect.ui.elections.ElectionsScreen
 import ph.edu.sfc.connect.ui.elections.ElectionsViewModel
 import ph.edu.sfc.connect.ui.elections.ElectionAdminScreen
 import ph.edu.sfc.connect.ui.elections.ElectionAdminViewModel
+import ph.edu.sfc.connect.ui.admissions.AdmissionAdminScreen
+import ph.edu.sfc.connect.ui.admissions.AdmissionAdminViewModel
+import ph.edu.sfc.connect.data.repository.canReadAdmissionsRole
 
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcBrownLight = Color(0xFF6B4938)
@@ -61,7 +64,9 @@ fun RoleHomeScreen(
     var showParentWorkspace by remember { mutableStateOf(false) }
     var showElections by remember { mutableStateOf(false) }
     var showElectionAdmin by remember { mutableStateOf(false) }
+    var showAdmissionsAdmin by remember { mutableStateOf(false) }
     val electionAdminViewModel = remember(user.userId, user.role) { ElectionAdminViewModel(repository = null) }
+    val admissionAdminViewModel = remember(user.userId, user.role) { AdmissionAdminViewModel(repository = null, role = user.role) }
     val electionsViewModel = remember(user.userId, user.role) { ElectionsViewModel(repository = null, role = user.role) }
     val parentViewModel = remember(user.userId, user.role) { ParentWorkspaceViewModel(repository = null, role = user.role) }
     val studentViewModel = remember(user.userId, user.role) { StudentWorkspaceViewModel(repository = null, role = user.role) }
@@ -75,6 +80,8 @@ fun RoleHomeScreen(
         parentViewModel.clear()
         electionsViewModel.clear()
         electionAdminViewModel.clear()
+        admissionAdminViewModel.clear()
+        showAdmissionsAdmin = false
         showElectionAdmin = false
         showElections = false
         showParentWorkspace = false
@@ -82,6 +89,10 @@ fun RoleHomeScreen(
         showAcademics = false
         showFacultyWorkspace = false
         showStudentWorkspace = false
+    }
+    if (showAdmissionsAdmin) {
+        AdmissionAdminScreen(viewModel = admissionAdminViewModel, onBack = { showAdmissionsAdmin = false })
+        return
     }
     if (showStudentWorkspace) {
         StudentWorkspaceScreen(viewModel = studentViewModel, onBack = { showStudentWorkspace = false })
@@ -142,6 +153,15 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            if (canReadAdmissionsRole(user.role)) {
+                OutlinedButton(
+                    onClick = { showAdmissionsAdmin = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Admissions desk", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+                }
+            }
             OutlinedButton(
                 onClick = { showElectionAdmin = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -264,6 +284,7 @@ fun RoleHomeScreen(
                     parentViewModel.clear()
                     electionsViewModel.clear()
                     electionAdminViewModel.clear()
+                    admissionAdminViewModel.clear()
                     onSignOut()
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
