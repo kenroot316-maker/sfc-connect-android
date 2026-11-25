@@ -219,3 +219,17 @@ The role guard has a unit test covering all six allowed roles and rejecting
 student, parent, finance, HR, unknown, and incorrectly cased role values.
 This repository is not yet injected into the app, and no academic screen or
 live academic request is active. The app remains disconnected from production.
+
+
+## Academic catalogue presentation
+
+A brown/ivory read-only academic catalogue screen now presents academic
+years, sections, subjects, faculty, and class loads. Its entry point is shown
+only for the six role identifiers currently permitted by the inspected
+AcademicController. Student and parent accounts do not receive this entry.
+The screen is backed by an AcademicViewModel and repository interface, but
+the composition currently supplies no academic repository. It therefore
+shows an explicit secure-connection-pending state and never invents school
+records. The screen and view model are presentation scaffolding, not a
+live academic integration. In-memory state is cleared when the account
+identity changes.
