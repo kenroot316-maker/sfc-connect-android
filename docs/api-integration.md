@@ -79,3 +79,11 @@ screen or disabled button is never a security boundary.
 - Do not automatically retry login or password-change requests.
 - Until the backend contract changes, handle session expiry around the verified
   12-hour bearer token; do not assume refresh tokens or remote logout exist.
+
+- `SessionViewModel` is now observed by `MainActivity` using lifecycle-aware
+  Compose state collection. Session state controls navigation between the
+  signed-out flow and the API-identity-driven role home.
+- The current composition root intentionally injects no repository while
+  the non-production API environment is unapproved. This means the app safely
+  starts in signed-out state without making network requests; sign-in remains
+  disabled. This is a wiring milestone, not a live authentication test.
