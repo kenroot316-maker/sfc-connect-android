@@ -14,7 +14,7 @@ import ph.edu.sfc.connect.domain.repository.AuthRepository
  * application entry point; the repository validates saved tokens with /me.
  */
 class SessionViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository?
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SessionUiState>(SessionUiState.Loading)
@@ -25,9 +25,14 @@ class SessionViewModel(
     fun restoreSession() {
         if (restoreStarted) return
         restoreStarted = true
+        val repository = authRepository
+        if (repository == null) {
+            _uiState.value = SessionUiState.SignedOut
+            return
+        }
         viewModelScope.launch {
             _uiState.value = SessionUiState.Loading
-            authRepository.currentUser().fold(
+            repository.currentUser().fold(
                 onSuccess = { user ->
                     _uiState.value = user?.let(SessionUiState::SignedIn)
                         ?: SessionUiState.SignedOut
@@ -49,7 +54,12 @@ class SessionViewModel(
         if (_uiState.value == SessionUiState.SigningOut) return
         viewModelScope.launch {
             _uiState.value = SessionUiState.SigningOut
-            authRepository.signOut().fold(
+            val repository = authRepository
+            if (repository == null) {
+                _uiState.value = SessionUiState.SignedOut
+                return@launch
+            }
+            repository.signOut().fold(
                 onSuccess = { _uiState.value = SessionUiState.SignedOut },
                 onFailure = { error ->
                     _uiState.value = SessionUiState.SignOutFailed(
