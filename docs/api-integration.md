@@ -165,3 +165,15 @@ overview is a registrar-oriented campus aggregate and should not automatically
 be shown to students or parents. Learner-specific academic endpoints and their
 privacy/guardian relationship rules need a separate endpoint-by-endpoint
 review before mobile exposure.
+## Mobile communication feature status
+
+The Android app now includes:
+- CommunicationApi declarations for the verified notification and announcement read routes.
+- DTO/domain mappings and a repository implementation that reuses the encrypted access token.
+- Explicit campus context for personal notification inbox operations. The repository refuses inbox calls when the authenticated account has no campus ID rather than guessing one.
+- Announcement reads that can omit campus context for network-wide accounts, matching the backend RLS behavior.
+- A role-home entry, Compose inbox/announcement feed, refresh action, mark-one-read, and mark-all-read flows.
+
+These pieces are implemented but intentionally not activated against a server: MainActivity currently supplies a null repository, so the screen reports that secure API setup is pending. This is not a live integration test and does not mean announcements or notifications have been fetched. Before activation, create a repository using an approved HTTPS staging origin, the same KeystoreTokenStore used by AuthRepositoryImpl, and the campusId from the authenticated session. Keep campusId null for network-wide accounts; never fabricate it.
+
+UI and repository wiring should be validated by Android CI before this feature is considered build-ready. No push notification registration, real-time chat, background polling, or production API access has been added.
