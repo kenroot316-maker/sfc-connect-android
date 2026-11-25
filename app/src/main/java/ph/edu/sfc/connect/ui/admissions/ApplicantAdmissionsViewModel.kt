@@ -152,6 +152,37 @@ class ApplicantAdmissionsViewModel(
         )
     }
 
+    fun saveDraftThen(onSaved: () -> Unit) {
+        val source = repository
+        if (source == null) {
+            _uiState.value = _uiState.value.copy(
+                message = "Admissions is not connected to an approved test API yet. No application data has been sent."
+            )
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, message = null)
+            val result = try {
+                source.saveDraft(_uiState.value.draftValues)
+            } catch (_: Exception) {
+                Result.failure(Exception("The draft could not be saved."))
+            }
+            result.onSuccess { draft ->
+                _uiState.value = _uiState.value.copy(
+                    draft = draft,
+                    draftValues = draft.values,
+                    message = "Section saved to your application draft."
+                )
+                onSaved()
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(
+                    message = error.message ?: "The draft could not be saved."
+                )
+            }
+            _uiState.value = _uiState.value.copy(isLoading = false)
+        }
+    }
+
     fun uploadDocument(
         requirementCode: String,
         fileName: String,
