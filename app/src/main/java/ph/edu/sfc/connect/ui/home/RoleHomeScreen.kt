@@ -1,0 +1,138 @@
+package ph.edu.sfc.connect.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ph.edu.sfc.connect.domain.model.AuthenticatedUser
+import ph.edu.sfc.connect.domain.model.HomeDestination
+import ph.edu.sfc.connect.domain.model.destinationForRole
+
+private val SfcBrown = Color(0xFF4A3024)
+private val SfcBrownLight = Color(0xFF6B4938)
+private val SfcIvory = Color(0xFFF7F2E9)
+private val SfcGold = Color(0xFFC6A15B)
+
+@Composable
+fun RoleHomeScreen(
+    user: AuthenticatedUser,
+    onSignOut: () -> Unit
+) {
+    val destination = destinationForRole(user.role)
+    val heading = when (destination) {
+        HomeDestination.STUDENT -> "Student space"
+        HomeDestination.FACULTY -> "Faculty space"
+        HomeDestination.PARENT -> "Family space"
+        HomeDestination.ADMINISTRATION -> "School operations"
+        HomeDestination.ACCESS_PENDING -> "Access review"
+    }
+    val subtitle = when (destination) {
+        HomeDestination.STUDENT -> "Your learning and campus companion."
+        HomeDestination.FACULTY -> "Your teaching and campus workspace."
+        HomeDestination.PARENT -> "Your school-family connection."
+        HomeDestination.ADMINISTRATION -> "Your school administration workspace."
+        HomeDestination.ACCESS_PENDING -> "Your account needs an access review."
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "SAINT FRANCIS COLLEGE",
+                color = SfcBrownLight,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.8.sp
+            )
+            Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White,
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 1.dp
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        user.displayName?.takeIf { it.isNotBlank() } ?: "Welcome",
+                        color = SfcBrown,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(user.email, color = SfcBrownLight, fontSize = 13.sp)
+                    Text(
+                        "ACCOUNT ROLE  •  ${user.role}",
+                        color = SfcBrown,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    user.campusId?.let {
+                        Text("Campus ID  •  $it", color = SfcBrownLight, fontSize = 12.sp)
+                    }
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFFFFF9ED),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (destination == HomeDestination.ACCESS_PENDING) "No dashboard assigned" else "Your workspace is being prepared",
+                        color = SfcBrown,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp
+                    )
+                    Text(
+                        if (destination == HomeDestination.ACCESS_PENDING)
+                            "The school account service returned a role this app does not recognize. Please contact your school administrator. No extra access has been assumed."
+                        else
+                            "School services and records will appear here when the approved API supplies them. This screen does not create or grant permissions; the school system remains in control of access.",
+                        color = SfcBrownLight,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().height(3.dp).background(SfcGold, RoundedCornerShape(50))
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(
+                onClick = onSignOut,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Sign out", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+            }
+            Text(
+                "SFC Connect • One community. Connected.",
+                modifier = Modifier.fillMaxWidth(),
+                color = SfcBrownLight,
+                fontSize = 11.sp
+            )
+        }
+    }
+}
