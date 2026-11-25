@@ -42,15 +42,14 @@ data class AdmissionDocument(
     val code: String,
     val label: String,
     val description: String?,
+    val guidance: String?,
     val mode: String,
     val required: Boolean,
-    val guidance: String?,
     val status: String,
     val deferredUntil: String?,
     val reviewerNote: String?,
-    val filename: String?,
-    val byteSize: Long?,
-    val receivedAt: String?
+    val fileName: String?,
+    val uploadedAt: String?
 )
 
 data class ApplicantDraftValues(
