@@ -4,6 +4,7 @@ import okhttp3.OkHttpClient
 import ph.edu.sfc.connect.data.remote.auth.AuthApi
 import ph.edu.sfc.connect.data.remote.communication.CommunicationApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
+import ph.edu.sfc.connect.data.remote.admissions.AdmissionsAdminApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -61,6 +62,23 @@ object ApiClientFactory {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(AdmissionsApi::class.java)
+    }
+
+
+    fun createAdmissionsAdminApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AdmissionsAdminApi {
+        val uri = URI(baseUrl)
+        require(uri.scheme?.equals("https", ignoreCase = true) == true) { "The API must use HTTPS." }
+        require(!uri.host.isNullOrBlank()) { "A valid API host is required." }
+        require(uri.rawUserInfo == null) { "Credentials must not be embedded in the API URL." }
+        require(uri.query == null && uri.fragment == null) { "The API base URL cannot contain a query or fragment." }
+        require(baseUrl.endsWith("/")) { "The API base URL must end with '/'." }
+
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(AdmissionsAdminApi::class.java)
     }
 
     fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
