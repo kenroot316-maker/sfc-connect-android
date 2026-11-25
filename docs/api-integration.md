@@ -468,6 +468,17 @@ document-detail shape.
   capped at the current date. Religion is explicitly optional and accompanied
   by a privacy note; the client does not require it.
 
+- Offline applicant editing: the Android app checks validated network
+  connectivity and displays an offline/reconnected notice. Form edits made
+  against a loaded draft are saved locally in a separate AES-GCM encrypted
+  Android Keystore-backed store, keyed to the application reference. This store
+  contains only draft form values and the reference; it never stores access
+  tokens or document bytes. A resumed draft restores matching unsent local edits
+  without silently replacing them with the older server copy. Applicants can
+  explicitly save pending edits when connected or discard them to return to the
+  last server-saved values. A successful server save clears the local snapshot;
+  network/service failures preserve it. This is device-local recovery, not
+  cross-device sync or an offline submission capability.
 - Applicant recovery/upload behavior: draft and tracking credentials remain
   encrypted in Android Keystore-backed storage. After an app/device restart,
   applicants can use Resume saved draft or Use saved code to fetch the latest
