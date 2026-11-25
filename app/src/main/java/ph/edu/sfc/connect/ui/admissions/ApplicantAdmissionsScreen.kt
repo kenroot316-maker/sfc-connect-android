@@ -365,20 +365,20 @@ fun ApplicantAdmissionsScreen(
                         when (selectedLevel) {
                             "SHS" -> {
                                 DraftField("track", "SHS track (as advised by the school)", state.draftValues.track, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
-                                DraftField("program", "SHS strand", state.draftValues.program, viewModel::updateDraftField)
+                                DraftField("program", "SHS strand", state.draftValues.program, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                             }
                             "COLLEGE" -> {
-                                DraftField("program", "College program", state.draftValues.program, viewModel::updateDraftField)
-                                DraftField("department", "College department", state.draftValues.department, viewModel::updateDraftField)
-                                DraftField("priorStrand", "Previous SHS strand (optional)", state.draftValues.priorStrand, viewModel::updateDraftField)
+                                DraftField("program", "College program", state.draftValues.program, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                                DraftField("department", "College department", state.draftValues.department, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                                DraftField("priorStrand", "Previous SHS strand (optional)", state.draftValues.priorStrand, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                             }
                         }
                         }
                         if (activeStep == 1) {
                         Text("LEARNER INFORMATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        DraftField("firstName", "First name", state.draftValues.firstName, viewModel::updateDraftField)
-                        DraftField("middleName", "Middle name (optional)", state.draftValues.middleName, viewModel::updateDraftField)
-                        DraftField("lastName", "Last name", state.draftValues.lastName, viewModel::updateDraftField)
+                        DraftField("firstName", "First name", state.draftValues.firstName, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("middleName", "Middle name (optional)", state.draftValues.middleName, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("lastName", "Last name", state.draftValues.lastName, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                         DraftChoice(
                             label = "Sex",
                             value = state.draftValues.sex,
@@ -391,34 +391,34 @@ fun ApplicantAdmissionsScreen(
                             enabled = state.isConfigured && !state.isLoading,
                             onSelected = { viewModel.updateDraftField("birthDate", it) }
                         )
-                        DraftField("birthPlace", "Birth place (optional)", state.draftValues.birthPlace, viewModel::updateDraftField)
-                        DraftField("nationality", "Nationality (optional)", state.draftValues.nationality, viewModel::updateDraftField)
-                        DraftField("religion", "Religion (optional)", state.draftValues.religion, viewModel::updateDraftField)
+                        DraftField("birthPlace", "Birth place (optional)", state.draftValues.birthPlace, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("nationality", "Nationality (optional)", state.draftValues.nationality, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("religion", "Religion (optional)", state.draftValues.religion, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                         Text(
                             "Religion is optional personal information. Leave it blank if you prefer not to provide it.",
                             color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
                         )
-                        DraftField("lrn", "Learner reference number (if applicable)", state.draftValues.lrn, viewModel::updateDraftField)
+                        DraftField("lrn", "Learner reference number (if applicable)", state.draftValues.lrn, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                         }
                         if (activeStep == 2) {
                         Text("HOME ADDRESS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        DraftField("addressStreet", "Street / sitio (optional)", state.draftValues.addressStreet, viewModel::updateDraftField)
-                        DraftField("addressBarangay", "Barangay (optional)", state.draftValues.addressBarangay, viewModel::updateDraftField)
-                        DraftField("addressCity", "City / municipality (optional)", state.draftValues.addressCity, viewModel::updateDraftField)
-                        DraftField("addressProvince", "Province (optional)", state.draftValues.addressProvince, viewModel::updateDraftField)
+                        DraftField("addressStreet", "Street / sitio (optional)", state.draftValues.addressStreet, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("addressBarangay", "Barangay (optional)", state.draftValues.addressBarangay, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("addressCity", "City / municipality (optional)", state.draftValues.addressCity, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("addressProvince", "Province (optional)", state.draftValues.addressProvince, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                         }
                         if (activeStep == 3) {
                         Text("PARENT / GUARDIAN", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        DraftField("guardianName", "Parent / guardian name", state.draftValues.guardianName, viewModel::updateDraftField)
-                        DraftField("guardianRelation", "Relationship to learner", state.draftValues.guardianRelation, viewModel::updateDraftField)
-                        DraftField("guardianPhone", "Guardian phone", state.draftValues.guardianPhone, viewModel::updateDraftField)
-                        DraftField("guardianEmail", "Guardian email (optional)", state.draftValues.guardianEmail, viewModel::updateDraftField)
+                        DraftField("guardianName", "Parent / guardian name", state.draftValues.guardianName, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("guardianRelation", "Relationship to learner", state.draftValues.guardianRelation, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("guardianPhone", "Guardian phone", state.draftValues.guardianPhone, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("guardianEmail", "Guardian email (optional)", state.draftValues.guardianEmail, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                         }
                         if (activeStep == 3) {
                         Text("PREVIOUS SCHOOL", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        DraftField("previousSchool", "Previous school (optional)", state.draftValues.previousSchool, viewModel::updateDraftField)
-                        DraftField("previousSchoolAddress", "Previous school address (optional)", state.draftValues.previousSchoolAddress, viewModel::updateDraftField)
-                        DraftField("lastGradeCompleted", "Last grade completed (optional)", state.draftValues.lastGradeCompleted, viewModel::updateDraftField)
+                        DraftField("previousSchool", "Previous school (optional)", state.draftValues.previousSchool, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("previousSchoolAddress", "Previous school address (optional)", state.draftValues.previousSchoolAddress, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
+                        DraftField("lastGradeCompleted", "Last grade completed (optional)", state.draftValues.lastGradeCompleted, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                         }
                         if (activeStep == 4) {
                             Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
