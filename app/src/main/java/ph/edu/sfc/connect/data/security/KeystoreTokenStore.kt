@@ -30,6 +30,7 @@ class KeystoreTokenStore(context: Context) {
             String(cipher.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP)), Charsets.UTF_8)
         } catch (_: Exception) {
             clear()
+            deleteKey()
             null
         }
     }
@@ -56,12 +57,23 @@ class KeystoreTokenStore(context: Context) {
         return null
     }
 
+    private fun deleteKey() {
+        try {
+            KeyStore.getInstance(ANDROID_KEY_STORE).apply {
+                load(null)
+                deleteEntry(KEY_ALIAS)
+            }
+        } catch (_: Exception) {
+            // The next sign-in will report a safe generic failure if Keystore is unavailable.
+        }
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         try {
             (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        } catch (_: java.security.InvalidKeyException) {
-            // An invalidated Keystore key cannot decrypt old data; replace it safely.
+        } catch (_: Exception) {
+            // Replace an invalid or unreadable key; ciphertext is discarded on next read.
             keyStore.deleteEntry(KEY_ALIAS)
             preferences.edit().clear().commit()
         }
