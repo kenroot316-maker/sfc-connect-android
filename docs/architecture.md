@@ -68,3 +68,7 @@ cannot replay after a later local sign-out. The activity's current safe
 composition factory deliberately creates the sign-in ViewModel with no
 repository and `signInEnabled = false`; this is wiring only and cannot send
 credentials to any server.
+
+The sign-in action itself is now disabled unless both an explicit enabled
+configuration and a repository are supplied. Password character arrays are
+cleared in the ViewModel even if the repository call throws or is cancelled.
