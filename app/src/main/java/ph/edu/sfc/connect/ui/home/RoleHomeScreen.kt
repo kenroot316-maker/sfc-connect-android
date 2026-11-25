@@ -54,7 +54,7 @@ private val SfcGold = Color(0xFFC6A15B)
 fun RoleHomeScreen(
     user: AuthenticatedUser,
     onSignOut: () -> Unit,
-    communicationViewModel: CommunicationViewModel? = null
+    repositories: RoleWorkspaceRepositories? = null
 ) {
     var showCommunication by remember { mutableStateOf(false) }
     var showAcademics by remember { mutableStateOf(false) }
@@ -64,15 +64,32 @@ fun RoleHomeScreen(
     var showElections by remember { mutableStateOf(false) }
     var showElectionAdmin by remember { mutableStateOf(false) }
     var showAdmissionsAdmin by remember { mutableStateOf(false) }
-    val electionAdminViewModel = remember(user.userId, user.role) { ElectionAdminViewModel(repository = null) }
-    val admissionAdminViewModel = remember(user.userId, user.role) { AdmissionAdminViewModel(repository = null, role = user.role) }
-    val electionsViewModel = remember(user.userId, user.role) { ElectionsViewModel(repository = null, role = user.role) }
-    val parentViewModel = remember(user.userId, user.role) { ParentWorkspaceViewModel(repository = null, role = user.role) }
-    val studentViewModel = remember(user.userId, user.role) { StudentWorkspaceViewModel(repository = null, role = user.role) }
-    val facultyViewModel = remember(user.userId, user.role) { FacultyWorkspaceViewModel(repository = null, role = user.role) }
-    val academicViewModel = remember(user.userId, user.role) { AcademicViewModel(repository = null, role = user.role) }
+    val communicationViewModel = remember(user.userId, user.role) {
+        CommunicationViewModel(repository = repositories?.communication)
+    }
+    val electionAdminViewModel = remember(user.userId, user.role) {
+        ElectionAdminViewModel(repository = repositories?.electionAdmin)
+    }
+    val admissionAdminViewModel = remember(user.userId, user.role) {
+        AdmissionAdminViewModel(repository = repositories?.admissionsAdmin, role = user.role)
+    }
+    val electionsViewModel = remember(user.userId, user.role) {
+        ElectionsViewModel(repository = repositories?.elections, role = user.role)
+    }
+    val parentViewModel = remember(user.userId, user.role) {
+        ParentWorkspaceViewModel(repository = repositories?.parent, role = user.role)
+    }
+    val studentViewModel = remember(user.userId, user.role) {
+        StudentWorkspaceViewModel(repository = repositories?.student, role = user.role)
+    }
+    val facultyViewModel = remember(user.userId, user.role) {
+        FacultyWorkspaceViewModel(repository = repositories?.academic, role = user.role)
+    }
+    val academicViewModel = remember(user.userId, user.role) {
+        AcademicViewModel(repository = repositories?.academic, role = user.role)
+    }
     LaunchedEffect(user.userId) {
-        communicationViewModel?.clearForSessionChange()
+        communicationViewModel.clearForSessionChange()
         academicViewModel.clear()
         facultyViewModel.clear()
         studentViewModel.clear()
@@ -117,7 +134,7 @@ fun RoleHomeScreen(
         AcademicScreen(viewModel = academicViewModel, onBack = { showAcademics = false })
         return
     }
-    if (showCommunication && communicationViewModel != null) {
+    if (showCommunication) {
         CommunicationScreen(viewModel = communicationViewModel, onBack = { showCommunication = false })
         return
     }
@@ -276,7 +293,7 @@ fun RoleHomeScreen(
             Spacer(Modifier.weight(1f))
             OutlinedButton(
                 onClick = {
-                    communicationViewModel?.clearForSessionChange()
+                    communicationViewModel.clearForSessionChange()
                     academicViewModel.clear()
                     facultyViewModel.clear()
                     studentViewModel.clear()
