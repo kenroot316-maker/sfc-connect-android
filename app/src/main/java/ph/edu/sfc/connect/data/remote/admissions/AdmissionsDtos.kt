@@ -93,7 +93,7 @@ data class ApplicantDraftViewDto(
     val campus: AdmissionApplicantCampusDto,
     val window: AdmissionApplicantWindowDto,
     val values: ApplicantDraftValuesDto,
-    val documents: List<AdmissionDocumentDto> = emptyList(),
+    val documents: List<AdmissionDraftDocumentDto> = emptyList(),
     val submittedAt: String?
 ) {
     fun toDomain() = ApplicantDraft(
@@ -157,7 +157,7 @@ data class ApplicantDraftValuesDto(
     )
 }
 
-data class AdmissionDocumentDto(
+data class AdmissionDraftDocumentDto(
     val code: String,
     val label: String,
     val description: String?,
@@ -185,6 +185,44 @@ data class AdmissionDocumentDto(
     )
 }
 
+data class AdmissionStatusDocumentDto(
+    val code: String,
+    val label: String,
+    val description: String?,
+    val mode: String,
+    val required: Boolean,
+    val guidance: String?,
+    val order: Int,
+    val status: String,
+    val deferredUntil: String?,
+    val reviewerNote: String?,
+    val filename: String?,
+    val byteSize: Long?,
+    val documentUrl: String?,
+    val id: String?,
+    val requirementId: String,
+    val receivedAt: String?
+) {
+    fun toDomain() = AdmissionDocument(
+        code = code,
+        label = label,
+        description = description,
+        guidance = guidance,
+        mode = mode,
+        required = required,
+        status = status,
+        deferredUntil = deferredUntil,
+        reviewerNote = reviewerNote,
+        fileName = filename,
+        uploadedAt = receivedAt,
+        byteSize = byteSize,
+        documentUrl = documentUrl,
+        id = id,
+        requirementId = requirementId,
+        receivedAt = receivedAt
+    )
+}
+
 data class ApplicantStatusDto(
     val reference: String,
     val applicationNo: String,
@@ -199,7 +237,7 @@ data class ApplicantStatusDto(
     val decisionNote: String?,
     val campus: AdmissionApplicantCampusDto,
     val documentsDeleteAfter: String?,
-    val documents: List<AdmissionDocumentDto> = emptyList(),
+    val documents: List<AdmissionStatusDocumentDto> = emptyList(),
     val nextAction: String,
     val exam: Any?
 ) {
@@ -226,4 +264,4 @@ data class ApplicantLearnerDto(
     val applicantType: String?
 )
 
-data class ApplicantDocumentEnvelopeDto(val document: AdmissionDocumentDto)
+data class ApplicantDocumentEnvelopeDto(val document: AdmissionDraftDocumentDto)
