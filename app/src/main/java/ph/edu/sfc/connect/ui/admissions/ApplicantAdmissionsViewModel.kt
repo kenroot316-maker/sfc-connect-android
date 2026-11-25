@@ -16,6 +16,8 @@ import ph.edu.sfc.connect.domain.repository.ApplicantAdmissionsRepository
 data class ApplicantAdmissionsUiState(
     val isConfigured: Boolean = false,
     val isLoading: Boolean = false,
+    val uploadProgress: Float? = null,
+    val uploadLabel: String? = null,
     val campusCode: String = "",
     val landing: AdmissionLanding? = null,
     val draftReference: String? = null,
@@ -148,11 +150,56 @@ class ApplicantAdmissionsViewModel(
         fileName: String,
         contentType: String,
         bytes: ByteArray
-    ) = perform({
-        it.uploadDocument(requirementCode, fileName, contentType, bytes)
-    }) { document ->
-        applyDocumentUpdate(document)
-        _uiState.value = _uiState.value.copy(message = "${document.label} uploaded successfully.")
+    ) {
+        val source = repository
+        if (source == null) {
+            bytes.fill(0)
+            _uiState.value = _uiState.value.copy(
+                message = "Admissions is not connected to an approved test API yet. No application data has been sent."
+            )
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                uploadProgress = 0f,
+                uploadLabel = fileName,
+                message = null
+            )
+            val result: Result<AdmissionDocument> = try {
+                source.uploadDocument(
+                    requirementCode,
+                    fileName,
+                    contentType,
+                    bytes
+                ) { sentBytes, totalBytes ->
+                    val progress = if (totalBytes > 0L) {
+                        (sentBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    _uiState.value = _uiState.value.copy(uploadProgress = progress)
+                }
+            } catch (error: Exception) {
+                bytes.fill(0)
+                Result.failure(error)
+            }
+            result.onSuccess { uploadedDocument ->
+                applyDocumentUpdate(uploadedDocument)
+                _uiState.value = _uiState.value.copy(
+                    message = uploadedDocument.label + " uploaded successfully."
+                )
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(
+                    message = error.message ?: "The document could not be uploaded."
+                )
+            }
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                uploadProgress = null,
+                uploadLabel = null
+            )
+        }
     }
 
     fun deferDocument(requirementCode: String) = perform({
