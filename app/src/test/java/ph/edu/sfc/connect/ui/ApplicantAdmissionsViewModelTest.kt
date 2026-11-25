@@ -33,6 +33,26 @@ class ApplicantAdmissionsViewModelTest {
         assertNull(viewModel.uiState.value.applicationStatus)
     }
 
+
+    @Test
+    fun changingSchoolLevelClearsIncompatibleGradeAndProgramFields() {
+        val viewModel = ApplicantAdmissionsViewModel(repository = null)
+
+        viewModel.updateDraftField("levelType", "SHS")
+        viewModel.updateDraftField("gradeLevel", "G11")
+        viewModel.updateDraftField("track", "ACADEMIC")
+        viewModel.updateDraftField("program", "STEM")
+        viewModel.updateDraftField("levelType", "JHS")
+
+        val values = viewModel.uiState.value.draftValues
+        assertEquals("JHS", values.levelType)
+        assertEquals("", values.gradeLevel)
+        assertEquals("", values.track)
+        assertEquals("", values.program)
+        assertEquals("", values.department)
+        assertEquals("", values.priorStrand)
+    }
+
     @Test
     fun sensitiveCredentialDisplayCanBeHiddenWithoutChangingOtherState() {
         val viewModel = ApplicantAdmissionsViewModel(repository = null)
