@@ -60,6 +60,8 @@ screen or disabled button is never a security boundary.
 
 ## Android implementation status
 - Typed Kotlin DTOs now mirror the verified login and current-user payloads.
+- A school-branded sign-in form foundation is present. The submit control intentionally remains disabled until a non-production HTTPS API origin and test account are approved.
+- Canonical server roles now map to presentation destinations; unknown role strings do not receive an assumed dashboard.
 - A Retrofit `AuthApi` interface declares login and current-user calls. The current-user call requires an explicit bearer-token argument.
 - A Retrofit client factory now requires an HTTPS base URL with no embedded credentials, query, or fragment. The caller must provide the base URL; none is hard-coded.
 - Session tokens are encrypted with AES-GCM using a non-exportable Android Keystore key. Private app preferences contain only the IV and ciphertext. A Keystore key invalidation or corrupt ciphertext clears the local session.
@@ -70,8 +72,7 @@ screen or disabled button is never a security boundary.
 ## Integration safety
 - Do not connect to production until a non-production API origin and test
   account are confirmed.
-- Do not store JWTs in ordinary preferences or logs. Use Android Keystore-backed
-  secure storage before enabling persistent sessions.
+- JWTs are stored only as AES-GCM ciphertext in private app preferences, with the encryption key held by Android Keystore. Do not log tokens, passwords, or sensitive response bodies.
 - Do not embed database credentials or call Neon/PostgreSQL directly.
 - Do not automatically retry login or password-change requests.
 - Until the backend contract changes, handle session expiry around the verified
