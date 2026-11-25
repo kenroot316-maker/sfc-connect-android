@@ -4,6 +4,7 @@ import ph.edu.sfc.connect.domain.model.ElectionAdminOverview
 import ph.edu.sfc.connect.domain.model.ElectionAdminSummary
 import ph.edu.sfc.connect.domain.model.ElectionAuditOverview
 import ph.edu.sfc.connect.domain.model.ElectionRollOverview
+import ph.edu.sfc.connect.domain.model.ElectionReportingOverview
 import com.google.gson.JsonObject
 
 interface ElectionAdminRepository {
