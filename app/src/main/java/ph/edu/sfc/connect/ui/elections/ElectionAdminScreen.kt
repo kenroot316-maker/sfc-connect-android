@@ -335,12 +335,16 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                     } ?: Text("Results are not currently available to this account or are restricted by election publication settings.",
                         color = AdminMuted, fontSize = 12.sp)
                     AdminSection("Ballot-chain verification")
+                    Text("Chain cryptographic validation: " + if (report.chain.chainValid) "VALID" else "INVALID",
+                        color = if (report.chain.chainValid) AdminBrown else Color(0xFFB3261E), fontWeight = FontWeight.Bold)
                     Text("Matches sealed head: " + when (report.chain.matchesSealedHead) {
                         true -> "YES"
                         false -> "NO — INVESTIGATE"
                         null -> "Not sealed yet"
-                    }, color = if (report.chain.matchesSealedHead == false) Color(0xFFB3261E) else AdminBrown,
+                    }, color = if (report.chain.matchesSealedHead == false || !report.chain.chainValid) Color(0xFFB3261E) else AdminBrown,
                         fontWeight = FontWeight.Bold)
+                    report.chain.reason?.let { Text(it, color = Color(0xFFB3261E), fontSize = 11.sp) }
+                    report.chain.brokenAtSeq?.let { Text("First broken ballot sequence: #$it", color = Color(0xFFB3261E), fontSize = 11.sp) }
                     Text("Ballots in chain: ${report.chain.totalBallots} • Hash recipe: ${report.chain.recipe}",
                         color = AdminMuted, fontSize = 11.sp)
                     Text("Only aggregate results and integrity status are displayed here; individual ballot selections are not shown.",
