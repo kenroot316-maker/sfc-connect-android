@@ -293,6 +293,59 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                     roll.byRole.forEach { (role, count) -> Text("$role: $count", color = AdminMuted) }
                     roll.byLevel.forEach { (level, count) -> Text("${level.ifBlank { "Unspecified level" }}: $count", color = AdminMuted) }
                 }
+                OutlinedButton(onClick = { viewModel.refreshReporting() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Refresh turnout, results & chain report", color = AdminBrown)
+                }
+                state.reporting?.let { report ->
+                    AdminSection("Election reporting")
+                    Text("Live turnout: ${report.turnout.voted} / ${report.turnout.eligible} (${report.turnout.percent}%)",
+                        color = AdminBrown, fontWeight = FontWeight.Bold)
+                    Text("${report.turnout.recentVotes} votes in the last ${report.turnout.windowMinutes} minutes • ${report.turnout.ratePerMinute} votes/minute",
+                        color = AdminMuted, fontSize = 12.sp)
+                    Text("Turnout by role", color = AdminBrown, fontWeight = FontWeight.SemiBold)
+                    report.turnout.byRole.forEach { (role, count) -> Text("$role: $count", color = AdminMuted, fontSize = 12.sp) }
+                    Text("Student turnout by academic level", color = AdminBrown, fontWeight = FontWeight.SemiBold)
+                    report.turnout.byLevel.forEach { (level, count) -> Text("$level: $count", color = AdminMuted, fontSize = 12.sp) }
+                    report.results?.let { results ->
+                        Text("Aggregate results • ${results.ballotsCounted} ballots counted / ${results.ballotsCast} recorded",
+                            color = AdminBrown, fontWeight = FontWeight.SemiBold)
+                        if (results.chainMismatch) {
+                            Text("WARNING: ballot count does not match the election counter. Investigate before publishing.",
+                                color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
+                        }
+                        results.positions.forEach { position ->
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(position.title, color = AdminBrown, fontWeight = FontWeight.Bold)
+                                    Text("${position.ballotsWithChoice} ballots with a choice • ${position.abstentions} abstentions",
+                                        color = AdminMuted, fontSize = 11.sp)
+                                    position.candidates.forEach { candidate ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("${candidate.rank}. ${candidate.displayName}", color = AdminBrown, fontWeight = FontWeight.Medium)
+                                                Text(candidate.party.orEmpty(), color = AdminMuted, fontSize = 11.sp)
+                                            }
+                                            Text("${candidate.votes} • ${candidate.percent}%", color = AdminBrown, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } ?: Text("Results are not currently available to this account or are restricted by election publication settings.",
+                        color = AdminMuted, fontSize = 12.sp)
+                    AdminSection("Ballot-chain verification")
+                    Text("Matches sealed head: " + when (report.chain.matchesSealedHead) {
+                        true -> "YES"
+                        false -> "NO — INVESTIGATE"
+                        null -> "Not sealed yet"
+                    }, color = if (report.chain.matchesSealedHead == false) Color(0xFFB3261E) else AdminBrown,
+                        fontWeight = FontWeight.Bold)
+                    Text("Ballots in chain: ${report.chain.totalBallots} • Hash recipe: ${report.chain.recipe}",
+                        color = AdminMuted, fontSize = 11.sp)
+                    Text("Only aggregate results and integrity status are displayed here; individual ballot selections are not shown.",
+                        color = AdminMuted, fontSize = 11.sp)
+                }
                 state.audit?.let { audit ->
                     AdminSection("Ballot integrity")
                     Text("Ballots stored: ${audit.ballotsStored} • Counter: ${audit.ballotsCast}", color = AdminBrown)
