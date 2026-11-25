@@ -68,6 +68,8 @@ screen or disabled button is never a security boundary.
 - The authentication repository implements login, current-user lookup, and local sign-out. It never logs credentials or response bodies; 401 on current-user lookup clears the local session. Sign-out is local only because the inspected API has no remote logout endpoint.
 - No live API base URL or production request is configured. The app remains disconnected until an approved non-production HTTPS origin and test account are available.
 - The repository does not implement token refresh because the inspected API exposes no refresh endpoint.
+- A screen-level `SignInViewModel` now exposes immutable loading/error/authenticated-user state through `StateFlow`. It refuses sign-in when the build has not been explicitly configured, clears the supplied password buffer in that case, and delegates enabled sign-in to the repository. The ViewModel is a foundation component and is not yet wired into the screen or given a live API environment.
+
 
 ## Integration safety
 - Do not connect to production until a non-production API origin and test
