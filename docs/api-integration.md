@@ -259,3 +259,16 @@ Do not use registrar endpoints such as `/v1/enrollment/students/:id` or administ
 
 The student portal currently also exposes `/portal/me/finance` and `/portal/me/faith`; these are intentionally not included in this learning-hub release. Faith is feature-gated, and financial records/payment actions require separate product, privacy, and safety review before mobile presentation.
 
+
+
+## Verified parent/guardian portal API
+
+The I-LEARN `PortalController` exposes two parent-only read routes:
+- `GET /v1/portal/children` — returns the signed-in guardian's linked children, relationship, current enrollment summary, attendance rate, latest GWA, and finance summary.
+- `GET /v1/portal/children/:id` — returns a linked child's profile, grades, attendance, and finance detail. Before building the detail payload, the controller explicitly queries `GuardianStudent` using the guardian ID resolved from `Guardian.userId = JWT sub` and the requested student ID. If the link is absent, it returns not found.
+
+Both routes require the canonical PARENT role and campus tenant context. The client does not resolve guardian identity or decide which children belong to an account. Child detail requests carry an ID only as a lookup key; the backend verifies the guardian-child relationship before returning any data. The API uses the same campus-scoped tenant transaction as the student portal.
+
+The Android project now contains typed parent Retrofit declarations, DTO/domain mappings, a PARENT-only repository, a family workspace view model and screen, and unit tests for the safe unconfigured state and role rejection. The workspace presents linked-child summaries and read-only detail for attendance, grades, and finance. Mock payment creation/confirmation routes are intentionally not included; no financial transaction can be initiated from this mobile workspace.
+
+This implementation is not connected to a server. The composition root supplies no parent repository, so it makes no API requests and shows an explicit secure-connection-pending state. Do not enable it until an approved non-production HTTPS API origin and parent test account are provided. Verify multi-child, unlinked-child, campus-mismatch, and account-switch behavior in staging before release.
