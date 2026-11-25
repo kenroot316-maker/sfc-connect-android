@@ -51,6 +51,12 @@ interface ElectionAdminApi {
     @GET("v1/elections/{id}/roll")
     suspend fun roll(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String): Response<JsonObject>
 
+    @GET("v1/elections/{id}/results")
+    suspend fun results(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String): Response<JsonObject>
+
+    @GET("v1/elections/{id}/chain")
+    suspend fun chain(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String): Response<JsonObject>
+
     @GET("v1/elections/{id}/audit")
     suspend fun audit(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String): Response<JsonObject>
 
