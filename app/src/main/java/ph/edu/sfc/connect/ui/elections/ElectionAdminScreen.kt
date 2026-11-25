@@ -63,6 +63,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
     var formE by remember { mutableStateOf("") }
     var formF by remember { mutableStateOf("") }
     var formG by remember { mutableStateOf("ACTIVE") }
+    var formH by remember { mutableStateOf("") }
     var targetId by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.refresh() }
     val actionLabel = when (confirmAction) {
@@ -119,10 +120,11 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
     if (formMode != null) {
         val mode = formMode
         AlertDialog(onDismissRequest = { formMode = null },
-            title = { Text(if (mode == "position") "Add ballot position" else if (mode == "candidate") "Add candidate" else "Appoint election officer", color = AdminBrown) },
+            title = { Text(when (mode) { "position" -> "Add ballot position"; "editPosition" -> "Edit ballot position"; "candidate" -> "Add candidate"; "editCandidate" -> "Edit candidate"; else -> "Appoint election officer" }, color = AdminBrown) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (mode == "position" || mode == "editPosition") {
                     OutlinedTextField(formA, { formA = it }, label = { Text("Position title") })
+                    OutlinedTextField(formH, { formH = it }, label = { Text("Position description (optional)") })
                     OutlinedTextField(formB, { formB = it }, label = { Text("Scope: CAMPUS / LEVEL / GRADE / PROGRAM") })
                     OutlinedTextField(formC, { formC = it }, label = { Text("Max selections (1–50)") })
                     OutlinedTextField(formD, { formD = it }, label = { Text("Academic level (for LEVEL)") })
@@ -144,13 +146,13 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
             } },
             confirmButton = { TextButton(onClick = {
                 when (mode) {
-                    "position" -> viewModel.addScopedPosition(formA, "", formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
-                    "editPosition" -> viewModel.updatePosition(targetId, formA, "", formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
+                    "position" -> viewModel.addScopedPosition(formA, formH, formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
+                    "editPosition" -> viewModel.updatePosition(targetId, formA, formH, formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
                     "candidate" -> viewModel.addCandidate(formA, formB, formC, false)
                     "editCandidate" -> viewModel.updateCandidate(targetId, formB, formD, formE, formF, formG)
                     else -> viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
                 }
-                formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formG = "ACTIVE"; formMode = null
+                formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formG = "ACTIVE"; formH = ""; formMode = null
             }) { Text("Save", color = AdminBrown) } },
             dismissButton = { TextButton(onClick = { formMode = null }) { Text("Cancel") } })
     }
@@ -217,7 +219,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                         newVisibility = selected.resultsVisibility
                         editConfig = true
                     }, modifier = Modifier.fillMaxWidth()) { Text("Edit election settings & eligibility") }
-                    Button(onClick = { formA = ""; formB = "CAMPUS"; formC = "1"; formD = ""; formE = ""; formF = ""; formMode = "position" }, modifier = Modifier.fillMaxWidth()) { Text("Add position") }
+                    Button(onClick = { formA = ""; formB = "CAMPUS"; formC = "1"; formD = ""; formE = ""; formF = ""; formH = ""; formMode = "position" }, modifier = Modifier.fillMaxWidth()) { Text("Add position") }
                     Button(onClick = { formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formMode = "candidate" }, modifier = Modifier.fillMaxWidth()) { Text("Add candidate") }
                 } else {
                     Text("Ballot positions and candidates are locked after opening.", color = AdminMuted, fontSize = 12.sp)
@@ -232,7 +234,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = {
                                         targetId = position.id; formA = position.title; formB = position.scope
-                                        formC = position.maxSelections.toString(); formD = position.levelType.orEmpty()
+                                        formH = position.description; formC = position.maxSelections.toString(); formD = position.levelType.orEmpty()
                                         formE = position.gradeLevel.orEmpty(); formF = position.program.orEmpty()
                                         formMode = "editPosition"
                                     }) { Text("Edit", color = AdminBrown) }
