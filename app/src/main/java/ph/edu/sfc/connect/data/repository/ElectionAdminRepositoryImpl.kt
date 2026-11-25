@@ -56,8 +56,11 @@ class ElectionAdminRepositoryImpl(
                         live.getAsJsonArray("byRole").toCountMap("role"), live.getAsJsonArray("byLevel").toCountMap("levelType")),
                     ElectionResultsOverview(results.int("ballotsCounted"), results.int("ballotsCast"),
                         results.bool("chainMismatch"), positions),
-                    ElectionChainOverview(chainMatches, chain.nullableString("sealedHead"), chainMatches == true,
-                        chain.getAsJsonArray("ballots")?.size() ?: 0, chain.string("recipe"))
+                    ElectionChainOverview(chain.bool("valid"), chainMatches, chain.nullableString("sealedHead"),
+                        chain.bool("valid") && chainMatches == true,
+                        chain.int("ballotCount"), chain.string("recipe"),
+                        chain.get("brokenAtSeq")?.takeUnless { it.isJsonNull }?.asInt,
+                        chain.nullableString("reason"))
                 ))
             } catch (_: Exception) { Result.failure(ElectionAdminFailure.InvalidResponse) }
         }
