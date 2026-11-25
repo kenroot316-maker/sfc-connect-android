@@ -423,8 +423,15 @@ Applicant document uploads are capped at 5 MiB and the backend determines
 allowed content from file bytes, not filename or client MIME type. PDF, JPEG,
 PNG, and WebP are accepted by the inspected document pipeline; SVG is rejected.
 The backend also provides defer/declare operations for applicable checklist
-modes. The Android API surface declares these routes, but a native file picker,
-upload UI, and per-document action UI are not yet implemented.
+modes. The Android surface now includes a document picker for PDF/JPEG/PNG/WebP,
+a camera-capture flow using a private FileProvider cache URI, a 5 MiB client
+size ceiling, and per-requirement upload/defer/declare actions. The selected
+bytes are read immediately from the content URI and are not persisted by the
+app. The backend remains the security authority: it validates actual file
+bytes (magic/content), enforces its own size limit, and stores documents under
+the resolved campus tenant. Applicant response mapping uses the public
+checklist's compact `fileName` / `uploadedAt` shape, not the registrar's richer
+document-detail shape.
 
 ### Android implementation
 
@@ -437,6 +444,10 @@ upload UI, and per-document action UI are not yet implemented.
 - Added a separate AES-GCM credential store backed by Android Keystore. Draft
   tokens and tracking codes are kept encrypted in a separate preference file
   and under a separate Keystore alias from the signed-in user's JWT.
+- Added native PDF/image selection and photo capture through a private
+  FileProvider cache location, plus bounded in-memory reading and multipart
+  upload. Per-document DEFER and DECLARE actions use the credential header
+  corresponding to the saved draft or tracking code.
 - Added the applicant admissions screen to the signed-out welcome flow. It
   presents intake details, requirements, draft resumption/editing, and status.
 - Added unit tests for admission DTO mapping and the disconnected ViewModel
