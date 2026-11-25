@@ -68,7 +68,7 @@ class FacultyWorkspaceViewModel(
                 errorMessage = if (hasData) {
                     "Offline mode: showing your last saved teaching loads. Reconnect to refresh them."
                 } else {
-                    "Your teaching loads have not been synced to this device yet."
+                    "Your assigned classes will appear after a secure, approved school API connection is configured and you sync them."
                 }
             )
             return
