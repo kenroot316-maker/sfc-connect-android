@@ -307,3 +307,13 @@ The Android project now includes a management list backed by `GET /v1/elections/
 The app intentionally does not show raw chain ballot selections, precise cast timestamps, voter identities, or receipt hashes. At that point, creation, configuration editing, position/candidate CRUD, officer appointment, and detailed results were not yet exposed. The later setup/roster section below records the initial creation and roster controls now added; full edit/delete forms and detailed results remain outstanding.
 
 This workspace is NOT connected to an API instance. The composition root supplies a null repository; no election can be opened, closed, cancelled, or published from the current build. No production election or ballot data has been accessed or modified. Before staging activation, verify campus-manager vs officer authorization, officer scope, eligibility preview vs sealed roll, all lifecycle transitions, audit consistency alerts, and immutable ballot rules.
+
+### Advanced election configuration and ballot editing
+
+The commission screen now supports the backend's verified election PATCH /v1/elections/:id contract: title, description, schedule, resultsVisibility, and eligibility arrays eligibleRoles, eligibleLevelTypes, eligibleGradeLevels, and eligiblePrograms. The create form exposes the same eligibility filters. Values are comma-separated and sent as arrays; an empty field clears that filter. The UI explains that eligibility is immutable after the voter roll is sealed. The backend also checks that the end time remains after the start time.
+
+Position creation and editing now expose all four verified scopes: CAMPUS, LEVEL, GRADE, and PROGRAM. The matching levelType, gradeLevel, or program discriminator is sent with the position. The backend validates scope consistency. Positions can be edited or deleted while configurable; deleting a position cascades its candidates, so the UI requires an explicit confirmation.
+
+Candidate editing now covers display name, party, slogan, biography, and status (ACTIVE, WITHDRAWN, DISQUALIFIED). Candidate deletion also requires confirmation. These controls are only displayed for DRAFT/SCHEDULED elections; the backend remains the final authority and rejects any mutation outside its configurable state. Editing candidate details preserves the current status unless the administrator deliberately changes it.
+
+The admin-detail mapper now retains election description/kind, position scope metadata/order/description, and candidate slogan/biography/order. This is required to reopen an editor without silently overwriting fields. These new forms remain dormant while the app composition root supplies a null election repository; no API calls or real-election mutations occur in the current app configuration.
