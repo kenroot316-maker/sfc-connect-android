@@ -259,7 +259,7 @@ sealed class ApplicantAdmissionsFailure(message: String) : Exception(message) {
     data object TooManyRequests : ApplicantAdmissionsFailure("Too many attempts. Please wait and try again.")
     data object ServiceUnavailable : ApplicantAdmissionsFailure("The admissions service is temporarily unavailable.")
     data object NetworkUnavailable : ApplicantAdmissionsFailure("Unable to connect. Check your internet connection.")
-    data object UploadOutcomeUnknown : ApplicantAdmissionsFailure("The connection was interrupted, so the upload result is uncertain. Resume the draft or refresh application status before trying again to avoid a duplicate upload.")
+    data object UploadOutcomeUnknown : ApplicantAdmissionsFailure("The upload could not be confirmed because the response was interrupted or the service failed. Resume the draft or refresh application status before trying again to avoid a duplicate upload.")
     data object InvalidResponse : ApplicantAdmissionsFailure("The admissions service returned an invalid response.")
     data object RequestRejected : ApplicantAdmissionsFailure("The request could not be completed.")
     data object Unexpected : ApplicantAdmissionsFailure("Something went wrong. Please try again.")
