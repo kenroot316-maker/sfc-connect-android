@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +44,10 @@ private val AdminGold = Color(0xFFC6A15B)
 fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     var confirmAction by remember { mutableStateOf<String?>(null) }
+    var createDialog by remember { mutableStateOf(false) }
+    var newTitle by remember { mutableStateOf("") }
+    var newStart by remember { mutableStateOf("") }
+    var newEnd by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.refresh() }
     val actionLabel = when (confirmAction) {
         "open" -> "Open election and seal the voter roll"
@@ -50,6 +55,20 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit) {
         "publish" -> "Publish final results"
         "cancel" -> "Cancel this election"
         else -> ""
+    }
+    if (createDialog) {
+        AlertDialog(onDismissRequest = { createDialog = false },
+            title = { Text("Create election", color = AdminBrown) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(newTitle, { newTitle = it }, label = { Text("Election title") })
+                OutlinedTextField(newStart, { newStart = it }, label = { Text("Start date/time (ISO 8601)") })
+                OutlinedTextField(newEnd, { newEnd = it }, label = { Text("End date/time (ISO 8601)") })
+            } },
+            confirmButton = { TextButton(onClick = {
+                viewModel.createElection(newTitle, newStart, newEnd, "")
+                createDialog = false
+            }) { Text("Create", color = AdminBrown) } },
+            dismissButton = { TextButton(onClick = { createDialog = false }) { Text("Cancel") } })
     }
     if (confirmAction != null) {
         AlertDialog(onDismissRequest = { confirmAction = null },
@@ -69,6 +88,9 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit) {
             val selected = state.selected
             if (selected == null) {
                 Text("Only elections assigned to your account or manageable by your campus role are listed.", color = AdminMuted, fontSize = 13.sp)
+                if (userRole in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")) {
+                    Button(onClick = { createDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Create election") }
+                }
                 if (state.elections.isEmpty() && !state.loading && state.error == null) {
                     Text(if (state.configured) "No elections are assigned to your account." else
                         "Election management will become available after the approved school API connection is configured.", color = AdminMuted)
