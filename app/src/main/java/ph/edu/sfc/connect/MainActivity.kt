@@ -48,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
+import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
 import ph.edu.sfc.connect.ui.session.SessionUiState
 import ph.edu.sfc.connect.ui.session.SessionViewModel
@@ -67,6 +68,7 @@ private object AppRoute {
 class MainActivity : ComponentActivity() {
     private lateinit var sessionViewModel: SessionViewModel
     private lateinit var signInViewModel: SignInViewModel
+    private lateinit var communicationViewModel: CommunicationViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,12 +80,15 @@ class MainActivity : ComponentActivity() {
                         SessionViewModel(authRepository = null) as T
                     modelClass.isAssignableFrom(SignInViewModel::class.java) ->
                         SignInViewModel(authRepository = null, signInEnabled = false) as T
+                    modelClass.isAssignableFrom(CommunicationViewModel::class.java) ->
+                        CommunicationViewModel(repository = null) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: " + modelClass.name)
                 }
             }
         }
         sessionViewModel = ViewModelProvider(this, safeFactory)[SessionViewModel::class.java]
         signInViewModel = ViewModelProvider(this, safeFactory)[SignInViewModel::class.java]
+        communicationViewModel = ViewModelProvider(this, safeFactory)[CommunicationViewModel::class.java]
         sessionViewModel.restoreSession()
 
         setContent {
@@ -92,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 SessionRoot(
                     state = sessionState,
                     signInViewModel = signInViewModel,
+                    communicationViewModel = communicationViewModel,
                     onRetry = sessionViewModel::retryRestore,
                     onSignOut = sessionViewModel::signOut,
                     onAuthenticated = sessionViewModel::acceptAuthenticatedUser
@@ -124,6 +130,7 @@ private fun SfcConnectTheme(content: @Composable () -> Unit) {
 private fun SessionRoot(
     state: SessionUiState,
     signInViewModel: SignInViewModel,
+    communicationViewModel: CommunicationViewModel,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
     onAuthenticated: (AuthenticatedUser) -> Unit
@@ -139,7 +146,8 @@ private fun SessionRoot(
         }
         is SessionUiState.SignedIn -> RoleHomeScreen(
             user = state.user,
-            onSignOut = onSignOut
+            onSignOut = onSignOut,
+            communicationViewModel = communicationViewModel
         )
         is SessionUiState.Unavailable -> StatusScreen(
             title = "Unable to verify session",
