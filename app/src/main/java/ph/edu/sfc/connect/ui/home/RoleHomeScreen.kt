@@ -203,6 +203,9 @@ fun RoleHomeScreen(
             OutlinedButton(
                 onClick = {
                     communicationViewModel?.clearForSessionChange()
+                    academicViewModel.clear()
+                    facultyViewModel.clear()
+                    studentViewModel.clear()
                     onSignOut()
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
