@@ -22,16 +22,8 @@ class SignInViewModel(
     val uiState: StateFlow<SignInUiState> = _uiState.asStateFlow()
 
     fun signIn(email: String, password: CharArray) {
-        if (!signInEnabled) {
+        if (!signInEnabled || authRepository == null) {
             password.fill('\u0000')
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "Secure sign-in is not configured for this build."
-            )
-            return
-        }
-        val repository = authRepository
-        if (repository == null) {
-            password.fill('\\u0000')
             _uiState.value = _uiState.value.copy(
                 errorMessage = "Secure sign-in is not configured for this build."
             )
@@ -44,7 +36,7 @@ class SignInViewModel(
 
         _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
         viewModelScope.launch {
-            val result = repository.signIn(email, password)
+            val result = authRepository.signIn(email, password)
             _uiState.value = result.fold(
                 onSuccess = { user -> SignInUiState(authenticatedUser = user) },
                 onFailure = { error ->
