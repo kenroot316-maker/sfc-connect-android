@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
 import ph.edu.sfc.connect.domain.model.Announcement
 import ph.edu.sfc.connect.domain.model.NotificationItem
 
@@ -65,6 +67,21 @@ fun CommunicationScreen(
                     enabled = state.isConfigured && state.unreadCount > 0
                 ) { Text("Mark all read", color = Brown) }
             }
+            if (state.isCached) {
+                val savedAt = state.lastSyncedAtMillis?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+                } ?: "an earlier session"
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFFEFE8D9),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("OFFLINE COPY • SAVED ON THIS DEVICE", color = Brown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Last synced $savedAt. Reconnect to refresh your inbox.", color = BrownLight, fontSize = 12.sp)
+                    }
+                }
+            }
             if (state.isLoading) {
                 Spacer(Modifier.height(12.dp))
                 CircularProgressIndicator(color = Gold)
@@ -94,7 +111,7 @@ fun CommunicationScreen(
                     item { EmptyCard(if (state.isConfigured) "Your inbox is clear." else "Your personal school inbox will appear here after secure API setup.") }
                 }
                 items(state.notifications, key = { it.id }) { notification ->
-                    NotificationCard(notification, onMarkRead = { viewModel.markRead(notification.id) })
+                    NotificationCard(notification, enabled = state.isConfigured, onMarkRead = { viewModel.markRead(notification.id) })
                 }
             }
         }
@@ -119,7 +136,7 @@ private fun AnnouncementCard(item: Announcement) {
 }
 
 @Composable
-private fun NotificationCard(item: NotificationItem, onMarkRead: () -> Unit) {
+private fun NotificationCard(item: NotificationItem, enabled: Boolean, onMarkRead: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = if (item.isRead) Color.White else Color(0xFFFFF9ED), shape = RoundedCornerShape(15.dp), shadowElevation = 1.dp) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (item.isRead) item.type else "NEW • ${item.type}", color = BrownLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -127,7 +144,7 @@ private fun NotificationCard(item: NotificationItem, onMarkRead: () -> Unit) {
             item.body?.takeIf { it.isNotBlank() }?.let { Text(it, color = BrownLight, fontSize = 13.sp, lineHeight = 19.sp) }
             Text(item.createdAt, color = BrownLight, fontSize = 10.sp)
             if (!item.isRead) {
-                OutlinedButton(onClick = onMarkRead) { Text("Mark as read", color = Brown) }
+                OutlinedButton(onClick = onMarkRead, enabled = enabled) { Text("Mark as read", color = Brown) }
             }
         }
     }

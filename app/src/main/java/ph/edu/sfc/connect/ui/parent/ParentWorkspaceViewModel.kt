@@ -2,10 +2,12 @@ package ph.edu.sfc.connect.ui.parent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.domain.model.ParentChildDetail
 import ph.edu.sfc.connect.domain.model.ParentChildSummary
 import ph.edu.sfc.connect.domain.repository.ParentPortalRepository
@@ -15,16 +17,52 @@ data class ParentWorkspaceState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val children: List<ParentChildSummary> = emptyList(),
-    val selectedChild: ParentChildDetail? = null
+    val selectedChild: ParentChildDetail? = null,
+    val isCached: Boolean = false,
+    val lastSyncedAtMillis: Long? = null
+)
+
+private data class ParentCacheSnapshot(
+    val children: List<ParentChildSummary>,
+    val details: Map<String, ParentChildDetail>
 )
 
 class ParentWorkspaceViewModel(
     private val repository: ParentPortalRepository? = null,
-    private val role: String
+    private val role: String,
+    private val offlineStore: EncryptedOfflineStore? = null,
+    private val cacheNamespace: String? = null
 ) : ViewModel() {
+    private val gson = Gson()
     private val isParent = role == "PARENT"
-    private val _uiState = MutableStateFlow(ParentWorkspaceState(isConfigured = repository != null && isParent))
+    private var cachedDetails: Map<String, ParentChildDetail> = emptyMap()
+    private val _uiState = MutableStateFlow(
+        ParentWorkspaceState(isConfigured = repository != null && isParent)
+    )
     val uiState: StateFlow<ParentWorkspaceState> = _uiState.asStateFlow()
+
+    init {
+        restoreCachedSnapshot()
+    }
+
+    private fun restoreCachedSnapshot() {
+        val namespace = cacheNamespace ?: return
+        val saved = runCatching { offlineStore?.read(namespace, CACHE_MAX_AGE_MILLIS) }.getOrNull() ?: return
+        val snapshot = runCatching { gson.fromJson(saved.json, ParentCacheSnapshot::class.java) }.getOrNull() ?: return
+        cachedDetails = snapshot.details.orEmpty()
+        _uiState.value = _uiState.value.copy(
+            children = snapshot.children.orEmpty(),
+            isCached = true,
+            lastSyncedAtMillis = saved.savedAtMillis
+        )
+    }
+
+    private fun persistSnapshot(children: List<ParentChildSummary>, details: Map<String, ParentChildDetail>) {
+        runCatching {
+            val namespace = cacheNamespace ?: return@runCatching
+            offlineStore?.write(namespace, gson.toJson(ParentCacheSnapshot(children, details)))
+        }
+    }
 
     fun refresh() {
         if (!isParent) {
@@ -33,27 +71,85 @@ class ParentWorkspaceViewModel(
         }
         val repo = repository
         if (repo == null) {
-            _uiState.value = _uiState.value.copy(isConfigured = false,
-                errorMessage = "Linked-child information will appear after a secure, approved school API connection is configured.")
+            val current = _uiState.value
+            val hasData = current.children.isNotEmpty()
+            _uiState.value = current.copy(
+                isConfigured = false,
+                isLoading = false,
+                isCached = hasData,
+                errorMessage = if (hasData) {
+                    "Offline mode: showing linked learners saved on this device. Reconnect to refresh their records."
+                } else {
+                    "Your linked-child records will appear after a secure, approved school API connection is configured and you sync them."
+                }
+            )
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, selectedChild = null)
+            val previous = _uiState.value
+            _uiState.value = previous.copy(isLoading = true, errorMessage = null, selectedChild = null)
             val result = repo.loadChildren()
-            _uiState.value = if (result.isSuccess) ParentWorkspaceState(
-                isConfigured = true, children = result.getOrNull().orEmpty()
-            ) else ParentWorkspaceState(isConfigured = true, errorMessage = result.exceptionOrNull()?.message)
+            _uiState.value = result.fold(
+                onSuccess = { children ->
+                    cachedDetails = cachedDetails.filterKeys { id -> children.any { it.id == id } }
+                    persistSnapshot(children, cachedDetails)
+                    ParentWorkspaceState(
+                        isConfigured = true,
+                        children = children,
+                        isCached = false,
+                        lastSyncedAtMillis = System.currentTimeMillis()
+                    )
+                },
+                onFailure = { error ->
+                    val hasData = previous.children.isNotEmpty()
+                    previous.copy(
+                        isConfigured = true,
+                        isLoading = false,
+                        isCached = hasData,
+                        errorMessage = if (hasData) {
+                            "Unable to refresh. Showing previously saved linked-child records. " +
+                                (error.message ?: "")
+                        } else {
+                            error.message ?: "Unable to load linked-child records."
+                        }
+                    )
+                }
+            )
         }
     }
 
     fun openChild(childId: String) {
         if (!isParent) return
-        val repo = repository ?: return
+        val repo = repository
+        if (repo == null) {
+            val cached = cachedDetails[childId]
+            _uiState.value = _uiState.value.copy(
+                selectedChild = cached,
+                isLoading = false,
+                errorMessage = if (cached == null) {
+                    "These child details have not been saved on this device. Reconnect to load them."
+                } else {
+                    "Offline mode: showing saved child details. School records are read-only."
+                }
+            )
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, selectedChild = null)
             val result = repo.loadChild(childId)
-            _uiState.value = _uiState.value.copy(isLoading = false,
-                selectedChild = result.getOrNull(), errorMessage = result.exceptionOrNull()?.message)
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                selectedChild = result.getOrNull(),
+                errorMessage = result.exceptionOrNull()?.message
+            )
+            result.getOrNull()?.let { detail ->
+                cachedDetails = cachedDetails + (childId to detail)
+                persistSnapshot(_uiState.value.children, cachedDetails)
+                _uiState.value = _uiState.value.copy(
+                    isCached = false,
+                    lastSyncedAtMillis = System.currentTimeMillis()
+                )
+            }
         }
     }
 
@@ -62,6 +158,11 @@ class ParentWorkspaceViewModel(
     }
 
     fun clear() {
+        cachedDetails = emptyMap()
         _uiState.value = ParentWorkspaceState(isConfigured = repository != null && isParent)
+    }
+
+    private companion object {
+        const val CACHE_MAX_AGE_MILLIS = 24L * 60L * 60L * 1000L
     }
 }

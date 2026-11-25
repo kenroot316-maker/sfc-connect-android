@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
 
 private val FacultyBrown = Color(0xFF4A3024)
 private val FacultyBrownLight = Color(0xFF6B4938)
@@ -52,6 +54,17 @@ fun FacultyWorkspaceScreen(viewModel: FacultyWorkspaceViewModel, onBack: () -> U
                 enabled = state.isConfigured && !state.isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = FacultyBrown)
             ) { Text("Refresh my classes") }
+            if (state.isCached) {
+                val savedAt = state.lastSyncedAtMillis?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+                } ?: "an earlier session"
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFEFE8D9), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("OFFLINE COPY • SAVED ON THIS DEVICE", color = FacultyBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Last synced $savedAt. Teaching records are read-only until you reconnect.", color = FacultyBrownLight, fontSize = 12.sp)
+                    }
+                }
+            }
             if (state.isLoading) {
                 Spacer(Modifier.height(12.dp))
                 CircularProgressIndicator(color = FacultyGold)

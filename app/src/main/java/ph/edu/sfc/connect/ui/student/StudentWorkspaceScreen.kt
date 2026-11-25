@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
 import ph.edu.sfc.connect.domain.model.StudentGradeTerm
 
 private val StudentBrown = Color(0xFF4A3024)
@@ -50,6 +52,21 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
             Spacer(Modifier.height(12.dp))
             Button(onClick = viewModel::refresh, enabled = state.isConfigured && !state.isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = StudentBrown)) { Text("Refresh my records") }
+            if (state.isCached) {
+                val savedAt = state.lastSyncedAtMillis?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+                } ?: "an earlier session"
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFFEFE8D9),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("OFFLINE COPY • SAVED ON THIS DEVICE", color = StudentBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Last synced $savedAt. Reconnect to refresh your records.", color = StudentMuted, fontSize = 12.sp)
+                    }
+                }
+            }
             if (state.isLoading) CircularProgressIndicator(color = StudentGold)
             state.errorMessage?.let {
                 Surface(Modifier.fillMaxWidth().padding(top = 10.dp), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(12.dp)) {

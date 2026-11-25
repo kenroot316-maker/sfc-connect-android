@@ -2,12 +2,14 @@ package ph.edu.sfc.connect.ui.student
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.domain.model.*
 import ph.edu.sfc.connect.domain.repository.StudentPortalRepository
 
@@ -18,32 +20,81 @@ data class StudentWorkspaceState(
     val profile: StudentPortalData? = null,
     val schedule: StudentScheduleData? = null,
     val grades: StudentGradesData? = null,
-    val attendance: StudentAttendanceData? = null
+    val attendance: StudentAttendanceData? = null,
+    val isCached: Boolean = false,
+    val lastSyncedAtMillis: Long? = null
+) {
+    val hasRecords: Boolean
+        get() = profile != null || schedule != null || grades != null || attendance != null
+}
+
+private data class StudentWorkspaceCacheSnapshot(
+    val profile: StudentPortalData?,
+    val schedule: StudentScheduleData?,
+    val grades: StudentGradesData?,
+    val attendance: StudentAttendanceData?
 )
 
 class StudentWorkspaceViewModel(
     private val repository: StudentPortalRepository? = null,
-    private val role: String
+    private val role: String,
+    private val offlineStore: EncryptedOfflineStore? = null,
+    private val cacheNamespace: String? = null
 ) : ViewModel() {
+    private val gson = Gson()
     private val isStudent = role == "STUDENT"
-    private val _uiState = MutableStateFlow(StudentWorkspaceState(isConfigured = repository != null && isStudent))
+    private val _uiState = MutableStateFlow(
+        StudentWorkspaceState(isConfigured = repository != null && isStudent)
+    )
     val uiState: StateFlow<StudentWorkspaceState> = _uiState.asStateFlow()
+
+    init {
+        restoreCachedSnapshot()
+    }
+
+    private fun restoreCachedSnapshot() {
+        val namespace = cacheNamespace ?: return
+        val saved = runCatching {
+            offlineStore?.read(namespace, CACHE_MAX_AGE_MILLIS)
+        }.getOrNull() ?: return
+        val snapshot = runCatching {
+            gson.fromJson(saved.json, StudentWorkspaceCacheSnapshot::class.java)
+        }.getOrNull() ?: return
+        _uiState.value = _uiState.value.copy(
+            profile = snapshot.profile,
+            schedule = snapshot.schedule,
+            grades = snapshot.grades,
+            attendance = snapshot.attendance,
+            isCached = true,
+            lastSyncedAtMillis = saved.savedAtMillis
+        )
+    }
 
     fun refresh() {
         if (!isStudent) {
-            _uiState.value = _uiState.value.copy(errorMessage = "This learning workspace is available only to student accounts.")
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "This learning workspace is available only to student accounts."
+            )
             return
         }
         val repo = repository
         if (repo == null) {
-            _uiState.value = _uiState.value.copy(
+            val current = _uiState.value
+            _uiState.value = current.copy(
                 isConfigured = false,
-                errorMessage = "Your personal learning records will appear after a secure, approved school API connection is configured."
+                isLoading = false,
+                isCached = current.hasRecords,
+                errorMessage = if (current.hasRecords) {
+                    "Offline mode: showing your last saved school records. Reconnect to refresh them."
+                } else {
+                    "Your learning records are not available offline yet. They will appear after a secure, approved school API connection is configured and you sync them."
+                }
             )
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            val previous = _uiState.value
+            _uiState.value = previous.copy(isLoading = true, errorMessage = null)
             val results = coroutineScope {
                 val profile = async { repo.loadProfile() }
                 val schedule = async { repo.loadSchedule() }
@@ -52,19 +103,43 @@ class StudentWorkspaceViewModel(
                 listOf(profile.await(), schedule.await(), grades.await(), attendance.await())
             }
             val failures = results.filter { it.isFailure }
-            val current = StudentWorkspaceState(
+            val successCount = results.count { it.isSuccess }
+            val profile = results[0].getOrNull() as? StudentPortalData ?: previous.profile
+            val schedule = results[1].getOrNull() as? StudentScheduleData ?: previous.schedule
+            val grades = results[2].getOrNull() as? StudentGradesData ?: previous.grades
+            val attendance = results[3].getOrNull() as? StudentAttendanceData ?: previous.attendance
+            val hasRecords = profile != null || schedule != null || grades != null || attendance != null
+            val syncedAt = if (successCount > 0) System.currentTimeMillis() else previous.lastSyncedAtMillis
+
+            if (successCount > 0 && hasRecords) {
+                runCatching {
+                    val namespace = cacheNamespace ?: return@runCatching
+                    offlineStore?.write(
+                        namespace,
+                        gson.toJson(StudentWorkspaceCacheSnapshot(profile, schedule, grades, attendance))
+                    )
+                }
+            }
+
+            _uiState.value = StudentWorkspaceState(
                 isConfigured = true,
-                profile = results[0].getOrNull() as? StudentPortalData,
-                schedule = results[1].getOrNull() as? StudentScheduleData,
-                grades = results[2].getOrNull() as? StudentGradesData,
-                attendance = results[3].getOrNull() as? StudentAttendanceData,
-                errorMessage = failures.firstOrNull()?.exceptionOrNull()?.message
+                isLoading = false,
+                profile = profile,
+                schedule = schedule,
+                grades = grades,
+                attendance = attendance,
+                isCached = failures.isNotEmpty() && hasRecords,
+                lastSyncedAtMillis = syncedAt,
+                errorMessage = failures.firstOrNull()?.message
             )
-            _uiState.value = current
         }
     }
 
     fun clear() {
         _uiState.value = StudentWorkspaceState(isConfigured = repository != null && isStudent)
+    }
+
+    private companion object {
+        const val CACHE_MAX_AGE_MILLIS = 24L * 60L * 60L * 1000L
     }
 }
