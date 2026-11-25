@@ -81,8 +81,8 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (mode == "position") {
                     OutlinedTextField(formA, { formA = it }, label = { Text("Position title") })
-                    OutlinedTextField(formB, { formB = it }, label = { Text("Scope: CAMPUS / LEVEL / GRADE / PROGRAM") })
-                    OutlinedTextField(formC, { formC = it }, label = { Text("Max selections (1–50)") })
+                    OutlinedTextField(formB, { formB = it }, label = { Text("Max selections (1–50)") })
+                    Text("New positions use campus-wide scope.", color = AdminMuted, fontSize = 11.sp)
                 } else if (mode == "candidate") {
                     OutlinedTextField(formA, { formA = it }, label = { Text("Position ID") })
                     OutlinedTextField(formB, { formB = it }, label = { Text("Candidate display name") })
@@ -93,7 +93,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                 }
             } },
             confirmButton = { TextButton(onClick = {
-                if (mode == "position") viewModel.addPosition(formA, formB.uppercase(), formC.toIntOrNull() ?: 1)
+                if (mode == "position") viewModel.addPosition(formA, formB.toIntOrNull() ?: 1)
                 else if (mode == "candidate") viewModel.addCandidate(formA, formB, formC, false)
                 else viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
                 formA = ""; formB = ""; formC = ""; formMode = null
