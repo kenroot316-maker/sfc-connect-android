@@ -93,7 +93,7 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
             _state.value = _state.value.copy(loading = false, pendingAction = null,
                 selected = result.getOrNull() ?: _state.value.selected,
                 error = result.exceptionOrNull()?.message)
-            if (result.isSuccess) inspect()
+            if (result.isSuccess) { inspect(); refreshReporting() }
         }
     }
 
@@ -192,8 +192,11 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
         val repo = repository ?: return
         val id = _state.value.selected?.id ?: return
         val body = JsonObject().apply {
-            addProperty("displayName", displayName.trim()); addProperty("party", party.trim())
-            addProperty("slogan", slogan.trim()); addProperty("bio", bio.trim()); addProperty("status", status)
+            addProperty("displayName", displayName.trim())
+            if (party.isNotBlank()) addProperty("party", party.trim())
+            if (slogan.isNotBlank()) addProperty("slogan", slogan.trim())
+            if (bio.isNotBlank()) addProperty("bio", bio.trim())
+            addProperty("status", status)
         }
         viewModelScope.launch {
             val result = repo.updateCandidate(id, candidateId, body)
