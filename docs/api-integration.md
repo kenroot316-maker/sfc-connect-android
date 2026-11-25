@@ -243,3 +243,19 @@ identity changes.
 - The app currently constructs this view model with `repository = null`; therefore no API request is sent and the screen remains in a clearly identified connection-pending state. An approved non-production API and test faculty account are still required before integration testing.
 - Added unit tests for the unconfigured state and exact role gating. Build/test execution remains unverified because the GitHub Actions runner has not been providing job-step logs.
 
+## Verified student self-service portal API
+
+The I-LEARN `PortalController` exposes these routes for the canonical `STUDENT` role:
+- `GET /v1/portal/me` — identity and current enrollment profile.
+- `GET /v1/portal/me/schedule` — current enrollment's section schedule and assigned subject/faculty rows.
+- `GET /v1/portal/me/grades` — the caller's grade terms, subject components, finals, and GWA.
+- `GET /v1/portal/me/attendance` — the caller's attendance summary and recent records.
+
+The controller resolves the Student record using `Student.userId = JWT sub`; clients do not submit a student ID. Every route runs inside campus tenant context and the server's STUDENT role guard. The mobile client must supply the authenticated campus ID as `x-tenant-id` and the bearer token.
+
+The Android app now contains typed Retrofit contracts, DTO/domain mappings, a student-only repository guard, a learning-hub screen, and view-model tests for non-student denial and safe unconfigured state. The screen is integrated into the STUDENT role home. It is not yet connected: the composition root deliberately supplies no student repository, so no network calls occur. Do not confuse the implementation contract with a live data test.
+
+Do not use registrar endpoints such as `/v1/enrollment/students/:id` or administrative SF9/SF10 report endpoints for student self-service. Those endpoints accept record identifiers and are not authorized for STUDENT in the inspected controller. Use only the four `/portal/me` routes above for the signed-in learner.
+
+The student portal currently also exposes `/portal/me/finance` and `/portal/me/faith`; these are intentionally not included in this learning-hub release. Faith is feature-gated, and financial records/payment actions require separate product, privacy, and safety review before mobile presentation.
+
