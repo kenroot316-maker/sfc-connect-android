@@ -15,6 +15,16 @@ import ph.edu.sfc.connect.domain.repository.ApplicantAdmissionsRepository
 import ph.edu.sfc.connect.data.security.ApplicantDraftEditsStore
 import ph.edu.sfc.connect.data.security.ApplicantDraftEditsSnapshot
 
+enum class ApplicantDraftSaveStatus {
+    IDLE,
+    LOCAL_RECOVERY_SAVED,
+    LOCAL_RECOVERY_UNAVAILABLE,
+    SAVING_TO_SERVER,
+    SERVER_CONFIRMED,
+    SERVER_CONFIRMED_WITH_LOCAL_CHANGES,
+    SERVER_SAVE_FAILED
+}
+
 data class ApplicantAdmissionsUiState(
     val isConfigured: Boolean = false,
     val isLoading: Boolean = false,
@@ -30,6 +40,7 @@ data class ApplicantAdmissionsUiState(
     val draftValues: ApplicantDraftValues = ApplicantDraftValues(),
     val applicationStatus: AdmissionStatus? = null,
     val hasPendingLocalEdits: Boolean = false,
+    val draftSaveStatus: ApplicantDraftSaveStatus = ApplicantDraftSaveStatus.IDLE,
     val message: String? = null
 )
 
@@ -101,27 +112,57 @@ class ApplicantAdmissionsViewModel(
     }
 
     fun resumeSavedDraft() = perform({ it.resumeSavedDraft() }) { draft ->
-        val local = runCatching { editsStore?.read() }.getOrNull()
-        val keepLocal = local?.reference == draft.reference
-        if (local != null && !keepLocal) runCatching { editsStore?.clear() }
+        val read = runCatching { editsStore?.read() }
+        val local = read.getOrNull()
+        val sameReference = local?.reference == draft.reference
+        val localMatchesServer = sameReference && local?.values == draft.values
+
+        // A matching local snapshot is already reflected by the server copy.
+        // Clear it when possible; never clear a different, unsent local version.
+        if (local != null && (!sameReference || localMatchesServer)) {
+            runCatching { editsStore?.clear() }
+        }
+
+        val keepLocal = sameReference && !localMatchesServer
         _uiState.value = _uiState.value.copy(
             draft = draft,
             draftValues = if (keepLocal) local!!.values else draft.values,
             statusReference = draft.reference,
             hasPendingLocalEdits = keepLocal,
-            message = if (keepLocal) {
-                "Your unsent edits were recovered from encrypted device storage. Review them and save when the connection is available."
-            } else {
-                "Saved draft loaded securely from this device."
+            draftSaveStatus = when {
+                keepLocal -> ApplicantDraftSaveStatus.LOCAL_RECOVERY_SAVED
+                read.isFailure -> ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE
+                localMatchesServer -> ApplicantDraftSaveStatus.SERVER_CONFIRMED
+                else -> ApplicantDraftSaveStatus.IDLE
+            },
+            message = when {
+                keepLocal ->
+                    "Your unsent edits were recovered from encrypted device storage. They differ from the server copy; review and save them before continuing."
+                read.isFailure ->
+                    "The server draft loaded, but local recovery data could not be checked. Review the server copy before making more edits."
+                localMatchesServer ->
+                    "Your server-saved draft was restored. The local recovery copy matched it."
+                else ->
+                    "Saved draft loaded from the admissions service."
             }
         )
     }
 
     fun discardOfflineEdits() {
-        runCatching { editsStore?.clear() }
+        val cleared = runCatching {
+            editsStore?.clear()
+            true
+        }.getOrDefault(false)
+        if (!cleared) {
+            _uiState.value = _uiState.value.copy(
+                message = "The encrypted recovery copy could not be cleared. No edits were discarded; try again when device storage is available."
+            )
+            return
+        }
         _uiState.value = _uiState.value.copy(
             draftValues = _uiState.value.draft?.values ?: ApplicantDraftValues(),
             hasPendingLocalEdits = false,
+            draftSaveStatus = ApplicantDraftSaveStatus.IDLE,
             message = "Unsent local edits discarded. The last server-saved draft is shown."
         )
     }
@@ -168,30 +209,30 @@ class ApplicantAdmissionsViewModel(
         }
         val reference = _uiState.value.draft?.reference ?: _uiState.value.draftReference
         val hasStore = editsStore != null
-        if (!reference.isNullOrBlank() && hasStore) {
-            val saved = runCatching {
-                editsStore.write(ApplicantDraftEditsSnapshot(reference, updated))
-            }.isSuccess
-            _uiState.value = _uiState.value.copy(
-                draftValues = updated,
-                hasPendingLocalEdits = true,
-                message = if (saved) null else "Your edit is visible, but encrypted offline recovery could not save it. Keep this screen open and retry when storage is available."
-            )
-        } else {
-            _uiState.value = _uiState.value.copy(draftValues = updated, message = null)
-        }
-    }
-
-    fun saveDraft() = perform({ it.saveDraft(_uiState.value.draftValues) }) { draft ->
+        val recoverySaved = !reference.isNullOrBlank() && hasStore && runCatching {
+            editsStore.write(ApplicantDraftEditsSnapshot(reference, updated))
+        }.isSuccess
         _uiState.value = _uiState.value.copy(
-            draft = draft,
-            draftValues = draft.values,
-            hasPendingLocalEdits = false,
-            message = "Draft saved securely to the school admissions service."
+            draftValues = updated,
+            hasPendingLocalEdits = recoverySaved,
+            draftSaveStatus = if (recoverySaved) {
+                ApplicantDraftSaveStatus.LOCAL_RECOVERY_SAVED
+            } else {
+                ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE
+            },
+            message = if (recoverySaved) {
+                null
+            } else {
+                "Your latest edit is visible on this screen but could not be saved to encrypted device recovery. Keep the app open; do not assume this edit will survive closing the app."
+            }
         )
     }
 
-    fun saveDraftThen(onSaved: () -> Unit) {
+    fun saveDraft() = saveDraftInternal(onServerMatch = {})
+
+    fun saveDraftThen(onSaved: () -> Unit) = saveDraftInternal(onServerMatch = onSaved)
+
+    private fun saveDraftInternal(onServerMatch: () -> Unit) {
         val source = repository
         if (source == null) {
             _uiState.value = _uiState.value.copy(
@@ -199,31 +240,78 @@ class ApplicantAdmissionsViewModel(
             )
             return
         }
+        val submittedValues = _uiState.value.draftValues
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, message = null)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                draftSaveStatus = ApplicantDraftSaveStatus.SAVING_TO_SERVER,
+                message = null
+            )
             val result = try {
-                source.saveDraft(_uiState.value.draftValues)
+                source.saveDraft(submittedValues)
             } catch (_: Exception) {
                 Result.failure(Exception("The draft could not be saved."))
             }
+
             result.onSuccess { draft ->
-                runCatching { editsStore?.clear() }
-                _uiState.value = _uiState.value.copy(
-                    draft = draft,
-                    draftValues = draft.values,
-                    hasPendingLocalEdits = false,
-                    message = "Section saved to your application draft."
-                )
-                onSaved()
-            }.onFailure { error ->
-                val fallback = when (error) {
-                    is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.NetworkUnavailable ->
-                        "No connection. Your edits remain saved on this device; reconnect and choose Save pending edits."
-                    is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.ServiceUnavailable ->
-                        "The admissions service is temporarily unavailable. Your edits remain saved on this device."
-                    else -> error.message ?: "The draft could not be saved."
+                val serverMatchesSubmittedValues = draft.values == submittedValues
+                if (serverMatchesSubmittedValues) {
+                    val cleanupSucceeded = runCatching {
+                        editsStore?.clear()
+                        true
+                    }.getOrDefault(false)
+                    _uiState.value = _uiState.value.copy(
+                        draft = draft,
+                        draftValues = draft.values,
+                        hasPendingLocalEdits = false,
+                        draftSaveStatus = ApplicantDraftSaveStatus.SERVER_CONFIRMED,
+                        message = if (cleanupSucceeded) {
+                            "The admissions service confirmed your draft save."
+                        } else {
+                            "The admissions service confirmed your draft save. The matching local recovery copy could not be cleared; it will be checked against the server copy when you resume."
+                        }
+                    )
+                    onServerMatch()
+                } else {
+                    val localCopySaved = !draft.reference.isBlank() && editsStore != null && runCatching {
+                        editsStore.write(ApplicantDraftEditsSnapshot(draft.reference, submittedValues))
+                    }.isSuccess
+                    _uiState.value = _uiState.value.copy(
+                        draft = draft,
+                        draftValues = submittedValues,
+                        hasPendingLocalEdits = localCopySaved,
+                        draftSaveStatus = if (localCopySaved) {
+                            ApplicantDraftSaveStatus.SERVER_CONFIRMED_WITH_LOCAL_CHANGES
+                        } else {
+                            ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE
+                        },
+                        message = if (localCopySaved) {
+                            "The admissions service responded, but its returned draft differs from what you entered. The current API treats blank answers as not answered, so a previously saved value may remain on the server. Your entered version is preserved in encrypted device storage. Review it before continuing."
+                        } else {
+                            "The admissions service responded, but its returned draft differs from what you entered. Your current version remains only on this screen because encrypted recovery could not save it. Do not close the app; review the differences before continuing."
+                        }
+                    )
                 }
-                _uiState.value = _uiState.value.copy(message = fallback)
+            }.onFailure { error ->
+                val recoveryAvailable = _uiState.value.hasPendingLocalEdits
+                val message = when {
+                    error is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.NetworkUnavailable && recoveryAvailable ->
+                        "The school did not confirm this save because the device is offline. Your latest edits remain in encrypted device recovery; reconnect and try again."
+                    error is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.ServiceUnavailable && recoveryAvailable ->
+                        "The admissions service is temporarily unavailable. The school has not confirmed this save; your latest edits remain in encrypted device recovery."
+                    recoveryAvailable ->
+                        "The school did not confirm this save. Your latest edits remain in encrypted device recovery; check the message and try again."
+                    else ->
+                        "The school did not confirm this save, and encrypted device recovery is unavailable for the latest edits. Keep this screen open and do not assume the changes are saved."
+                }
+                _uiState.value = _uiState.value.copy(
+                    draftSaveStatus = if (recoveryAvailable) {
+                        ApplicantDraftSaveStatus.SERVER_SAVE_FAILED
+                    } else {
+                        ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE
+                    },
+                    message = message
+                )
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
@@ -374,10 +462,6 @@ class ApplicantAdmissionsViewModel(
             }
             result.onSuccess { value ->
                 onSuccess(value)
-                if (value is ApplicantDraft) {
-                    runCatching { editsStore?.clear() }
-                    _uiState.value = _uiState.value.copy(hasPendingLocalEdits = false)
-                }
             }.onFailure { error ->
                 val fallback = when (error) {
                     is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.NetworkUnavailable ->
