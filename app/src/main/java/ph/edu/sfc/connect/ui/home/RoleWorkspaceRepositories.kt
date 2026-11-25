@@ -1,0 +1,24 @@
+package ph.edu.sfc.connect.ui.home
+
+import ph.edu.sfc.connect.domain.repository.AcademicDataRepository
+import ph.edu.sfc.connect.domain.repository.AdmissionAdminRepository
+import ph.edu.sfc.connect.domain.repository.ElectionAdminRepository
+import ph.edu.sfc.connect.domain.repository.ElectionsRepository
+import ph.edu.sfc.connect.domain.repository.ParentPortalRepository
+import ph.edu.sfc.connect.domain.repository.SchoolDataRepository
+import ph.edu.sfc.connect.domain.repository.StudentPortalRepository
+
+/**
+ * Authenticated, role-scoped adapters created from the current QA API session.
+ * Each repository still sends the bearer token and campus context to I-LEARN;
+ * server-side RBAC and tenant checks remain authoritative.
+ */
+data class RoleWorkspaceRepositories(
+    val communication: SchoolDataRepository? = null,
+    val academic: AcademicDataRepository? = null,
+    val student: StudentPortalRepository? = null,
+    val parent: ParentPortalRepository? = null,
+    val elections: ElectionsRepository? = null,
+    val electionAdmin: ElectionAdminRepository? = null,
+    val admissionsAdmin: AdmissionAdminRepository? = null
+)
