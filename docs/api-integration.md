@@ -317,3 +317,11 @@ Position creation and editing now expose all four verified scopes: CAMPUS, LEVEL
 Candidate editing now covers display name, party, slogan, biography, and status (ACTIVE, WITHDRAWN, DISQUALIFIED). Candidate deletion also requires confirmation. These controls are only displayed for DRAFT/SCHEDULED elections; the backend remains the final authority and rejects any mutation outside its configurable state. Editing candidate details preserves the current status unless the administrator deliberately changes it.
 
 The admin-detail mapper now retains election description/kind, position scope metadata/order/description, and candidate slogan/biography/order. This is required to reopen an editor without silently overwriting fields. These new forms remain dormant while the app composition root supplies a null election repository; no API calls or real-election mutations occur in the current app configuration.
+
+### Election turnout, results, and integrity reporting
+
+The election commission now has a reporting repository path for the backend's GET /v1/elections/:id/live, /results, and /chain endpoints. The live summary includes aggregate eligible/voted counts, turnout percentage, a trailing-window vote rate, and grouped turnout by voter role and student academic level. Results are mapped by position and candidate, including vote counts, percentage, shared rank, ballots with a choice, and abstentions. The app also reads the server's sealed-head comparison and chain recipe for the integrity summary.
+
+The report UI deliberately renders aggregate results only. It does not display per-ballot selections, receipt hashes, or voter identities. The backend permits assigned election managers to inspect results and the chain before public publication; ordinary voters remain subject to resultsVisibility and the backend's public-results rule. A count mismatch or sealed-head mismatch is presented as an investigation warning, not silently treated as a pass.
+
+Reporting is on-demand through a refresh control rather than continuous polling. The API/repository path is implemented, but the composition root still provides no connected ElectionAdminRepository. Therefore this UI currently makes no live requests and does not expose real election data. A staging API and test accounts are required before integration verification.
