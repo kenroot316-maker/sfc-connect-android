@@ -233,3 +233,13 @@ shows an explicit secure-connection-pending state and never invents school
 records. The screen and view model are presentation scaffolding, not a
 live academic integration. In-memory state is cleared when the account
 identity changes.
+
+## Faculty workspace (implemented, not connected)
+
+- Added a faculty-only workspace entry for the canonical `FACULTY` role.
+- The workspace is designed to request only `GET /v1/academic/loads?mine=true`. The existing I-LEARN service resolves `mine=true` to the authenticated JWT subject (`caller.sub`), rather than trusting a faculty ID supplied by the client.
+- The screen presents assigned subject, section, and weekly schedule entries. It does not use the registrar overview or request the campus-wide faculty load list.
+- The view model rejects non-faculty roles and does not invent assignments when no repository is configured.
+- The app currently constructs this view model with `repository = null`; therefore no API request is sent and the screen remains in a clearly identified connection-pending state. An approved non-production API and test faculty account are still required before integration testing.
+- Added unit tests for the unconfigured state and exact role gating. Build/test execution remains unverified because the GitHub Actions runner has not been providing job-step logs.
+
