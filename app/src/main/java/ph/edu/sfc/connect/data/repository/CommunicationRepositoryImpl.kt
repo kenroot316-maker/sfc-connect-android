@@ -59,10 +59,6 @@ class CommunicationRepositoryImpl(
             ).checked { rows -> rows.map { it.toDomain() } }
         }
 
-    private suspend fun withCampusAndToken(
-        block: suspend (String, String) -> Result<Nothing>?
-    ): Result<Nothing> = Result.failure(CommunicationFailure.Unexpected)
-
     private suspend fun <T> withCampusAndToken(
         block: suspend (String, String) -> Result<T>
     ): Result<T> {
