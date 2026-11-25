@@ -427,10 +427,18 @@ modes. The Android surface now includes a document picker for PDF/JPEG/PNG/WebP,
 a camera-capture flow using a private FileProvider cache URI, a 5 MiB client
 size ceiling, and per-requirement upload/defer/declare actions. The selected
 bytes are read immediately from the content URI and are not persisted by the
-app. The backend remains the security authority: it validates actual file
-bytes (magic/content), enforces its own size limit, and stores documents under
-the resolved campus tenant. Applicant response mapping uses the public
-checklist's compact `fileName` / `uploadedAt` shape, not the registrar's richer
+app. The Android client additionally checks PDF/JPEG/PNG/WebP magic bytes before
+creating the multipart request; it does not trust the file picker's MIME label
+or extension as proof of content. The server repeats its own byte validation
+and enforces its own size limit. Upload progress reports bytes written to the
+OkHttp request sink; only the successful API response confirms receipt. The
+selected byte array is cleared from memory after the request completes and is
+not persisted by the app. Because the upload route has no idempotency key, the
+admissions OkHttp client disables automatic connection retries. After a
+connection interruption the result is treated as uncertain: applicants should
+resume the draft or refresh status before manually retrying, to avoid creating
+a duplicate stored asset. Applicant response mapping uses the public checklist's
+compact `fileName` / `uploadedAt` shape, not the registrar's richer
 document-detail shape.
 
 ### Android implementation
