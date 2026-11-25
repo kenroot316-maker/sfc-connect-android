@@ -5,11 +5,13 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,30 +56,68 @@ fun ApplicantAdmissionsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingRequirementCode by remember { mutableStateOf<String?>(null) }
+    var cameraOutputUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraOutputFile by remember { mutableStateOf<File?>(null) }
     var fileMessage by remember { mutableStateOf<String?>(null) }
+    val uploadSelectedDocument: (Uri, String) -> Unit = { uri, requirementCode ->
+        try {
+            val selected = readApplicantDocument(context, uri)
+            viewModel.uploadDocument(
+                requirementCode = requirementCode,
+                fileName = selected.fileName,
+                contentType = selected.contentType,
+                bytes = selected.bytes
+            )
+            fileMessage = null
+        } catch (error: Exception) {
+            fileMessage = error.message ?: "The selected document could not be read."
+        }
+    }
     val documentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         val requirementCode = pendingRequirementCode
         pendingRequirementCode = null
         if (uri != null && requirementCode != null) {
-            try {
-                val selected = readApplicantDocument(context, uri)
-                viewModel.uploadDocument(
-                    requirementCode = requirementCode,
-                    fileName = selected.fileName,
-                    contentType = selected.contentType,
-                    bytes = selected.bytes
-                )
-                fileMessage = null
-            } catch (error: Exception) {
-                fileMessage = error.message ?: "The selected document could not be read."
-            }
+            uploadSelectedDocument(uri, requirementCode)
         }
+    }
+    val cameraCapture = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { captured ->
+        val uri = cameraOutputUri
+        val requirementCode = pendingRequirementCode
+        if (captured && uri != null && requirementCode != null) {
+            uploadSelectedDocument(uri, requirementCode)
+        } else {
+            fileMessage = "The photo was not captured. You can try again or choose a file."
+        }
+        cameraOutputFile?.delete()
+        cameraOutputFile = null
+        cameraOutputUri = null
+        pendingRequirementCode = null
     }
     val onChooseDocument: (String) -> Unit = { code ->
         pendingRequirementCode = code
         documentPicker.launch(arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp"))
+    }
+    val onCaptureDocument: (String) -> Unit = { code ->
+        try {
+            val directory = File(context.cacheDir, "applicant-capture").apply { mkdirs() }
+            val photo = File.createTempFile("sfc-admission-", ".jpg", directory)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                photo
+            )
+            pendingRequirementCode = code
+            cameraOutputFile = photo
+            cameraOutputUri = uri
+            cameraCapture.launch(uri)
+        } catch (error: Exception) {
+            pendingRequirementCode = null
+            fileMessage = error.message ?: "The camera could not be opened on this device."
+        }
     }
     Surface(Modifier.fillMaxSize(), color = Ivory) {
         Column(
@@ -217,7 +257,8 @@ fun ApplicantAdmissionsScreen(
                                     enabled = state.isConfigured && !state.isLoading,
                                     onUpload = { onChooseDocument(document.code) },
                                     onDefer = { viewModel.deferDocument(document.code) },
-                                    onDeclare = { viewModel.declareDocument(document.code) }
+                                    onDeclare = { viewModel.declareDocument(document.code) },
+                                    onCamera = { onCaptureDocument(document.code) }
                                 )
                             }
                         }
@@ -270,7 +311,8 @@ fun ApplicantAdmissionsScreen(
                                 enabled = state.isConfigured && !state.isLoading,
                                 onUpload = { onChooseDocument(document.code) },
                                 onDefer = { viewModel.deferDocument(document.code) },
-                                onDeclare = { viewModel.declareDocument(document.code) }
+                                onDeclare = { viewModel.declareDocument(document.code) },
+                                onCamera = { onCaptureDocument(document.code) }
                             )
                         }
                     }
@@ -319,7 +361,8 @@ private fun AdmissionDocumentRow(
     enabled: Boolean,
     onUpload: () -> Unit,
     onDefer: () -> Unit,
-    onDeclare: () -> Unit
+    onDeclare: () -> Unit,
+    onCamera: () -> Unit
 ) {
     Surface(Modifier.fillMaxWidth(), color = Ivory, shape = RoundedCornerShape(10.dp)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -337,19 +380,26 @@ private fun AdmissionDocumentRow(
                 Text("School note: $it", color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp)
             }
             when (document.mode) {
-                "UPLOAD" -> Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onUpload,
-                        enabled = enabled,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Choose file", color = Brown, fontSize = 11.sp) }
+                "UPLOAD" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onUpload,
+                            enabled = enabled,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Choose file", color = Brown, fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = onCamera,
+                            enabled = enabled,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Take photo", color = Brown, fontSize = 11.sp) }
+                    }
                     OutlinedButton(
                         onClick = onDefer,
                         enabled = enabled && document.status != "DEFERRED",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) { Text("Provide later", color = Brown, fontSize = 11.sp) }
                 }
                 "DECLARE" -> OutlinedButton(
