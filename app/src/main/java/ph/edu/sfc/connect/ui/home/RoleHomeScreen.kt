@@ -96,7 +96,7 @@ fun RoleHomeScreen(
         return
     }
     if (showElectionAdmin) {
-        ElectionAdminScreen(viewModel = electionAdminViewModel, onBack = { showElectionAdmin = false })
+        ElectionAdminScreen(viewModel = electionAdminViewModel, onBack = { showElectionAdmin = false }, userRole = user.role)
         return
     }
     if (showFacultyWorkspace) {
