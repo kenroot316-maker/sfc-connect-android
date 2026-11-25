@@ -1,0 +1,21 @@
+package ph.edu.sfc.connect.domain.repository
+
+import ph.edu.sfc.connect.domain.model.AdmissionLanding
+import ph.edu.sfc.connect.domain.model.AdmissionStatus
+import ph.edu.sfc.connect.domain.model.ApplicantDraft
+import ph.edu.sfc.connect.domain.model.ApplicantDraftValues
+
+interface ApplicantAdmissionsRepository {
+    suspend fun resolveCampus(campusCode: String): Result<AdmissionLanding>
+    suspend fun startApplication(campusCode: String): Result<ApplicantDraftStart>
+    suspend fun resumeSavedDraft(): Result<ApplicantDraft>
+    suspend fun saveDraft(values: ApplicantDraftValues): Result<ApplicantDraft>
+    suspend fun checkSavedStatus(): Result<AdmissionStatus>
+    suspend fun checkStatus(reference: String, trackingCode: String): Result<AdmissionStatus>
+}
+
+data class ApplicantDraftStart(
+    val reference: String,
+    val draftToken: String,
+    val status: String
+)
