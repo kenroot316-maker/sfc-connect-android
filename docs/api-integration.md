@@ -468,6 +468,18 @@ document-detail shape.
   capped at the current date. Religion is explicitly optional and accompanied
   by a privacy note; the client does not require it.
 
+- Applicant recovery/upload behavior: draft and tracking credentials remain
+  encrypted in Android Keystore-backed storage. After an app/device restart,
+  applicants can use Resume saved draft or Use saved code to fetch the latest
+  server state. Upload progress reports bytes written to the HTTP request and
+  is not a receipt. The client does not automatically retry a document upload.
+  If the upload response is interrupted or the service fails, the app refreshes
+  the checklist using the saved draft or tracking credential. If the refreshed
+  state shows UPLOADED, it tells the applicant not to upload again; otherwise it
+  instructs them to keep the original file and contact admissions before retry.
+  If refresh also fails, the result remains explicitly unknown. Invalid selected
+  file bytes are cleared from memory after validation failure; upload request
+  bytes are cleared when the request completes.
 - The applicant document checklist summarizes the admissions API's actual
   states: EXPECTED (action needed), DEFERRED (still outstanding), UPLOADED
   (upload or applicant declaration recorded, not school approval), REQUESTED
