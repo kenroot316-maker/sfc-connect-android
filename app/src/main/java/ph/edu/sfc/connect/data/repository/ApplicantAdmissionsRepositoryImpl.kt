@@ -160,7 +160,9 @@ class ApplicantAdmissionsRepositoryImpl(
             return result.fold(
                 onSuccess = { Result.success(it) },
                 onFailure = { error ->
-                    if (error is ApplicantAdmissionsFailure.NetworkUnavailable) {
+                    if (error is ApplicantAdmissionsFailure.NetworkUnavailable ||
+                        error is ApplicantAdmissionsFailure.ServiceUnavailable ||
+                        error is ApplicantAdmissionsFailure.Unexpected) {
                         Result.failure(ApplicantAdmissionsFailure.UploadOutcomeUnknown)
                     } else {
                         Result.failure(error)
