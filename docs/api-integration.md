@@ -410,8 +410,11 @@ enumeration. The server applies per-IP route rate limits and validates that a
 draft's intake window is currently open for writes.
 
 The landing response contains campus metadata, the server-evaluated intake
-state, next-window information, and requirements filtered by applicable
-level/applicant type. Draft data is saved through the `values` object. The
+state, next-window information, and the window's configured requirements with
+level/applicant-type applicability metadata. The mobile landing screen labels
+those applicability rules; the server builds an applicant's actual checklist
+for their selected level and applicant type. Draft data is saved through the
+`values` object. The
 applicant status payload includes the server-derived next action, decision note,
 and document checklist. The server remains authoritative for level-specific
 rules: JHS, SHS, and College have different required fields and combinations.
