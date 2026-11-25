@@ -140,6 +140,7 @@ class ElectionAdminRepositoryImpl(
     private fun JsonObject.string(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asString.orEmpty()
     private fun JsonObject.nullableString(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asString
     private fun JsonObject.strings(key: String) = getAsJsonArray(key)?.map { it.asString }.orEmpty()
+    private fun JsonObject.strings(key: String) = getAsJsonArray(key)?.map { it.asString }.orEmpty()
     private fun JsonObject.int(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asInt ?: 0
     private fun JsonObject.bool(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asBoolean ?: false
     private fun JsonObject.objectCounts(key: String): Map<String, Int> =
