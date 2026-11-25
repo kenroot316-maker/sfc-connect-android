@@ -208,10 +208,14 @@ class ApplicantAdmissionsViewModel(
             else -> v
         }
         val reference = _uiState.value.draft?.reference ?: _uiState.value.draftReference
-        val hasStore = editsStore != null
-        val recoverySaved = !reference.isNullOrBlank() && hasStore && runCatching {
-            editsStore.write(ApplicantDraftEditsSnapshot(reference, updated))
-        }.isSuccess
+        val store = editsStore
+        val recoverySaved = if (!reference.isNullOrBlank() && store != null) {
+            runCatching {
+                store.write(ApplicantDraftEditsSnapshot(reference, updated))
+            }.isSuccess
+        } else {
+            false
+        }
         _uiState.value = _uiState.value.copy(
             draftValues = updated,
             hasPendingLocalEdits = recoverySaved,
@@ -273,9 +277,14 @@ class ApplicantAdmissionsViewModel(
                     )
                     onServerMatch()
                 } else {
-                    val localCopySaved = !draft.reference.isBlank() && editsStore != null && runCatching {
-                        editsStore.write(ApplicantDraftEditsSnapshot(draft.reference, submittedValues))
-                    }.isSuccess
+                    val store = editsStore
+                    val localCopySaved = if (draft.reference.isNotBlank() && store != null) {
+                        runCatching {
+                            store.write(ApplicantDraftEditsSnapshot(draft.reference, submittedValues))
+                        }.isSuccess
+                    } else {
+                        false
+                    }
                     _uiState.value = _uiState.value.copy(
                         draft = draft,
                         draftValues = submittedValues,
