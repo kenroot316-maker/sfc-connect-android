@@ -3,6 +3,10 @@ package ph.edu.sfc.connect.data.repository
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
 import ph.edu.sfc.connect.data.remote.admissions.ApplicantStatusLookupRequest
+import okhttp3.MultipartBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
+import ph.edu.sfc.connect.domain.model.AdmissionDocument
 import ph.edu.sfc.connect.data.remote.admissions.CreateApplicantDraftRequest
 import ph.edu.sfc.connect.data.remote.admissions.PatchApplicantDraftRequest
 import ph.edu.sfc.connect.data.remote.admissions.ApplicantDraftValuesDto
@@ -96,6 +100,73 @@ class ApplicantAdmissionsRepositoryImpl(
         }
     }
 
+    override suspend fun uploadDocument(
+        requirementCode: String,
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray
+    ): Result<AdmissionDocument> {
+        if (requirementCode.isBlank() || fileName.isBlank() || bytes.isEmpty()) {
+            return Result.failure(ApplicantAdmissionsFailure.InvalidInput)
+        }
+        if (bytes.size > MAX_APPLICANT_DOCUMENT_BYTES) {
+            return Result.failure(ApplicantAdmissionsFailure.FileTooLarge)
+        }
+        val credential = credentialStore.read()
+            ?: return Result.failure(ApplicantAdmissionsFailure.NoSavedAccess)
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').take(180)
+            .ifBlank { "applicant-document" }
+        val requestBody = bytes.toRequestBody(contentType.toMediaTypeOrNull())
+        val part = MultipartBody.Part.createFormData("file", safeName, requestBody)
+        val draftToken = credential.secret.takeIf {
+            credential.kind == ApplicantCredentialKind.DRAFT
+        }
+        val trackingCode = credential.secret.takeIf {
+            credential.kind == ApplicantCredentialKind.TRACKING
+        }
+        return request {
+            api.uploadDocument(
+                credential.reference,
+                requirementCode,
+                draftToken,
+                trackingCode,
+                part
+            ).checked { it.document.toDomain() }
+        }
+    }
+
+    override suspend fun deferDocument(requirementCode: String): Result<AdmissionDocument> =
+        documentAction(requirementCode) { credential, draftToken, trackingCode ->
+            api.deferDocument(credential.reference, requirementCode, draftToken, trackingCode)
+                .checked { it.document.toDomain() }
+        }
+
+    override suspend fun declareDocument(requirementCode: String): Result<AdmissionDocument> =
+        documentAction(requirementCode) { credential, draftToken, trackingCode ->
+            api.declareDocument(credential.reference, requirementCode, draftToken, trackingCode)
+                .checked { it.document.toDomain() }
+        }
+
+    private suspend fun documentAction(
+        requirementCode: String,
+        action: suspend (
+            ApplicantCredential,
+            String?,
+            String?
+        ) -> Result<AdmissionDocument>
+    ): Result<AdmissionDocument> {
+        if (requirementCode.isBlank()) return Result.failure(ApplicantAdmissionsFailure.InvalidInput)
+        val credential = credentialStore.read()
+            ?: return Result.failure(ApplicantAdmissionsFailure.NoSavedAccess)
+        val draftToken = credential.secret.takeIf {
+            credential.kind == ApplicantCredentialKind.DRAFT
+        }
+        val trackingCode = credential.secret.takeIf {
+            credential.kind == ApplicantCredentialKind.TRACKING
+        }
+        return request { action(credential, draftToken, trackingCode) }
+    }
+
     /**
      * Submit is deliberately not exposed through this repository milestone.
      * The server returns the tracking code only once and currently mints its
@@ -132,6 +203,8 @@ class ApplicantAdmissionsRepositoryImpl(
         return Result.success(map(body))
     }
 }
+
+private const val MAX_APPLICANT_DOCUMENT_BYTES = 5 * 1024 * 1024
 
 sealed class ApplicantAdmissionsFailure(message: String) : Exception(message) {
     data object InvalidInput : ApplicantAdmissionsFailure("Enter the required admission details.")
