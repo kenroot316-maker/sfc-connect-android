@@ -87,3 +87,10 @@ screen or disabled button is never a security boundary.
   the non-production API environment is unapproved. This means the app safely
   starts in signed-out state without making network requests; sign-in remains
   disabled. This is a wiring milestone, not a live authentication test.
+
+- The sign-in form is now wired to `SignInViewModel`; a successful identity
+  would be handed to the app session state, and the one-time success event is
+  consumed to prevent replay.
+- The composition root still supplies a null repository and disables sign-in.
+  Entered credentials are not transmitted in this build. A unit test covers
+  the missing-repository fallback and password character-array clearing.
