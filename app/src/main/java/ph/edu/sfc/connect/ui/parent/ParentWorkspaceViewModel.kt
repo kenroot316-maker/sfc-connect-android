@@ -80,7 +80,7 @@ class ParentWorkspaceViewModel(
                 errorMessage = if (hasData) {
                     "Offline mode: showing linked learners saved on this device. Reconnect to refresh their records."
                 } else {
-                    "Linked-child records have not been synced to this device yet."
+                    "Your linked-child records will appear after a secure, approved school API connection is configured and you sync them."
                 }
             )
             return
