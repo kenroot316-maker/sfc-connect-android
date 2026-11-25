@@ -84,7 +84,7 @@ class AcademicViewModel(
                 errorMessage = if (current.hasRecords) {
                     "Offline mode: showing the last saved academic catalogue. Reconnect to refresh it."
                 } else {
-                    "Academic information has not been synced to this device yet."
+                    "Academic services will be available after a secure, approved school API connection is configured and you sync them."
                 }
             )
             return
