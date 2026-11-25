@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.edu.sfc.connect.domain.model.AdmissionDocument
+import ph.edu.sfc.connect.domain.model.ApplicantReviewGroup
+import ph.edu.sfc.connect.domain.model.ApplicantReviewSummaryBuilder
 import ph.edu.sfc.connect.domain.model.ApplicantDocumentReadinessCalculator
 import ph.edu.sfc.connect.domain.validation.ApplicantDocumentValidator
 import ph.edu.sfc.connect.domain.validation.ApplicantDraftStepValidator
@@ -473,17 +475,30 @@ fun ApplicantAdmissionsScreen(
                             }
                             Text("REVIEW YOUR APPLICATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Text(
-                                listOf(
-                                    "Applicant: " + listOf(state.draftValues.firstName, state.draftValues.middleName, state.draftValues.lastName).filter(String::isNotBlank).joinToString(" "),
-                                    "Type: " + state.draftValues.applicantType,
-                                    "Level: " + state.draftValues.levelType,
-                                    "Grade / year: " + state.draftValues.gradeLevel,
-                                    "Program / strand: " + state.draftValues.program,
-                                    "Birth date: " + state.draftValues.birthDate,
-                                    "Guardian: " + state.draftValues.guardianName,
-                                    "Contact: " + state.draftValues.guardianPhone
-                                ).filter { it.substringAfter(": ").isNotBlank() }.joinToString("\n"),
-                                color = BrownLight, fontSize = 12.sp, lineHeight = 19.sp
+                                "Check each section below. Every field is shown, including answers you left blank.",
+                                color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp
+                            )
+                            Surface(
+                                Modifier.fillMaxWidth(),
+                                color = Color(0xFFFFF8E9),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("DRAFT APPLICATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("Reference: ${draft.reference}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 11.sp)
+                                    Text(
+                                        "This is still a draft. It has not been submitted to the school.",
+                                        color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
+                                    )
+                                }
+                            }
+                            ApplicantReviewSummaryBuilder.build(state.draftValues).forEach { group ->
+                                ApplicantReviewGroupCard(group)
+                            }
+                            Text(
+                                "Religion is optional. Blank answers are shown as Not provided; the review does not decide admission eligibility.",
+                                color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
                             )
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(
@@ -629,6 +644,44 @@ fun ApplicantAdmissionsScreen(
     }
 }
 
+
+@Composable
+private fun ApplicantReviewGroupCard(group: ApplicantReviewGroup) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Ivory,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text(
+                group.title.uppercase(),
+                color = Brown,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 0.8.sp
+            )
+            group.fields.forEach { field ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        field.label,
+                        color = BrownLight,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        field.value.ifBlank { "Not provided" },
+                        color = if (field.value.isBlank()) Color(0xFF8A8178) else Brown,
+                        fontSize = 13.sp,
+                        fontWeight = if (field.value.isBlank()) FontWeight.Normal else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun DraftChoice(
