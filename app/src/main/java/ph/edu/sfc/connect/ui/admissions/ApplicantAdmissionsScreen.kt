@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -120,6 +121,61 @@ fun ApplicantAdmissionsScreen(
                     }
                 }
             }
+
+            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("RESUME AN APPLICATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Continue the draft saved securely on this device.", color = BrownLight, fontSize = 12.sp)
+                    OutlinedButton(
+                        onClick = viewModel::resumeSavedDraft,
+                        enabled = state.isConfigured && !state.isLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Resume saved draft", color = Brown) }
+                    state.draft?.let { draft ->
+                        Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
+                        Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("APPLICANT DETAILS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                DraftField("applicantType", "Applicant type (NEW_STUDENT / TRANSFEREE / RETURNING)", state.draftValues.applicantType, viewModel::updateDraftField)
+                DraftField("levelType", "School level (JHS / SHS / COLLEGE)", state.draftValues.levelType, viewModel::updateDraftField)
+                DraftField("gradeLevel", "Grade or year", state.draftValues.gradeLevel, viewModel::updateDraftField)
+                DraftField("program", "Program or strand", state.draftValues.program, viewModel::updateDraftField)
+                DraftField("track", "SHS track", state.draftValues.track, viewModel::updateDraftField)
+                DraftField("department", "College department", state.draftValues.department, viewModel::updateDraftField)
+                DraftField("priorStrand", "Prior strand (College only)", state.draftValues.priorStrand, viewModel::updateDraftField)
+                DraftField("firstName", "First name", state.draftValues.firstName, viewModel::updateDraftField)
+                DraftField("middleName", "Middle name", state.draftValues.middleName, viewModel::updateDraftField)
+                DraftField("lastName", "Last name", state.draftValues.lastName, viewModel::updateDraftField)
+                DraftField("sex", "Sex", state.draftValues.sex, viewModel::updateDraftField)
+                DraftField("birthDate", "Birth date (YYYY-MM-DD)", state.draftValues.birthDate, viewModel::updateDraftField)
+                DraftField("birthPlace", "Birth place", state.draftValues.birthPlace, viewModel::updateDraftField)
+                DraftField("nationality", "Nationality", state.draftValues.nationality, viewModel::updateDraftField)
+                DraftField("religion", "Religion", state.draftValues.religion, viewModel::updateDraftField)
+                DraftField("lrn", "Learner reference number", state.draftValues.lrn, viewModel::updateDraftField)
+                DraftField("addressStreet", "Street / sitio", state.draftValues.addressStreet, viewModel::updateDraftField)
+                DraftField("addressBarangay", "Barangay", state.draftValues.addressBarangay, viewModel::updateDraftField)
+                DraftField("addressCity", "City / municipality", state.draftValues.addressCity, viewModel::updateDraftField)
+                DraftField("addressProvince", "Province", state.draftValues.addressProvince, viewModel::updateDraftField)
+                DraftField("guardianName", "Parent / guardian name", state.draftValues.guardianName, viewModel::updateDraftField)
+                DraftField("guardianRelation", "Relationship to learner", state.draftValues.guardianRelation, viewModel::updateDraftField)
+                DraftField("guardianPhone", "Guardian phone", state.draftValues.guardianPhone, viewModel::updateDraftField)
+                DraftField("guardianEmail", "Guardian email", state.draftValues.guardianEmail, viewModel::updateDraftField)
+                DraftField("previousSchool", "Previous school", state.draftValues.previousSchool, viewModel::updateDraftField)
+                DraftField("previousSchoolAddress", "Previous school address", state.draftValues.previousSchoolAddress, viewModel::updateDraftField)
+                DraftField("lastGradeCompleted", "Last grade completed", state.draftValues.lastGradeCompleted, viewModel::updateDraftField)
+                        Button(
+                            onClick = viewModel::saveDraft,
+                            enabled = state.isConfigured && !state.isLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                        ) { Text("Save application details") }
+                        if (draft.documents.isNotEmpty()) {
+                            Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            draft.documents.forEach { AdmissionDocumentRow(it) }
+                        }
+                    }
+                }
+            }
+
             Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("CHECK APPLICATION STATUS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -176,6 +232,23 @@ fun ApplicantAdmissionsScreen(
             OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to welcome", color = Brown) }
         }
     }
+}
+
+
+@Composable
+private fun DraftField(
+    field: String,
+    label: String,
+    value: String,
+    onValueChange: (String, String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(field, it) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true
+    )
 }
 
 @Composable
