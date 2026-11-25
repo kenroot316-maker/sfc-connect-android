@@ -320,7 +320,7 @@ private fun SignInFoundationScreen(
                     viewModel.signIn(email, password.toCharArray())
                     password = ""
                 },
-                enabled = !uiState.isSubmitting && email.isNotBlank() && password.isNotEmpty(),
+                enabled = viewModel.isSignInConfigured && !uiState.isSubmitting && email.isNotBlank() && password.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
