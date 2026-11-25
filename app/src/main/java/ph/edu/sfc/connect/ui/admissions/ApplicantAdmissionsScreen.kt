@@ -349,7 +349,7 @@ fun ApplicantAdmissionsScreen(
                     )
                 }
             }
-            if (state.isLoading) CircularProgressIndicator(color = Gold)
+            if (state.isLoading && state.uploadProgress == null) CircularProgressIndicator(color = Gold)
             OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to welcome", color = Brown) }
         }
     }
