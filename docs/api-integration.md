@@ -440,7 +440,8 @@ document-detail shape.
   upload, defer, and declare.
 - Added landing, draft, checklist, and status DTO/domain mappings.
 - Added an applicant repository for campus resolution, draft creation,
-  local draft resumption, draft saving, and status lookup.
+  local draft resumption, draft saving, status lookup, multipart document upload,
+  and applicant defer/declare actions.
 - Added a separate AES-GCM credential store backed by Android Keystore. Draft
   tokens and tracking codes are kept encrypted in a separate preference file
   and under a separate Keystore alias from the signed-in user's JWT.
@@ -450,8 +451,8 @@ document-detail shape.
   corresponding to the saved draft or tracking code.
 - Added the applicant admissions screen to the signed-out welcome flow. It
   presents intake details, requirements, draft resumption/editing, and status.
-- Added unit tests for admission DTO mapping and the disconnected ViewModel
-  fallback.
+- Added unit tests for landing/status document DTO mappings, secure HTTPS API
+  client creation, and the disconnected ViewModel fallback.
 
 ### Submission safety hold
 
