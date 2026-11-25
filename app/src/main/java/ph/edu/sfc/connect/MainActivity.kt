@@ -9,14 +9,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,87 +28,141 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 
 const val APP_NAME = "SFC Connect"
 
 private val SfcBrown = Color(0xFF4A3024)
+private val SfcBrownLight = Color(0xFF6B4938)
 private val SfcIvory = Color(0xFFF7F2E9)
 private val SfcGold = Color(0xFFC6A15B)
+
+private object AppRoute {
+    const val Welcome = "welcome"
+    const val SignIn = "sign-in"
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = SfcGold,
-                    secondary = SfcGold,
-                    background = SfcBrown,
-                    surface = SfcBrown,
-                    onPrimary = SfcBrown,
-                    onBackground = SfcIvory,
-                    onSurface = SfcIvory
-                )
-            ) {
-                SfcConnectWelcome()
+            SfcConnectTheme {
+                val navController = rememberNavController()
+                SfcConnectNavHost(navController)
             }
         }
     }
 }
 
 @Composable
-private fun SfcConnectWelcome() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = SfcIvory
-    ) {
+private fun SfcConnectTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = SfcBrown,
+            onPrimary = SfcIvory,
+            secondary = SfcGold,
+            onSecondary = SfcBrown,
+            background = SfcIvory,
+            onBackground = SfcBrown,
+            surface = Color.White,
+            onSurface = SfcBrown,
+            primaryContainer = SfcBrownLight,
+            onPrimaryContainer = Color.White
+        ),
+        content = content
+    )
+}
+
+@Composable
+private fun SfcConnectNavHost(navController: NavHostController) {
+    NavHost(navController = navController, startDestination = AppRoute.Welcome) {
+        composable(AppRoute.Welcome) {
+            WelcomeScreen(onContinue = { navController.navigate(AppRoute.SignIn) })
+        }
+        composable(AppRoute.SignIn) {
+            SignInFoundationScreen(onBack = { navController.popBackStack() })
+        }
+    }
+}
+
+@Composable
+private fun WelcomeScreen(onContinue: () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(28.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
             Box(
-                modifier = Modifier
-                    .width(54.dp)
-                    .height(5.dp)
+                modifier = Modifier.width(58.dp).height(5.dp)
                     .background(SfcGold, RoundedCornerShape(50))
             )
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "SAINT FRANCIS COLLEGE",
-                color = SfcBrown.copy(alpha = 0.72f),
+                color = SfcBrownLight,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
             )
             Spacer(Modifier.height(12.dp))
-            Text(
-                text = "SFC Connect",
-                color = SfcBrown,
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text(APP_NAME, color = SfcBrown, fontSize = 38.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = "One community. Connected.",
-                color = SfcBrown.copy(alpha = 0.78f),
-                fontSize = 17.sp
-            )
+            Text("One community. Connected.", color = SfcBrownLight, fontSize = 18.sp)
             Spacer(Modifier.height(28.dp))
             Text(
-                text = "Your school companion is taking shape.",
+                "Your school companion for learning, communication, and campus life.",
                 color = SfcBrown,
-                fontSize = 14.sp
+                fontSize = 15.sp,
+                lineHeight = 23.sp
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(32.dp))
+            Button(
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SfcBrown)
+            ) {
+                Text("Continue", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            }
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = "Secure access for students, faculty, families, and school administrators.",
-                color = SfcBrown.copy(alpha = 0.72f),
-                fontSize = 13.sp,
-                lineHeight = 20.sp
+                "For students, faculty, families, and school teams.",
+                color = SfcBrownLight,
+                fontSize = 12.sp
             )
         }
     }
 }
+
+@Composable
+private fun SignInFoundationScreen(onBack: () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(28.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("Welcome to SFC Connect", color = SfcBrown, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Secure sign-in will connect to the existing I-LEARN account service. " +
+                    "Authentication is not enabled in this foundation screen yet.",
+                color = SfcBrownLight,
+                fontSize = 15.sp,
+                lineHeight = 23.sp
+            )
+            Spacer(Modifier.height(28.dp))
+            Button(
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Back")
+            }
+        }
+    }
+}
+
