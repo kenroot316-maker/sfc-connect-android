@@ -46,6 +46,37 @@ class ElectionAdminRepositoryImpl(
         response.checked { it.toOverview() }
     }
 
+    override suspend fun create(body: JsonObject) = request { token, campus ->
+        api.create(token, campus, body).checked { it.toOverview() }
+    }
+    override suspend fun updateConfig(id: String, body: JsonObject) = request { token, campus ->
+        api.updateConfig(token, campus, id, body).checked { it.toOverview() }
+    }
+    override suspend fun addPosition(id: String, body: JsonObject) = request { token, campus ->
+        api.addPosition(token, campus, id, body).checked { Unit }
+    }
+    override suspend fun updatePosition(id: String, positionId: String, body: JsonObject) = request { token, campus ->
+        api.updatePosition(token, campus, id, positionId, body).checked { Unit }
+    }
+    override suspend fun deletePosition(id: String, positionId: String) = request { token, campus ->
+        api.deletePosition(token, campus, id, positionId).checked { Unit }
+    }
+    override suspend fun addCandidate(id: String, body: JsonObject) = request { token, campus ->
+        api.addCandidate(token, campus, id, body).checked { Unit }
+    }
+    override suspend fun updateCandidate(id: String, candidateId: String, body: JsonObject) = request { token, campus ->
+        api.updateCandidate(token, campus, id, candidateId, body).checked { Unit }
+    }
+    override suspend fun deleteCandidate(id: String, candidateId: String) = request { token, campus ->
+        api.deleteCandidate(token, campus, id, candidateId).checked { Unit }
+    }
+    override suspend fun addOfficer(id: String, body: JsonObject) = request { token, campus ->
+        api.addOfficer(token, campus, id, body).checked { Unit }
+    }
+    override suspend fun removeOfficer(id: String, officerId: String) = request { token, campus ->
+        api.removeOfficer(token, campus, id, officerId).checked { Unit }
+    }
+
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         val campus = campusId?.takeIf(String::isNotBlank)
             ?: return Result.failure(ElectionAdminFailure.CampusRequired)
