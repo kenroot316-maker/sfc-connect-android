@@ -17,7 +17,8 @@ interface ApplicantAdmissionsRepository {
         requirementCode: String,
         fileName: String,
         contentType: String,
-        bytes: ByteArray
+        bytes: ByteArray,
+        onProgress: (sentBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): Result<AdmissionDocument>
     suspend fun deferDocument(requirementCode: String): Result<AdmissionDocument>
     suspend fun declareDocument(requirementCode: String): Result<AdmissionDocument>
