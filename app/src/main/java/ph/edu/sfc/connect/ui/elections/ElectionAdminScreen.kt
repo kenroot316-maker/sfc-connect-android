@@ -70,6 +70,8 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
         "close" -> "Close voting and seal the ballot chain"
         "publish" -> "Publish final results"
         "cancel" -> "Cancel this election"
+        "deletePosition" -> "Delete this position and all its candidates"
+        "deleteCandidate" -> "Delete this candidate"
         else -> ""
     }
     if (createDialog) {
@@ -156,7 +158,14 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
         AlertDialog(onDismissRequest = { confirmAction = null },
             title = { Text("Confirm election action", color = AdminBrown) },
             text = { Text("$actionLabel? This action is recorded in the election audit log.", color = AdminMuted) },
-            confirmButton = { TextButton(onClick = { val action = confirmAction!!; confirmAction = null; viewModel.runAction(action) }) { Text("Confirm", color = AdminBrown) } },
+            confirmButton = { TextButton(onClick = {
+                val action = confirmAction!!; confirmAction = null
+                when (action) {
+                    "deletePosition" -> viewModel.deletePosition(targetId)
+                    "deleteCandidate" -> viewModel.deleteCandidate(targetId)
+                    else -> viewModel.runAction(action)
+                }
+            }) { Text("Confirm", color = AdminBrown) } },
             dismissButton = { TextButton(onClick = { confirmAction = null }) { Text("Not now") } })
     }
     Surface(Modifier.fillMaxSize(), color = AdminIvory) {
@@ -227,7 +236,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                                         formE = position.gradeLevel.orEmpty(); formF = position.program.orEmpty()
                                         formMode = "editPosition"
                                     }) { Text("Edit", color = AdminBrown) }
-                                    TextButton(onClick = { viewModel.deletePosition(position.id) }) { Text("Delete", color = Color(0xFF9A2D24)) }
+                                    TextButton(onClick = { targetId = position.id; confirmAction = "deletePosition" }) { Text("Delete", color = Color(0xFF9A2D24)) }
                                 }
                             }
                             position.candidates.forEach { candidate ->
@@ -242,7 +251,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                                             formC = ""; formD = candidate.party.orEmpty(); formE = candidate.slogan
                                             formF = candidate.bio; formG = candidate.status; formMode = "editCandidate"
                                         }) { Text("Edit", color = AdminBrown) }
-                                        TextButton(onClick = { viewModel.deleteCandidate(candidate.id) }) { Text("Delete", color = Color(0xFF9A2D24)) }
+                                        TextButton(onClick = { targetId = candidate.id; confirmAction = "deleteCandidate" }) { Text("Delete", color = Color(0xFF9A2D24)) }
                                     }
                                 }
                                 if (selected.status in setOf("DRAFT", "SCHEDULED") && candidate.status == "ACTIVE") {
