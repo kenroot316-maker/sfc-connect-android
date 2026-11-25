@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.domain.model.AdmissionLanding
 import ph.edu.sfc.connect.domain.model.AdmissionStatus
 import ph.edu.sfc.connect.domain.model.ApplicantDraft
+import ph.edu.sfc.connect.domain.model.ApplicantDraftValues
 import ph.edu.sfc.connect.domain.repository.ApplicantAdmissionsRepository
 
 data class ApplicantAdmissionsUiState(
@@ -21,6 +22,7 @@ data class ApplicantAdmissionsUiState(
     val statusReference: String = "",
     val trackingCode: String = "",
     val draft: ApplicantDraft? = null,
+    val draftValues: ApplicantDraftValues = ApplicantDraftValues(),
     val applicationStatus: AdmissionStatus? = null,
     val message: String? = null
 )
@@ -45,7 +47,7 @@ class ApplicantAdmissionsViewModel(
         _uiState.value = _uiState.value.copy(trackingCode = value, message = null)
     }
 
-    fun resolveCampus() = perform { it.resolveCampus(_uiState.value.campusCode) } { landing ->
+    fun resolveCampus() = perform({ it.resolveCampus(_uiState.value.campusCode) }) { landing ->
         _uiState.value = _uiState.value.copy(landing = landing, message = "Campus information loaded.")
     }
 
@@ -62,8 +64,53 @@ class ApplicantAdmissionsViewModel(
     fun resumeSavedDraft() = perform({ it.resumeSavedDraft() }) { draft ->
         _uiState.value = _uiState.value.copy(
             draft = draft,
+            draftValues = draft.values,
             statusReference = draft.reference,
             message = "Saved draft loaded securely from this device."
+        )
+    }
+
+    fun updateDraftField(field: String, value: String) {
+        val v = _uiState.value.draftValues
+        val updated = when (field) {
+            "applicantType" -> v.copy(applicantType = value)
+            "levelType" -> v.copy(levelType = value)
+            "gradeLevel" -> v.copy(gradeLevel = value)
+            "program" -> v.copy(program = value)
+            "track" -> v.copy(track = value)
+            "alternateProgram" -> v.copy(alternateProgram = value)
+            "department" -> v.copy(department = value)
+            "priorStrand" -> v.copy(priorStrand = value)
+            "firstName" -> v.copy(firstName = value)
+            "middleName" -> v.copy(middleName = value)
+            "lastName" -> v.copy(lastName = value)
+            "sex" -> v.copy(sex = value)
+            "birthDate" -> v.copy(birthDate = value)
+            "birthPlace" -> v.copy(birthPlace = value)
+            "nationality" -> v.copy(nationality = value)
+            "religion" -> v.copy(religion = value)
+            "lrn" -> v.copy(lrn = value)
+            "addressStreet" -> v.copy(addressStreet = value)
+            "addressBarangay" -> v.copy(addressBarangay = value)
+            "addressCity" -> v.copy(addressCity = value)
+            "addressProvince" -> v.copy(addressProvince = value)
+            "guardianName" -> v.copy(guardianName = value)
+            "guardianRelation" -> v.copy(guardianRelation = value)
+            "guardianPhone" -> v.copy(guardianPhone = value)
+            "guardianEmail" -> v.copy(guardianEmail = value)
+            "previousSchool" -> v.copy(previousSchool = value)
+            "previousSchoolAddress" -> v.copy(previousSchoolAddress = value)
+            "lastGradeCompleted" -> v.copy(lastGradeCompleted = value)
+            else -> v
+        }
+        _uiState.value = _uiState.value.copy(draftValues = updated, message = null)
+    }
+
+    fun saveDraft() = perform({ it.saveDraft(_uiState.value.draftValues) }) { draft ->
+        _uiState.value = _uiState.value.copy(
+            draft = draft,
+            draftValues = draft.values,
+            message = "Draft saved securely to the school admissions service."
         )
     }
 
