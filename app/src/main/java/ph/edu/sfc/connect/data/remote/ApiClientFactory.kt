@@ -2,6 +2,11 @@ package ph.edu.sfc.connect.data.remote
 
 import okhttp3.OkHttpClient
 import ph.edu.sfc.connect.data.remote.auth.AuthApi
+import ph.edu.sfc.connect.data.remote.academic.AcademicApi
+import ph.edu.sfc.connect.data.remote.student.StudentPortalApi
+import ph.edu.sfc.connect.data.remote.parent.ParentPortalApi
+import ph.edu.sfc.connect.data.remote.elections.ElectionsApi
+import ph.edu.sfc.connect.data.remote.elections.ElectionAdminApi
 import ph.edu.sfc.connect.data.remote.communication.CommunicationApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsAdminApi
@@ -80,6 +85,35 @@ object ApiClientFactory {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(AdmissionsAdminApi::class.java)
+    }
+
+    fun createAcademicApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AcademicApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(AcademicApi::class.java)
+
+    fun createStudentPortalApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): StudentPortalApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(StudentPortalApi::class.java)
+
+    fun createParentPortalApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ParentPortalApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(ParentPortalApi::class.java)
+
+    fun createElectionsApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ElectionsApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(ElectionsApi::class.java)
+
+    fun createElectionAdminApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ElectionAdminApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(ElectionAdminApi::class.java)
+
+    private fun createValidatedRetrofit(baseUrl: String, httpClient: OkHttpClient): Retrofit {
+        val uri = URI(baseUrl)
+        require(uri.scheme?.equals("https", ignoreCase = true) == true) { "The API must use HTTPS." }
+        require(!uri.host.isNullOrBlank()) { "A valid API host is required." }
+        require(uri.rawUserInfo == null) { "Credentials must not be embedded in the API URL." }
+        require(uri.query == null && uri.fragment == null) { "The API base URL cannot contain a query or fragment." }
+        require(baseUrl.endsWith("/")) { "The API base URL must end with '/'." }
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
     }
 
     fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
