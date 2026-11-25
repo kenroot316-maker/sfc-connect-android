@@ -20,6 +20,8 @@ class SignInViewModel(
 
     private val _uiState = MutableStateFlow(SignInUiState())
     val uiState: StateFlow<SignInUiState> = _uiState.asStateFlow()
+    val isSignInConfigured: Boolean
+        get() = signInEnabled && authRepository != null
 
     fun signIn(email: String, password: CharArray) {
         if (!signInEnabled || authRepository == null) {
@@ -36,7 +38,11 @@ class SignInViewModel(
 
         _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
         viewModelScope.launch {
-            val result = authRepository.signIn(email, password)
+            val result = try {
+                authRepository.signIn(email, password)
+            } finally {
+                password.fill('\u0000')
+            }
             _uiState.value = result.fold(
                 onSuccess = { user -> SignInUiState(authenticatedUser = user) },
                 onFailure = { error ->
