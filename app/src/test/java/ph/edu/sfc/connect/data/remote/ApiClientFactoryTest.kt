@@ -26,6 +26,19 @@ class ApiClientFactoryTest {
     }
 
     @Test
+    fun acceptsSecureApplicantAdmissionsApiOrigin() {
+        val api = ApiClientFactory.createAdmissionsApi("https://staging.example.edu/")
+        org.junit.Assert.assertNotNull(api)
+    }
+
+    @Test
+    fun rejectsCleartextApplicantAdmissionsApiOrigin() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ApiClientFactory.createAdmissionsApi("http://staging.example.edu/")
+        }
+    }
+
+    @Test
     fun acceptsHttpsNonProductionStyleOrigin() {
         val api = ApiClientFactory.createAuthApi("https://staging.example.edu/")
         org.junit.Assert.assertNotNull(api)
