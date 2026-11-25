@@ -46,6 +46,12 @@ class SignInViewModel(
         }
     }
 
+    fun consumeAuthenticatedUser(): AuthenticatedUser? {
+        val user = _uiState.value.authenticatedUser
+        if (user != null) _uiState.value = SignInUiState()
+        return user
+    }
+
     fun clearMessage() {
         _uiState.value = _uiState.value.copy(errorMessage = null)
     }
