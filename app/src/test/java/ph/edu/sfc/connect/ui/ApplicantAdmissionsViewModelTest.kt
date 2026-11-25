@@ -54,6 +54,18 @@ class ApplicantAdmissionsViewModelTest {
     }
 
     @Test
+    fun sectionSaveDoesNotAdvanceWhenAdmissionsIsDisconnected() {
+        val viewModel = ApplicantAdmissionsViewModel(repository = null)
+        var advanced = false
+
+        viewModel.saveDraftThen { advanced = true }
+
+        assertEquals(false, advanced)
+        assertEquals(false, viewModel.uiState.value.isConfigured)
+        assert(viewModel.uiState.value.message?.contains("No application data has been sent") == true)
+    }
+
+    @Test
     fun sensitiveCredentialDisplayCanBeHiddenWithoutChangingOtherState() {
         val viewModel = ApplicantAdmissionsViewModel(repository = null)
         viewModel.updateTrackingCode("secret-demo-value")
