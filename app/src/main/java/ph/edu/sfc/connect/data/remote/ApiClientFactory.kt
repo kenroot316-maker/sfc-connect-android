@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 object ApiClientFactory {
     fun createAuthApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AuthApi {
         val uri = URI(baseUrl)
-        require(uri.scheme.equals("https", ignoreCase = true)) { "The API must use HTTPS." }
+        require(uri.scheme?.equals("https", ignoreCase = true) == true) { "The API must use HTTPS." }
         require(!uri.host.isNullOrBlank()) { "A valid API host is required." }
         require(uri.rawUserInfo == null) { "Credentials must not be embedded in the API URL." }
         require(uri.query == null && uri.fragment == null) { "The API base URL cannot contain a query or fragment." }
