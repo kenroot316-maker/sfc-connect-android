@@ -68,9 +68,13 @@ class ApplicantAdmissionsViewModel(
         }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, message = null)
-            val created = source.startApplication(_uiState.value.campusCode)
+            val created = try { source.startApplication(_uiState.value.campusCode) } catch (error: Exception) {
+                Result.failure(error)
+            }
             created.onSuccess { start ->
-                val resumed = source.resumeSavedDraft()
+                val resumed = try { source.resumeSavedDraft() } catch (error: Exception) {
+                    Result.failure(error)
+                }
                 resumed.onSuccess { draft ->
                     _uiState.value = _uiState.value.copy(
                         draftReference = start.reference,
@@ -212,9 +216,14 @@ class ApplicantAdmissionsViewModel(
                 )
                 onSaved()
             }.onFailure { error ->
-                _uiState.value = _uiState.value.copy(
-                    message = error.message ?: "The draft could not be saved."
-                )
+                val fallback = when (error) {
+                    is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.NetworkUnavailable ->
+                        "No connection. Your edits remain saved on this device; reconnect and choose Save pending edits."
+                    is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.ServiceUnavailable ->
+                        "The admissions service is temporarily unavailable. Your edits remain saved on this device."
+                    else -> error.message ?: "The draft could not be saved."
+                }
+                _uiState.value = _uiState.value.copy(message = fallback)
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
