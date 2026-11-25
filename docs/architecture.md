@@ -46,3 +46,15 @@ discarding a potentially valid session. Successful sign-in can be handed to
 `acceptAuthenticatedUser()`; local sign-out clears the device token only.
 This state holder is not yet wired into MainActivity/navigation, and it does
 not enable live sign-in or choose an API environment.
+
+## App entry and navigation
+`MainActivity` now observes the app-wide session state with lifecycle-aware
+Compose collection. It shows a loading state during session restoration,
+the signed-out welcome/sign-in flow when no session is configured, the
+API-identity-driven role home when signed in, and retryable status screens
+for session verification or local sign-out errors. The current composition
+root deliberately supplies no repository because no non-production API
+environment has been approved; therefore it does not create a network client
+or inspect production. The sign-in action remains disabled. Once staging is
+approved, replace this unconfigured composition-root binding with the real
+Keystore-backed repository and connect the sign-in ViewModel to the form.
