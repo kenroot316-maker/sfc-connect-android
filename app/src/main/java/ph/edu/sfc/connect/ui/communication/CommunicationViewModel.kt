@@ -58,12 +58,7 @@ class CommunicationViewModel(
         val source = repository ?: return
         viewModelScope.launch {
             source.markNotificationRead(id).onSuccess {
-                _uiState.value = _uiState.value.copy(
-                    notifications = _uiState.value.notifications.map {
-                        if (it.id == id) it.copy(readAt = "read") else it
-                    },
-                    unreadCount = (_uiState.value.unreadCount - it).coerceAtLeast(0)
-                )
+                refresh()
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(errorMessage = error.message)
             }
@@ -74,12 +69,7 @@ class CommunicationViewModel(
         val source = repository ?: return
         viewModelScope.launch {
             source.markAllNotificationsRead().onSuccess {
-                _uiState.value = _uiState.value.copy(
-                    notifications = _uiState.value.notifications.map {
-                        if (it.isRead) it else it.copy(readAt = "read")
-                    },
-                    unreadCount = (_uiState.value.unreadCount - it).coerceAtLeast(0)
-                )
+                refresh()
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(errorMessage = error.message)
             }
