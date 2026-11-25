@@ -71,9 +71,13 @@ class KeystoreTokenStore(context: Context) {
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         try {
-            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { existingKey ->
+                // Probe the key now so an invalidated key is replaced before a new sign-in.
+                Cipher.getInstance(TRANSFORMATION).init(Cipher.ENCRYPT_MODE, existingKey)
+                return existingKey
+            }
         } catch (_: Exception) {
-            // Replace an invalid or unreadable key; ciphertext is discarded on next read.
+            // Replace an invalid or unreadable key; ciphertext is discarded.
             keyStore.deleteEntry(KEY_ALIAS)
             preferences.edit().clear().commit()
         }
