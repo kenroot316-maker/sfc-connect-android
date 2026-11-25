@@ -12,6 +12,8 @@ import ph.edu.sfc.connect.domain.model.AdmissionStatus
 import ph.edu.sfc.connect.domain.model.ApplicantDraft
 import ph.edu.sfc.connect.domain.model.ApplicantDraftValues
 import ph.edu.sfc.connect.domain.repository.ApplicantAdmissionsRepository
+import ph.edu.sfc.connect.data.security.ApplicantDraftEditsStore
+import ph.edu.sfc.connect.data.security.ApplicantDraftEditsSnapshot
 
 data class ApplicantAdmissionsUiState(
     val isConfigured: Boolean = false,
@@ -27,11 +29,13 @@ data class ApplicantAdmissionsUiState(
     val draft: ApplicantDraft? = null,
     val draftValues: ApplicantDraftValues = ApplicantDraftValues(),
     val applicationStatus: AdmissionStatus? = null,
+    val hasPendingLocalEdits: Boolean = false,
     val message: String? = null
 )
 
 class ApplicantAdmissionsViewModel(
-    private val repository: ApplicantAdmissionsRepository?
+    private val repository: ApplicantAdmissionsRepository?,
+    private val editsStore: ApplicantDraftEditsStore? = null
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         ApplicantAdmissionsUiState(isConfigured = repository != null)
@@ -93,11 +97,28 @@ class ApplicantAdmissionsViewModel(
     }
 
     fun resumeSavedDraft() = perform({ it.resumeSavedDraft() }) { draft ->
+        val local = runCatching { editsStore?.read() }.getOrNull()
+        val keepLocal = local?.reference == draft.reference
+        if (local != null && !keepLocal) runCatching { editsStore?.clear() }
         _uiState.value = _uiState.value.copy(
             draft = draft,
-            draftValues = draft.values,
+            draftValues = if (keepLocal) local!!.values else draft.values,
             statusReference = draft.reference,
-            message = "Saved draft loaded securely from this device."
+            hasPendingLocalEdits = keepLocal,
+            message = if (keepLocal) {
+                "Your unsent edits were recovered from encrypted device storage. Review them and save when the connection is available."
+            } else {
+                "Saved draft loaded securely from this device."
+            }
+        )
+    }
+
+    fun discardOfflineEdits() {
+        runCatching { editsStore?.clear() }
+        _uiState.value = _uiState.value.copy(
+            draftValues = _uiState.value.draft?.values ?: ApplicantDraftValues(),
+            hasPendingLocalEdits = false,
+            message = "Unsent local edits discarded. The last server-saved draft is shown."
         )
     }
 
@@ -141,13 +162,27 @@ class ApplicantAdmissionsViewModel(
             "lastGradeCompleted" -> v.copy(lastGradeCompleted = value)
             else -> v
         }
-        _uiState.value = _uiState.value.copy(draftValues = updated, message = null)
+        val reference = _uiState.value.draft?.reference ?: _uiState.value.draftReference
+        val hasStore = editsStore != null
+        if (!reference.isNullOrBlank() && hasStore) {
+            val saved = runCatching {
+                editsStore.write(ApplicantDraftEditsSnapshot(reference, updated))
+            }.isSuccess
+            _uiState.value = _uiState.value.copy(
+                draftValues = updated,
+                hasPendingLocalEdits = true,
+                message = if (saved) null else "Your edit is visible, but encrypted offline recovery could not save it. Keep this screen open and retry when storage is available."
+            )
+        } else {
+            _uiState.value = _uiState.value.copy(draftValues = updated, message = null)
+        }
     }
 
     fun saveDraft() = perform({ it.saveDraft(_uiState.value.draftValues) }) { draft ->
         _uiState.value = _uiState.value.copy(
             draft = draft,
             draftValues = draft.values,
+            hasPendingLocalEdits = false,
             message = "Draft saved securely to the school admissions service."
         )
     }
@@ -168,9 +203,11 @@ class ApplicantAdmissionsViewModel(
                 Result.failure(Exception("The draft could not be saved."))
             }
             result.onSuccess { draft ->
+                runCatching { editsStore?.clear() }
                 _uiState.value = _uiState.value.copy(
                     draft = draft,
                     draftValues = draft.values,
+                    hasPendingLocalEdits = false,
                     message = "Section saved to your application draft."
                 )
                 onSaved()
@@ -326,8 +363,21 @@ class ApplicantAdmissionsViewModel(
             val result = try { call(source) } catch (_: Exception) {
                 Result.failure(Exception("The admissions request could not be completed."))
             }
-            result.onSuccess(onSuccess).onFailure { error ->
-                _uiState.value = _uiState.value.copy(message = error.message ?: "The request could not be completed.")
+            result.onSuccess { value ->
+                onSuccess(value)
+                if (value is ApplicantDraft) {
+                    runCatching { editsStore?.clear() }
+                    _uiState.value = _uiState.value.copy(hasPendingLocalEdits = false)
+                }
+            }.onFailure { error ->
+                val fallback = when (error) {
+                    is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.NetworkUnavailable ->
+                        "No connection. Your latest form edits remain saved on this device; reconnect and save the draft."
+                    is ph.edu.sfc.connect.data.repository.ApplicantAdmissionsFailure.ServiceUnavailable ->
+                        "The admissions service is temporarily unavailable. Your latest form edits remain saved on this device."
+                    else -> error.message ?: "The request could not be completed."
+                }
+                _uiState.value = _uiState.value.copy(message = fallback)
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
