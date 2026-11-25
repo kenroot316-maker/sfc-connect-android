@@ -109,3 +109,59 @@ GitHub Actions has repeatedly reported the Android CI job as failed before retur
 - The signed-in home shell displays identity fields returned by the API and selects a presentation space from the canonical role string.
 - Unknown role values go to an access-review state; client-side role mapping is presentation only and grants no permissions.
 - Academic, messaging, voting, parent, and administrative modules are not yet connected to live data. They must be integrated against documented backend endpoints and server-side authorization rules rather than mocked as real school records.
+
+## Verified communication API contracts
+
+The following routes were inspected in the I-LEARN API controllers and service
+implementations. They are declared in the Android CommunicationApi; they are
+not yet connected to a live repository or screen.
+
+| Method | Route | Mobile use | Backend boundary |
+|---|---|---|---|
+| GET | /v1/notifications | Current user's inbox; limit, offset, optional unreadOnly=true | JWT subject scopes rows to the caller |
+| GET | /v1/notifications/unread-count | Bell badge count | Current user's unread rows only |
+| POST | /v1/notifications/:id/read | Acknowledge one inbox item | Foreign/unknown IDs quietly affect zero rows |
+| POST | /v1/notifications/read-all | Mark caller's inbox read | Current user's unread rows only |
+| GET | /v1/announcements | Campus/network announcements visible to the caller | Audience is filtered against the JWT role |
+
+All calls require a bearer token. Campus-scoped routes also require the
+x-tenant-id campus context used by the API tenant middleware. The Android API
+declarations require that campus ID explicitly; they do not infer a campus or
+select one on behalf of the user. An account without a campus context must not
+call campus-only endpoints until the backend contract defines its correct scope.
+
+The notification list response is { items, total, unreadCount }; each item
+contains id, campusId, userId, type, title, body, link, readAt, createdAt.
+The unread-count response is a number. Read acknowledgements return { marked }.
+Announcement reads return an array with id, title, body, audience, pinned,
+publishedAt, authorName, and scope.
+
+The Android client now has DTO/domain mappings and a repository boundary for
+these contracts, with mapping tests committed. It deliberately has no live
+base URL, token injection, or production network access. Before implementation
+is enabled, add repository integration tests against an approved staging
+environment and confirm tenant header behavior for each account class.
+
+## Verified academic API surface (read-only discovery)
+
+The inspected AcademicController exposes:
+- GET /v1/academic/overview (optional date=YYYY-MM-DD) for campus counts,
+  active academic year/term, level breakdown, and attendance summary.
+- GET /v1/academic/years.
+- GET /v1/academic/sections with optional academic-year, level-type, and grade-level filters.
+- GET /v1/academic/subjects with optional level-type, grade-level, and search query.
+- GET /v1/academic/faculty.
+- GET /v1/academic/loads with optional term, section, faculty, level, mine, and today filters.
+
+The controller's read-role allowlist is SUPER_ADMIN, CAMPUS_ADMIN, REGISTRAR,
+PRINCIPAL, DEAN, and FACULTY. Academic setup writes are restricted to
+SUPER_ADMIN, CAMPUS_ADMIN, and REGISTRAR. These role declarations are backend
+policy, not a client-side authorization rule. The mobile app should begin with
+read-only integration and must not expose academic setup writes without a
+separate product decision and server-confirmed authorization.
+
+The academic service executes reads inside the campus tenant scope. The
+overview is a registrar-oriented campus aggregate and should not automatically
+be shown to students or parents. Learner-specific academic endpoints and their
+privacy/guardian relationship rules need a separate endpoint-by-endpoint
+review before mobile exposure.
