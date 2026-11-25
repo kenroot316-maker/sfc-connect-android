@@ -49,7 +49,12 @@ data class AdmissionDocument(
     val deferredUntil: String?,
     val reviewerNote: String?,
     val fileName: String?,
-    val uploadedAt: String?
+    val uploadedAt: String?,
+    val byteSize: Long? = null,
+    val documentUrl: String? = null,
+    val id: String? = null,
+    val requirementId: String? = null,
+    val receivedAt: String? = null
 )
 
 data class ApplicantDraftValues(
