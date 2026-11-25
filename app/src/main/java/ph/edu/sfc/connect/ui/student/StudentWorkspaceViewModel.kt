@@ -87,7 +87,7 @@ class StudentWorkspaceViewModel(
                 errorMessage = if (current.hasRecords) {
                     "Offline mode: showing your last saved school records. Reconnect to refresh them."
                 } else {
-                    "Your learning records are not available offline yet. Connect to the school service to sync them."
+                    "Your learning records are not available offline yet. They will appear after a secure, approved school API connection is configured and you sync them."
                 }
             )
             return
