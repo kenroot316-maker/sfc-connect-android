@@ -48,6 +48,10 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
     var newTitle by remember { mutableStateOf("") }
     var newStart by remember { mutableStateOf("") }
     var newEnd by remember { mutableStateOf("") }
+    var formMode by remember { mutableStateOf<String?>(null) }
+    var formA by remember { mutableStateOf("") }
+    var formB by remember { mutableStateOf("") }
+    var formC by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.refresh() }
     val actionLabel = when (confirmAction) {
         "open" -> "Open election and seal the voter roll"
@@ -69,6 +73,32 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                 createDialog = false
             }) { Text("Create", color = AdminBrown) } },
             dismissButton = { TextButton(onClick = { createDialog = false }) { Text("Cancel") } })
+    }
+    if (formMode != null) {
+        val mode = formMode
+        AlertDialog(onDismissRequest = { formMode = null },
+            title = { Text(if (mode == "position") "Add ballot position" else if (mode == "candidate") "Add candidate" else "Appoint election officer", color = AdminBrown) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (mode == "position") {
+                    OutlinedTextField(formA, { formA = it }, label = { Text("Position title") })
+                    OutlinedTextField(formB, { formB = it }, label = { Text("Scope: CAMPUS / LEVEL / GRADE / PROGRAM") })
+                    OutlinedTextField(formC, { formC = it }, label = { Text("Max selections (1–50)") })
+                } else if (mode == "candidate") {
+                    OutlinedTextField(formA, { formA = it }, label = { Text("Position ID") })
+                    OutlinedTextField(formB, { formB = it }, label = { Text("Candidate display name") })
+                    OutlinedTextField(formC, { formC = it }, label = { Text("Campus Person ID") })
+                } else {
+                    OutlinedTextField(formA, { formA = it }, label = { Text("Campus user ID") })
+                    OutlinedTextField(formB, { formB = it }, label = { Text("Officer role (e.g. MEMBER)") })
+                }
+            } },
+            confirmButton = { TextButton(onClick = {
+                if (mode == "position") viewModel.addPosition(formA, formB.uppercase(), formC.toIntOrNull() ?: 1)
+                else if (mode == "candidate") viewModel.addCandidate(formA, formB, formC, false)
+                else viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
+                formA = ""; formB = ""; formC = ""; formMode = null
+            }) { Text("Save", color = AdminBrown) } },
+            dismissButton = { TextButton(onClick = { formMode = null }) { Text("Cancel") } })
     }
     if (confirmAction != null) {
         AlertDialog(onDismissRequest = { confirmAction = null },
@@ -114,6 +144,42 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                 Text("Positions: ${selected.positions} • Candidates: ${selected.candidates}", color = AdminMuted)
                 Text("Turnout: ${selected.voted} / ${selected.eligible} • Ballots cast: ${selected.ballotsCast}", color = AdminBrown)
                 Text("Schedule: ${selected.startsAt} — ${selected.endsAt}", color = AdminMuted, fontSize = 12.sp)
+                AdminSection("Ballot configuration")
+                if (selected.status in setOf("DRAFT", "SCHEDULED")) {
+                    Button(onClick = { formMode = "position" }, modifier = Modifier.fillMaxWidth()) { Text("Add position") }
+                    Button(onClick = { formMode = "candidate" }, modifier = Modifier.fillMaxWidth()) { Text("Add candidate") }
+                } else {
+                    Text("Ballot positions and candidates are locked after opening.", color = AdminMuted, fontSize = 12.sp)
+                }
+                selected.positionItems.forEach { position ->
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(position.title, color = AdminBrown, fontWeight = FontWeight.Bold)
+                            Text(position.scope + " • max " + position.maxSelections + " selections", color = AdminMuted, fontSize = 12.sp)
+                            position.candidates.forEach { candidate ->
+                                Text(candidate.displayName + " • " + candidate.status, color = AdminBrown, fontSize = 13.sp)
+                                if (selected.status in setOf("DRAFT", "SCHEDULED") && candidate.status == "ACTIVE") {
+                                    TextButton(onClick = { viewModel.updateCandidateStatus(candidate.id, "WITHDRAWN") }) { Text("Withdraw candidate", color = AdminMuted) }
+                                }
+                            }
+                        }
+                    }
+                }
+                AdminSection("Election officers")
+                if (userRole in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR") && selected.status !in setOf("PUBLISHED", "CANCELLED")) {
+                    OutlinedButton(onClick = { formMode = "officer" }, modifier = Modifier.fillMaxWidth()) { Text("Appoint officer", color = AdminBrown) }
+                }
+                selected.officers.forEach { officer ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text(officer.name.ifBlank { officer.email }, color = AdminBrown)
+                            Text(officer.email + " • " + officer.role, color = AdminMuted, fontSize = 11.sp)
+                        }
+                        if (userRole in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")) {
+                            TextButton(onClick = { viewModel.removeOfficer(officer.id) }) { Text("Remove", color = Color(0xFF9A2D24)) }
+                        }
+                    }
+                }
                 Text("Lifecycle", color = AdminBrown, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 LifecycleRow("Voter roll sealed", selected.rollSealedAt)
                 LifecycleRow("Opened", selected.openedAt)
