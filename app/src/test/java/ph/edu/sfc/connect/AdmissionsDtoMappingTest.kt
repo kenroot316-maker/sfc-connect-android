@@ -90,19 +90,14 @@ class AdmissionsDtoMappingTest {
                     code = "REPORT_CARD",
                     label = "Report card",
                     description = null,
+                    guidance = null,
                     mode = "UPLOAD",
                     required = true,
-                    guidance = null,
-                    order = 1,
                     status = "REJECTED",
-                    deferredUntil = null,
                     reviewerNote = "Please upload a clearer copy.",
-                    filename = "report.pdf",
-                    byteSize = 1024L,
-                    documentUrl = null,
-                    id = "doc-1",
-                    requirementId = "req-1",
-                    receivedAt = null
+                    deferredUntil = null,
+                    fileName = "report.pdf",
+                    uploadedAt = null
                 )
             ),
             nextAction = "Upload or defer the requested document.",
@@ -114,5 +109,6 @@ class AdmissionsDtoMappingTest {
         assertEquals("NEEDS_DOCUMENTS", status.status)
         assertEquals("Upload or defer the requested document.", status.nextAction)
         assertEquals("Please upload a clearer copy.", status.documents.single().reviewerNote)
+        assertEquals("report.pdf", status.documents.single().fileName)
     }
 }
