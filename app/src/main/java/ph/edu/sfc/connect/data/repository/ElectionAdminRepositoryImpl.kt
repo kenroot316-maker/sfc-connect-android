@@ -112,7 +112,25 @@ class ElectionAdminRepositoryImpl(
             string("endsAt"), string("resultsVisibility"), arraySize("positions"), arrayCandidateCount(),
             turnout.int("eligible"), turnout.int("voted"), turnout.int("ballotsCast"),
             lifecycle.nullableString("rollSealedAt"), lifecycle.nullableString("openedAt"),
-            lifecycle.nullableString("closedAt"), lifecycle.nullableString("publishedAt"))
+            lifecycle.nullableString("closedAt"), lifecycle.nullableString("publishedAt"),
+            obj("eligibility").strings("roles"), obj("eligibility").strings("levelTypes"),
+            obj("eligibility").strings("gradeLevels"), obj("eligibility").strings("programs"),
+            getAsJsonArray("positions")?.map { element ->
+                val position = element.asJsonObject
+                ElectionAdminPosition(position.string("id"), position.string("title"),
+                    position.string("scope"), position.int("maxSelections"),
+                    position.getAsJsonArray("candidates")?.map { c ->
+                        val candidate = c.asJsonObject
+                        ElectionAdminCandidate(candidate.string("id"), candidate.string("displayName"),
+                            candidate.string("status"), candidate.nullableString("party"))
+                    }.orEmpty())
+            }.orEmpty(),
+            getAsJsonArray("officers")?.map { element ->
+                val officer = element.asJsonObject
+                val user = officer.obj("user")
+                ElectionAdminOfficer(officer.string("id"), officer.string("userId"),
+                    user.string("name"), user.string("email"), officer.string("role"))
+            }.orEmpty())
     }
     private fun JsonObject.arraySize(key: String) = getAsJsonArray(key)?.size() ?: 0
     private fun JsonObject.arrayCandidateCount() = getAsJsonArray("positions")?.sumOf { p ->
@@ -121,6 +139,7 @@ class ElectionAdminRepositoryImpl(
     private fun JsonObject.obj(key: String) = getAsJsonObject(key) ?: JsonObject()
     private fun JsonObject.string(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asString.orEmpty()
     private fun JsonObject.nullableString(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asString
+    private fun JsonObject.strings(key: String) = getAsJsonArray(key)?.map { it.asString }.orEmpty()
     private fun JsonObject.int(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asInt ?: 0
     private fun JsonObject.bool(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asBoolean ?: false
     private fun JsonObject.objectCounts(key: String): Map<String, Int> =
