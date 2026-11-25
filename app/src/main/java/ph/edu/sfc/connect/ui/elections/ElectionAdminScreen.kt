@@ -62,6 +62,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
     var formD by remember { mutableStateOf("") }
     var formE by remember { mutableStateOf("") }
     var formF by remember { mutableStateOf("") }
+    var formG by remember { mutableStateOf("ACTIVE") }
     var targetId by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.refresh() }
     val actionLabel = when (confirmAction) {
@@ -133,6 +134,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                     OutlinedTextField(formD, { formD = it }, label = { Text("Party (optional)") })
                     OutlinedTextField(formE, { formE = it }, label = { Text("Slogan (optional)") })
                     OutlinedTextField(formF, { formF = it }, label = { Text("Biography (optional)") })
+                    if (mode == "editCandidate") OutlinedTextField(formG, { formG = it.uppercase() }, label = { Text("Status: ACTIVE / WITHDRAWN / DISQUALIFIED") })
                 } else {
                     OutlinedTextField(formA, { formA = it }, label = { Text("Campus user ID") })
                     OutlinedTextField(formB, { formB = it }, label = { Text("Officer role (e.g. MEMBER)") })
@@ -143,10 +145,10 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                     "position" -> viewModel.addScopedPosition(formA, "", formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
                     "editPosition" -> viewModel.updatePosition(targetId, formA, "", formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
                     "candidate" -> viewModel.addCandidate(formA, formB, formC, false)
-                    "editCandidate" -> viewModel.updateCandidate(targetId, formB, formD, formE, formF, "ACTIVE")
+                    "editCandidate" -> viewModel.updateCandidate(targetId, formB, formD, formE, formF, formG)
                     else -> viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
                 }
-                formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formMode = null
+                formA = ""; formB = ""; formC = ""; formD = ""; formE = ""; formF = ""; formG = "ACTIVE"; formMode = null
             }) { Text("Save", color = AdminBrown) } },
             dismissButton = { TextButton(onClick = { formMode = null }) { Text("Cancel") } })
     }
@@ -238,7 +240,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                                         TextButton(onClick = {
                                             targetId = candidate.id; formA = ""; formB = candidate.displayName
                                             formC = ""; formD = candidate.party.orEmpty(); formE = candidate.slogan
-                                            formF = candidate.bio; formMode = "editCandidate"
+                                            formF = candidate.bio; formG = candidate.status; formMode = "editCandidate"
                                         }) { Text("Edit", color = AdminBrown) }
                                         TextButton(onClick = { viewModel.deleteCandidate(candidate.id) }) { Text("Delete", color = Color(0xFF9A2D24)) }
                                     }
