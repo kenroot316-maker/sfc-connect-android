@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.edu.sfc.connect.domain.model.AdmissionDocument
+import ph.edu.sfc.connect.domain.model.ApplicantDocumentReadinessCalculator
 import ph.edu.sfc.connect.domain.validation.ApplicantDocumentValidator
 
 private val Brown = Color(0xFF4A3024)
@@ -347,6 +348,38 @@ fun ApplicantAdmissionsScreen(
                                     color = BrownLight, fontSize = 11.sp
                                 )
                             }
+                            val readiness = ApplicantDocumentReadinessCalculator.calculate(draft.documents)
+                            Surface(
+                                Modifier.fillMaxWidth(),
+                                color = Color(0xFFFFF8E9),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("REQUIRED DOCUMENT PROGRESS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(
+                                        "${readiness.verifiedCount} of ${readiness.requiredCount} required items verified by the school",
+                                        color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                                    )
+                                    if (readiness.requiredCount > 0) {
+                                        LinearProgressIndicator(
+                                            progress = readiness.verifiedCount.toFloat() / readiness.requiredCount.toFloat(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = Gold
+                                        )
+                                    }
+                                    Text(
+                                        "Action recorded: ${readiness.actionRecordedCount} • Needs action: ${readiness.actionNeededCount} • Awaiting review/confirmation: ${readiness.awaitingReviewCount}",
+                                        color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp
+                                    )
+                                    Text(
+                                        if (readiness.requiredCount == 0)
+                                            "No required document items are listed for this draft. Confirm the school's requirements before proceeding."
+                                        else
+                                            "This is a checklist summary only, not confirmation that your application is complete or eligible for submission. The admissions office makes the final document decision.",
+                                        color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
+                                    )
+                                }
+                            }
                             draft.documents.forEach { document ->
                                 AdmissionDocumentRow(
                                     document = document,
@@ -610,7 +643,19 @@ private fun AdmissionDocumentRow(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp
             )
-            Text(document.status.replace('_', ' '), color = BrownLight, fontSize = 11.sp)
+            val normalizedStatus = document.status.trim().uppercase()
+            val statusExplanation = when (normalizedStatus) {
+                "ACCEPTED", "APPROVED", "VERIFIED", "RECEIVED" ->
+                    "School verification recorded"
+                "UPLOADED" -> "Uploaded • waiting for school review"
+                "DECLARED" -> "Declaration recorded • follow any school instructions"
+                "DEFERRED" -> "Marked to provide later • still outstanding"
+                "REJECTED" -> "School requested a correction or replacement"
+                "PENDING", "MISSING", "NOT_PROVIDED" -> "Action needed"
+                else -> "Status needs confirmation from the admissions office"
+            }
+            Text(document.status.replace('_', ' '), color = BrownLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(statusExplanation, color = BrownLight, fontSize = 10.sp, lineHeight = 14.sp)
             document.fileName?.let { Text("Uploaded: $it", color = BrownLight, fontSize = 11.sp) }
             document.uploadedAt?.let { Text("Received: $it", color = BrownLight, fontSize = 10.sp) }
             document.deferredUntil?.let { Text("Deferred until: $it", color = BrownLight, fontSize = 10.sp) }
