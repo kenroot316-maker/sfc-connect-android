@@ -53,9 +53,16 @@ import ph.edu.sfc.connect.data.repository.ApplicantAdmissionsRepositoryImpl
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
 import ph.edu.sfc.connect.data.security.ApplicantCredentialStore
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
-import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
 import ph.edu.sfc.connect.data.security.ApplicantDraftEditsStore
+import ph.edu.sfc.connect.data.repository.CommunicationRepositoryImpl
+import ph.edu.sfc.connect.data.repository.AcademicRepositoryImpl
+import ph.edu.sfc.connect.data.repository.StudentPortalRepositoryImpl
+import ph.edu.sfc.connect.data.repository.ParentPortalRepositoryImpl
+import ph.edu.sfc.connect.data.repository.ElectionsRepositoryImpl
+import ph.edu.sfc.connect.data.repository.ElectionAdminRepositoryImpl
+import ph.edu.sfc.connect.data.repository.AdmissionAdminRepositoryImpl
+import ph.edu.sfc.connect.ui.home.RoleWorkspaceRepositories
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
 import ph.edu.sfc.connect.ui.session.SessionUiState
@@ -77,7 +84,6 @@ private object AppRoute {
 class MainActivity : ComponentActivity() {
     private lateinit var sessionViewModel: SessionViewModel
     private lateinit var signInViewModel: SignInViewModel
-    private lateinit var communicationViewModel: CommunicationViewModel
     private lateinit var applicantAdmissionsViewModel: ApplicantAdmissionsViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,8 +118,6 @@ class MainActivity : ComponentActivity() {
                         SessionViewModel(authRepository = authRepository) as T
                     modelClass.isAssignableFrom(SignInViewModel::class.java) ->
                         SignInViewModel(authRepository = authRepository, signInEnabled = authRepository != null) as T
-                    modelClass.isAssignableFrom(CommunicationViewModel::class.java) ->
-                        CommunicationViewModel(repository = null) as T
                     modelClass.isAssignableFrom(ApplicantAdmissionsViewModel::class.java) ->
                         ApplicantAdmissionsViewModel(repository = admissionsRepository, editsStore = ApplicantDraftEditsStore(applicationContext)) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: " + modelClass.name)
@@ -122,7 +126,6 @@ class MainActivity : ComponentActivity() {
         }
         sessionViewModel = ViewModelProvider(this, safeFactory)[SessionViewModel::class.java]
         signInViewModel = ViewModelProvider(this, safeFactory)[SignInViewModel::class.java]
-        communicationViewModel = ViewModelProvider(this, safeFactory)[CommunicationViewModel::class.java]
         applicantAdmissionsViewModel = ViewModelProvider(this, safeFactory)[ApplicantAdmissionsViewModel::class.java]
         sessionViewModel.restoreSession()
 
@@ -132,15 +135,68 @@ class MainActivity : ComponentActivity() {
                 SessionRoot(
                     state = sessionState,
                     signInViewModel = signInViewModel,
-                    communicationViewModel = communicationViewModel,
                     applicantAdmissionsViewModel = applicantAdmissionsViewModel,
                     onRetry = sessionViewModel::retryRestore,
                     onSignOut = sessionViewModel::signOut,
-                    onAuthenticated = sessionViewModel::acceptAuthenticatedUser
+                    onAuthenticated = sessionViewModel::acceptAuthenticatedUser,
+                    apiBaseUrl = qaApiBaseUrl,
+                    sessionTokenStore = sessionTokenStore
                 )
             }
         }
     }
+}
+
+private fun buildRoleWorkspaceRepositories(
+    baseUrl: String,
+    tokenStore: KeystoreTokenStore,
+    user: AuthenticatedUser
+): RoleWorkspaceRepositories? {
+    if (baseUrl.isBlank()) return null
+    return runCatching {
+        RoleWorkspaceRepositories(
+            communication = CommunicationRepositoryImpl(
+                api = ApiClientFactory.createCommunicationApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId
+            ),
+            academic = AcademicRepositoryImpl(
+                api = ApiClientFactory.createAcademicApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            student = StudentPortalRepositoryImpl(
+                api = ApiClientFactory.createStudentPortalApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            parent = ParentPortalRepositoryImpl(
+                api = ApiClientFactory.createParentPortalApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            elections = ElectionsRepositoryImpl(
+                api = ApiClientFactory.createElectionsApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            electionAdmin = ElectionAdminRepositoryImpl(
+                api = ApiClientFactory.createElectionAdminApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId
+            ),
+            admissionsAdmin = AdmissionAdminRepositoryImpl(
+                api = ApiClientFactory.createAdmissionsAdminApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            )
+        )
+    }.getOrNull()
 }
 
 @Composable
@@ -166,7 +222,8 @@ private fun SfcConnectTheme(content: @Composable () -> Unit) {
 private fun SessionRoot(
     state: SessionUiState,
     signInViewModel: SignInViewModel,
-    communicationViewModel: CommunicationViewModel,
+    apiBaseUrl: String,
+    sessionTokenStore: KeystoreTokenStore,
     applicantAdmissionsViewModel: ApplicantAdmissionsViewModel,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
@@ -181,11 +238,16 @@ private fun SessionRoot(
             val navController = rememberNavController()
             SignedOutNavHost(navController, signInViewModel, applicantAdmissionsViewModel, onAuthenticated)
         }
-        is SessionUiState.SignedIn -> RoleHomeScreen(
-            user = state.user,
-            onSignOut = onSignOut,
-            communicationViewModel = communicationViewModel
-        )
+        is SessionUiState.SignedIn -> {
+            val repositories = remember(state.user.userId, state.user.role, apiBaseUrl) {
+                buildRoleWorkspaceRepositories(apiBaseUrl, sessionTokenStore, state.user)
+            }
+            RoleHomeScreen(
+                user = state.user,
+                onSignOut = onSignOut,
+                repositories = repositories
+            )
+        }
         is SessionUiState.Unavailable -> StatusScreen(
             title = "Unable to verify session",
             message = state.message,
