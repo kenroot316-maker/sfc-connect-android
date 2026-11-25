@@ -58,7 +58,13 @@ class KeystoreTokenStore(context: Context) {
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        try {
+            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        } catch (_: java.security.InvalidKeyException) {
+            // An invalidated Keystore key cannot decrypt old data; replace it safely.
+            keyStore.deleteEntry(KEY_ALIAS)
+            preferences.edit().clear().commit()
+        }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
         generator.init(
             KeyGenParameterSpec.Builder(
