@@ -94,3 +94,8 @@ screen or disabled button is never a security boundary.
 - The composition root still supplies a null repository and disables sign-in.
   Entered credentials are not transmitted in this build. A unit test covers
   the missing-repository fallback and password character-array clearing.
+
+- The visible sign-in button is disabled unless a repository and explicit
+  enabled configuration are both present. The current build meets neither
+  condition. The ViewModel also clears the submitted password array in a
+  `finally` block after an attempted repository call.
