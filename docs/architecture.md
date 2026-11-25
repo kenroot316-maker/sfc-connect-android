@@ -58,3 +58,13 @@ environment has been approved; therefore it does not create a network client
 or inspect production. The sign-in action remains disabled. Once staging is
 approved, replace this unconfigured composition-root binding with the real
 Keystore-backed repository and connect the sign-in ViewModel to the form.
+
+## Sign-in form integration
+The signed-out sign-in route now observes `SignInViewModel`, submits the
+entered email and a temporary password character array, clears the UI password
+field after submission, and forwards a successful API identity to
+`SessionViewModel`. The successful identity event is consumed once so it
+cannot replay after a later local sign-out. The activity's current safe
+composition factory deliberately creates the sign-in ViewModel with no
+repository and `signInEnabled = false`; this is wiring only and cannot send
+credentials to any server.
