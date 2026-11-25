@@ -56,6 +56,7 @@ object ApiClientFactory {
         require(uri.query == null && uri.fragment == null) { "The API base URL cannot contain a query or fragment." }
         require(baseUrl.endsWith("/")) { "The API base URL must end with '/'." }
 
+        // Admissions has non-idempotent writes; avoid silently replaying POST requests.
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(httpClient.newBuilder().retryOnConnectionFailure(false).build())
