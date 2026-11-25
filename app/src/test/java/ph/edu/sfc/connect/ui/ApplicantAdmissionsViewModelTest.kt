@@ -66,6 +66,22 @@ class ApplicantAdmissionsViewModelTest {
     }
 
     @Test
+    fun uploadBytesAreClearedWhenAdmissionsIsNotConfigured() {
+        val viewModel = ApplicantAdmissionsViewModel(repository = null)
+        val bytes = byteArrayOf(1, 2, 3, 4)
+
+        viewModel.uploadDocument(
+            requirementCode = "ID",
+            fileName = "identity.pdf",
+            contentType = "application/pdf",
+            bytes = bytes
+        )
+
+        assertEquals(listOf<Byte>(0, 0, 0, 0), bytes.toList())
+        assert(viewModel.uiState.value.message?.contains("No application data has been sent") == true)
+    }
+
+    @Test
     fun sensitiveCredentialDisplayCanBeHiddenWithoutChangingOtherState() {
         val viewModel = ApplicantAdmissionsViewModel(repository = null)
         viewModel.updateTrackingCode("secret-demo-value")
