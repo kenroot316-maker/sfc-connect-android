@@ -105,7 +105,14 @@ class ApplicantAdmissionsViewModel(
         val v = _uiState.value.draftValues
         val updated = when (field) {
             "applicantType" -> v.copy(applicantType = value)
-            "levelType" -> v.copy(levelType = value)
+            "levelType" -> v.copy(
+                levelType = value,
+                gradeLevel = "",
+                program = "",
+                track = "",
+                department = "",
+                priorStrand = ""
+            )
             "gradeLevel" -> v.copy(gradeLevel = value)
             "program" -> v.copy(program = value)
             "track" -> v.copy(track = value)
