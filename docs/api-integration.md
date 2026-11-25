@@ -462,3 +462,61 @@ credential is sent to any API. The API factory requires an explicit HTTPS base
 URL and contains no production host. Applicant APIs must only be activated
 against an approved staging service and dedicated test intake. Android build
 and tests remain unverified pending a complete successful CI run.
+
+
+## Registrar admissions desk (read-only Android milestone)
+
+The authenticated I-LEARN `AdmissionsController` and
+`AdmissionsService` were inspected. The controller's read allowlist is exactly
+`SUPER_ADMIN`, `CAMPUS_ADMIN`, `REGISTRAR`, `PRINCIPAL`, and `DEAN`.
+All five routes require a JWT and the explicit campus tenant context
+(`x-tenant-id`):
+
+| Method | Route | Android read use |
+|---|---|---|
+| GET | `/v1/admissions/windows` | Intake windows, dates, level types, cap/submission counts, applicant code |
+| GET | `/v1/admissions/applications` | Searchable, filterable, paged applicant queue |
+| GET | `/v1/admissions/applications/:id` | Application detail, personal/guardian details, checklist, activity trail |
+| GET | `/v1/admissions/windows/:windowId/requirements` | Configured checklist lines for an intake window |
+
+### Android implementation
+
+- Added typed read-only API declarations, DTO/domain mappings, and repository
+  methods for windows, queue, details, and requirement definitions.
+- The repository requires both the encrypted signed-in JWT and an explicit
+  campus ID; it has a local role guard matching the controller's read allowlist.
+  Backend authorization and tenant isolation remain authoritative.
+- Added a registrar workspace entry for exactly those five read roles.
+- The screen includes intake window cards, applicant search, document progress,
+  and application review detail with checklist and event history.
+- Added unit tests for role allowlisting, queue/window DTO mapping, and the
+  disconnected ViewModel fallback.
+
+### Deliberate write-action boundary
+
+The API exposes sensitive manager-only writes:
+- `POST /v1/admissions/applications/:id/decision` — ACCEPT provisions a new
+  Person/Student and may create an account/enrollment; WAITLIST, REJECT, and
+  REQUEST_DOCS also change the applicant's official state.
+- `POST /v1/admissions/applications/:id/reopen`.
+- `POST /v1/admissions/applications/:id/documents/:documentId/status`.
+- Window and requirement configuration writes.
+- `POST /v1/admissions/campus-code/rotate` — invalidates the current applicant
+  admission code for future starts.
+
+The controller limits these operations to `SUPER_ADMIN`, `CAMPUS_ADMIN`,
+and `REGISTRAR`. The present Android workspace deliberately exposes none of
+them. A future decision UI needs explicit review confirmations, required
+rejection/request-document notes, status transition handling, audit feedback,
+and dedicated tests; ACCEPT additionally provisions a learner and must not be
+triggered accidentally from a read workflow.
+
+### Activation and verification
+
+`RoleHomeScreen` creates the registrar ViewModel with a null repository.
+Therefore the app makes no admissions-desk request, displays no real applicant
+records, and cannot perform a school decision. The API factory requires an
+explicit HTTPS URL and has no embedded production host. Do not inject the
+repository until a dedicated staging API and authorized test staff account are
+approved. Android CI currently fails before reporting job steps, so this code
+is not yet build-verified.
