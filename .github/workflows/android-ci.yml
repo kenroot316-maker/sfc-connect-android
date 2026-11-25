@@ -40,23 +40,8 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
 
       - name: Check dependency repository DNS and HTTPS
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          foreach ($hostName in @('maven-central.storage-download.googleapis.com', 'repo.maven.apache.org', 'plugins.gradle.org', 'dl.google.com')) {
-            Write-Host "Checking DNS: $hostName"
-            try {
-              Resolve-DnsName -Name $hostName -Type A -ErrorAction Stop | Select-Object -First 2 Name,IPAddress | Format-Table -AutoSize
-            } catch {
-              Write-Warning "DNS lookup failed for $hostName : $($_.Exception.Message)"
-            }
-          }
-          try {
-            $response = Invoke-WebRequest -Uri 'https://maven-central.storage-download.googleapis.com/maven2/' -Method Head -UseBasicParsing -TimeoutSec 20
-            Write-Host "Google Maven Central mirror HTTPS status: $([int]$response.StatusCode)"
-          } catch {
-            Write-Warning "Google Maven Central mirror HTTPS check failed: $($_.Exception.Message)"
-          }
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\check-dependency-network.ps1"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
