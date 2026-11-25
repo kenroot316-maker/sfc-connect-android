@@ -357,25 +357,25 @@ fun ApplicantAdmissionsScreen(
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text("REQUIRED DOCUMENT PROGRESS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     Text(
-                                        "${readiness.verifiedCount} of ${readiness.requiredCount} required items verified by the school",
+                                        "${readiness.actionRecordedCount + readiness.schoolHandledCount} of ${readiness.requiredCount} required items have an applicant action recorded or are school-managed",
                                         color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                                     )
                                     if (readiness.requiredCount > 0) {
                                         LinearProgressIndicator(
-                                            progress = readiness.verifiedCount.toFloat() / readiness.requiredCount.toFloat(),
+                                            progress = (readiness.actionRecordedCount + readiness.schoolHandledCount).toFloat() / readiness.requiredCount.toFloat(),
                                             modifier = Modifier.fillMaxWidth(),
                                             color = Gold
                                         )
                                     }
                                     Text(
-                                        "Action recorded: ${readiness.actionRecordedCount} • Needs action: ${readiness.actionNeededCount} • Awaiting review/confirmation: ${readiness.awaitingReviewCount}",
+                                        "Action recorded: ${readiness.actionRecordedCount} • Needs action: ${readiness.actionNeededCount} • Deferred: ${readiness.deferredCount} • School-managed: ${readiness.schoolHandledCount} • Unknown: ${readiness.awaitingConfirmationCount}",
                                         color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp
                                     )
                                     Text(
                                         if (readiness.requiredCount == 0)
                                             "No required document items are listed for this draft. Confirm the school's requirements before proceeding."
                                         else
-                                            "This is a checklist summary only, not confirmation that your application is complete or eligible for submission. The admissions office makes the final document decision.",
+                                            "Uploaded means the file or declaration was recorded; it does not mean the school approved it. This checklist is not confirmation that your application is eligible for submission. The admissions office makes the final document decision.",
                                         color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
                                     )
                                 }
@@ -645,13 +645,11 @@ private fun AdmissionDocumentRow(
             )
             val normalizedStatus = document.status.trim().uppercase()
             val statusExplanation = when (normalizedStatus) {
-                "ACCEPTED", "APPROVED", "VERIFIED", "RECEIVED" ->
-                    "School verification recorded"
-                "UPLOADED" -> "Uploaded • waiting for school review"
-                "DECLARED" -> "Declaration recorded • follow any school instructions"
+                "UPLOADED" -> "Upload or declaration recorded • not school approval"
+                "DECLARED" -> "Declaration still needs to be recorded"
+                "EXPECTED" -> "Action needed • provide the required document"
                 "DEFERRED" -> "Marked to provide later • still outstanding"
-                "REJECTED" -> "School requested a correction or replacement"
-                "PENDING", "MISSING", "NOT_PROVIDED" -> "Action needed"
+                "REQUESTED" -> "School-managed request • no applicant upload action"
                 else -> "Status needs confirmation from the admissions office"
             }
             Text(document.status.replace('_', ' '), color = BrownLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
