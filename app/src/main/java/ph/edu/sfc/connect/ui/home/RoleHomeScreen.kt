@@ -40,6 +40,8 @@ import ph.edu.sfc.connect.ui.parent.ParentWorkspaceScreen
 import ph.edu.sfc.connect.ui.parent.ParentWorkspaceViewModel
 import ph.edu.sfc.connect.ui.elections.ElectionsScreen
 import ph.edu.sfc.connect.ui.elections.ElectionsViewModel
+import ph.edu.sfc.connect.ui.elections.ElectionAdminScreen
+import ph.edu.sfc.connect.ui.elections.ElectionAdminViewModel
 
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcBrownLight = Color(0xFF6B4938)
@@ -58,6 +60,8 @@ fun RoleHomeScreen(
     var showStudentWorkspace by remember { mutableStateOf(false) }
     var showParentWorkspace by remember { mutableStateOf(false) }
     var showElections by remember { mutableStateOf(false) }
+    var showElectionAdmin by remember { mutableStateOf(false) }
+    val electionAdminViewModel = remember(user.userId, user.role) { ElectionAdminViewModel(repository = null) }
     val electionsViewModel = remember(user.userId, user.role) { ElectionsViewModel(repository = null, role = user.role) }
     val parentViewModel = remember(user.userId, user.role) { ParentWorkspaceViewModel(repository = null, role = user.role) }
     val studentViewModel = remember(user.userId, user.role) { StudentWorkspaceViewModel(repository = null, role = user.role) }
@@ -70,6 +74,8 @@ fun RoleHomeScreen(
         studentViewModel.clear()
         parentViewModel.clear()
         electionsViewModel.clear()
+        electionAdminViewModel.clear()
+        showElectionAdmin = false
         showElections = false
         showParentWorkspace = false
         showCommunication = false
@@ -87,6 +93,10 @@ fun RoleHomeScreen(
     }
     if (showElections) {
         ElectionsScreen(viewModel = electionsViewModel, onBack = { showElections = false })
+        return
+    }
+    if (showElectionAdmin) {
+        ElectionAdminScreen(viewModel = electionAdminViewModel, onBack = { showElectionAdmin = false })
         return
     }
     if (showFacultyWorkspace) {
@@ -132,6 +142,13 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            OutlinedButton(
+                onClick = { showElectionAdmin = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Election commission", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+            }
             if (destination == HomeDestination.STUDENT || destination == HomeDestination.FACULTY || destination == HomeDestination.PARENT) {
                 OutlinedButton(
                     onClick = { showElections = true },
@@ -246,6 +263,7 @@ fun RoleHomeScreen(
                     studentViewModel.clear()
                     parentViewModel.clear()
                     electionsViewModel.clear()
+                    electionAdminViewModel.clear()
                     onSignOut()
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
