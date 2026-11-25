@@ -1,5 +1,16 @@
 package ph.edu.sfc.connect.ui.admissions
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import java.io.ByteArrayOutputStream
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +52,33 @@ fun ApplicantAdmissionsScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var pendingRequirementCode by remember { mutableStateOf<String?>(null) }
+    var fileMessage by remember { mutableStateOf<String?>(null) }
+    val documentPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val requirementCode = pendingRequirementCode
+        pendingRequirementCode = null
+        if (uri != null && requirementCode != null) {
+            try {
+                val selected = readApplicantDocument(context, uri)
+                viewModel.uploadDocument(
+                    requirementCode = requirementCode,
+                    fileName = selected.fileName,
+                    contentType = selected.contentType,
+                    bytes = selected.bytes
+                )
+                fileMessage = null
+            } catch (error: Exception) {
+                fileMessage = error.message ?: "The selected document could not be read."
+            }
+        }
+    }
+    val onChooseDocument: (String) -> Unit = { code ->
+        pendingRequirementCode = code
+        documentPicker.launch(arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp"))
+    }
     Surface(Modifier.fillMaxSize(), color = Ivory) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
@@ -173,7 +211,15 @@ fun ApplicantAdmissionsScreen(
                         ) { Text("Save application details") }
                         if (draft.documents.isNotEmpty()) {
                             Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            draft.documents.forEach { AdmissionDocumentRow(it) }
+                            draft.documents.forEach { document ->
+                                AdmissionDocumentRow(
+                                    document = document,
+                                    enabled = state.isConfigured && !state.isLoading,
+                                    onUpload = { onChooseDocument(document.code) },
+                                    onDefer = { viewModel.deferDocument(document.code) },
+                                    onDeclare = { viewModel.declareDocument(document.code) }
+                                )
+                            }
                         }
                     }
                 }
@@ -218,11 +264,24 @@ fun ApplicantAdmissionsScreen(
                         Text(status.nextAction, color = BrownLight, fontSize = 13.sp, lineHeight = 19.sp)
                         status.decisionNote?.takeIf(String::isNotBlank)?.let { Text("School note: $it", color = BrownLight, fontSize = 12.sp) }
                         Text("Campus: ${status.campusName}", color = BrownLight, fontSize = 11.sp)
-                        status.documents.forEach { AdmissionDocumentRow(it) }
+                        status.documents.forEach { document ->
+                            AdmissionDocumentRow(
+                                document = document,
+                                enabled = state.isConfigured && !state.isLoading,
+                                onUpload = { onChooseDocument(document.code) },
+                                onDefer = { viewModel.deferDocument(document.code) },
+                                onDeclare = { viewModel.declareDocument(document.code) }
+                            )
+                        }
                     }
                 }
             }
             state.message?.let { Text(it, color = BrownLight, fontSize = 12.sp, lineHeight = 18.sp) }
+            fileMessage?.let {
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(10.dp)) {
+                    Text(it, Modifier.padding(12.dp), color = Brown, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
             if (!state.isConfigured) {
                 Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(12.dp)) {
                     Text(
@@ -255,12 +314,109 @@ private fun DraftField(
 }
 
 @Composable
-private fun AdmissionDocumentRow(document: AdmissionDocument) {
+private fun AdmissionDocumentRow(
+    document: AdmissionDocument,
+    enabled: Boolean,
+    onUpload: () -> Unit,
+    onDefer: () -> Unit,
+    onDeclare: () -> Unit
+) {
     Surface(Modifier.fillMaxWidth(), color = Ivory, shape = RoundedCornerShape(10.dp)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(document.label, color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(
+                document.label + if (document.required) " • Required" else " • Optional",
+                color = Brown,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp
+            )
             Text(document.status.replace('_', ' '), color = BrownLight, fontSize = 11.sp)
-            document.reviewerNote?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 11.sp) }
+            document.fileName?.let { Text("Uploaded: $it", color = BrownLight, fontSize = 11.sp) }
+            document.uploadedAt?.let { Text("Received: $it", color = BrownLight, fontSize = 10.sp) }
+            document.deferredUntil?.let { Text("Deferred until: $it", color = BrownLight, fontSize = 10.sp) }
+            document.reviewerNote?.takeIf(String::isNotBlank)?.let {
+                Text("School note: $it", color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            when (document.mode) {
+                "UPLOAD" -> Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onUpload,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Choose file", color = Brown, fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = onDefer,
+                        enabled = enabled && document.status != "DEFERRED",
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Provide later", color = Brown, fontSize = 11.sp) }
+                }
+                "DECLARE" -> OutlinedButton(
+                    onClick = onDeclare,
+                    enabled = enabled && document.status != "DECLARED",
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("I have presented this document", color = Brown, fontSize = 11.sp) }
+                else -> Text(
+                    "This item is handled by the school. No upload is required here.",
+                    color = BrownLight,
+                    fontSize = 10.sp
+                )
+            }
         }
     }
+}
+
+private data class SelectedApplicantDocument(
+    val fileName: String,
+    val contentType: String,
+    val bytes: ByteArray
+)
+
+private fun readApplicantDocument(context: Context, uri: Uri): SelectedApplicantDocument {
+    val resolver = context.contentResolver
+    val fileName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else null
+        }?.takeIf(String::isNotBlank) ?: "applicant-document"
+
+    val reportedType = resolver.getType(uri)?.lowercase()
+    val extensionType = when (fileName.substringAfterLast('.', "").lowercase()) {
+        "pdf" -> "application/pdf"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        else -> null
+    }
+    val contentType = when (reportedType) {
+        "image/jpg" -> "image/jpeg"
+        "application/x-pdf" -> "application/pdf"
+        else -> reportedType
+    }?.takeIf {
+        it in setOf("application/pdf", "image/jpeg", "image/png", "image/webp")
+    } ?: extensionType
+        ?: throw IllegalArgumentException("Choose a PDF, JPG, PNG, or WebP document.")
+
+    val output = ByteArrayOutputStream()
+    val input = resolver.openInputStream(uri)
+        ?: throw IllegalArgumentException("The selected document could not be opened.")
+    input.use { stream ->
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > 5 * 1024 * 1024) {
+                throw IllegalArgumentException("The document must be 5 MiB or smaller.")
+            }
+            output.write(buffer, 0, count)
+        }
+    }
+    val bytes = output.toByteArray()
+    if (bytes.isEmpty()) throw IllegalArgumentException("The selected document is empty.")
+    return SelectedApplicantDocument(fileName, contentType, bytes)
 }
