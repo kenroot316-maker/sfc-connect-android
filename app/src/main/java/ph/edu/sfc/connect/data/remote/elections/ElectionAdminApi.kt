@@ -2,12 +2,46 @@ package ph.edu.sfc.connect.data.remote.elections
 
 import com.google.gson.JsonObject
 import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.PATCH
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface ElectionAdminApi {
+
+    @POST("v1/elections")
+    suspend fun create(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Body body: JsonObject): Response<JsonObject>
+
+    @PATCH("v1/elections/{id}")
+    suspend fun updateConfig(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Body body: JsonObject): Response<JsonObject>
+
+    @POST("v1/elections/{id}/positions")
+    suspend fun addPosition(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Body body: JsonObject): Response<JsonObject>
+
+    @PATCH("v1/elections/{id}/positions/{positionId}")
+    suspend fun updatePosition(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Path("positionId") positionId: String, @Body body: JsonObject): Response<JsonObject>
+
+    @DELETE("v1/elections/{id}/positions/{positionId}")
+    suspend fun deletePosition(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Path("positionId") positionId: String): Response<JsonObject>
+
+    @POST("v1/elections/{id}/candidates")
+    suspend fun addCandidate(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Body body: JsonObject): Response<JsonObject>
+
+    @PATCH("v1/elections/{id}/candidates/{candidateId}")
+    suspend fun updateCandidate(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Path("candidateId") candidateId: String, @Body body: JsonObject): Response<JsonObject>
+
+    @DELETE("v1/elections/{id}/candidates/{candidateId}")
+    suspend fun deleteCandidate(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Path("candidateId") candidateId: String): Response<JsonObject>
+
+    @POST("v1/elections/{id}/officers")
+    suspend fun addOfficer(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Body body: JsonObject): Response<JsonObject>
+
+    @DELETE("v1/elections/{id}/officers/{officerId}")
+    suspend fun removeOfficer(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Path("officerId") officerId: String): Response<JsonObject>
+
     @GET("v1/elections/admin")
     suspend fun list(@Header("Authorization") bearer: String, @Header("x-tenant-id") campusId: String): Response<List<ElectionAdminSummaryDto>>
 
