@@ -13,6 +13,12 @@ class OfflineSessionStore(
     private val gson = Gson()
 
     fun save(user: AuthenticatedUser) {
+        val previousUserId = cache.read(SESSION_NAMESPACE, CLEANUP_MAX_AGE_MILLIS)?.let { saved ->
+            runCatching { gson.fromJson(saved.json, AuthenticatedUser::class.java)?.userId }.getOrNull()
+        }
+        if (!previousUserId.isNullOrBlank() && previousUserId != user.userId) {
+            cache.clearAccount(previousUserId)
+        }
         cache.write(SESSION_NAMESPACE, gson.toJson(user.copy(isOfflineSession = false)))
     }
 
