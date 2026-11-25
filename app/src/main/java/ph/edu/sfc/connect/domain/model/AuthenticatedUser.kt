@@ -1,13 +1,14 @@
 package ph.edu.sfc.connect.domain.model
 
 /**
- * Identity and access data returned by the authoritative I-LEARN API.
- * Role and permission values are preserved as server-provided identifiers;
- * the Android client must never grant access by inventing or assuming them.
+ * Session identity resolved by the I-LEARN API.
+ * The current backend returns one canonical role string per account.
+ * Do not infer extra roles or permissions on the device.
  */
 data class AuthenticatedUser(
     val userId: String,
-    val displayName: String,
-    val roles: Set<String>,
-    val permissions: Set<String>
+    val email: String,
+    val role: String,
+    val campusId: String?,
+    val displayName: String?
 )
