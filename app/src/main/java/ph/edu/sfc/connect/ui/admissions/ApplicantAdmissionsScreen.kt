@@ -55,7 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.edu.sfc.connect.domain.model.AdmissionDocument
 import ph.edu.sfc.connect.domain.model.ApplicantDocumentReadinessCalculator
 import ph.edu.sfc.connect.domain.validation.ApplicantDocumentValidator
-import ph.edu.sfc.connect.domain.validation.ApplicantPlacementValidator
+import ph.edu.sfc.connect.domain.validation.ApplicantDraftStepValidator
 
 private val Brown = Color(0xFF4A3024)
 private val BrownLight = Color(0xFF6B4938)
@@ -107,7 +107,9 @@ fun ApplicantAdmissionsScreen(
     var pendingRequirementCode by remember { mutableStateOf<String?>(null) }
     var activeStep by remember { mutableStateOf(0) }
     var consentReviewed by remember { mutableStateOf(false) }
-    var placementErrors by remember { mutableStateOf(emptyList<String>()) }
+    val stepErrors = remember(state.draftValues, activeStep) {
+        ApplicantDraftStepValidator.validate(state.draftValues, activeStep)
+    }
     var cameraOutputUri by remember { mutableStateOf<Uri?>(null) }
     var cameraOutputFile by remember { mutableStateOf<File?>(null) }
     var fileMessage by remember { mutableStateOf<String?>(null) }
@@ -513,14 +515,7 @@ fun ApplicantAdmissionsScreen(
                             ) { Text("Previous", color = Brown) }
                             Button(
                                 onClick = {
-                                    placementErrors = if (activeStep == 0) {
-                                        ApplicantPlacementValidator.validate(
-                                            state.draftValues.applicantType,
-                                            state.draftValues.levelType,
-                                            state.draftValues.gradeLevel
-                                        )
-                                    } else emptyList()
-                                    if (activeStep < 4 && placementErrors.isEmpty()) {
+                                    if (activeStep < 4 && stepErrors.isEmpty()) {
                                         viewModel.saveDraftThen { activeStep += 1 }
                                     }
                                 },
@@ -529,15 +524,15 @@ fun ApplicantAdmissionsScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = Brown)
                             ) { Text(if (activeStep == 3) "Save & review" else "Save & continue") }
                         }
-                        if (activeStep == 0 && placementErrors.isNotEmpty()) {
+                        if (activeStep < 4 && stepErrors.isNotEmpty()) {
                             Surface(
                                 Modifier.fillMaxWidth(),
                                 color = Color(0xFFFFF1D8),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Check your academic placement", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    placementErrors.forEach { error ->
+                                    Text("Please review this step", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    stepErrors.forEach { error ->
                                         Text("• $error", color = BrownLight, fontSize = 11.sp)
                                     }
                                 }
