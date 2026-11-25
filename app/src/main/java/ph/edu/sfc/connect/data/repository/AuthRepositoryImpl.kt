@@ -4,6 +4,7 @@ import java.io.IOException
 import ph.edu.sfc.connect.data.remote.auth.AuthApi
 import ph.edu.sfc.connect.data.remote.auth.LoginRequestDto
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
+import ph.edu.sfc.connect.data.security.OfflineSessionStore
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.domain.repository.AuthRepository
 import retrofit2.HttpException
@@ -11,7 +12,8 @@ import retrofit2.HttpException
 /** Authentication implementation for the verified I-LEARN API contract. */
 class AuthRepositoryImpl(
     private val api: AuthApi,
-    private val tokenStore: KeystoreTokenStore
+    private val tokenStore: KeystoreTokenStore,
+    private val offlineSessionStore: OfflineSessionStore? = null
 ) : AuthRepository {
 
     override suspend fun signIn(email: String, password: CharArray): Result<AuthenticatedUser> {
@@ -26,7 +28,9 @@ class AuthRepositoryImpl(
             val body = response.body() ?: return Result.failure(AuthFailure.InvalidResponse)
             if (body.accessToken.isBlank()) return Result.failure(AuthFailure.InvalidResponse)
             tokenStore.write(body.accessToken)
-            Result.success(body.user.toDomain())
+            val user = body.user.toDomain().copy(isOfflineSession = false)
+            offlineSessionStore?.save(user)
+            Result.success(user)
         } catch (error: IOException) {
             Result.failure(AuthFailure.NetworkUnavailable)
         } catch (error: IllegalArgumentException) {
@@ -43,6 +47,7 @@ class AuthRepositoryImpl(
             tokenStore.read()
         } catch (_: Exception) {
             tokenStore.clear()
+            offlineSessionStore?.clear()
             null
         } ?: return Result.success(null)
 
@@ -51,23 +56,39 @@ class AuthRepositoryImpl(
             when {
                 response.code() == 401 -> {
                     tokenStore.clear()
+                    offlineSessionStore?.clear()
                     Result.success(null)
                 }
                 response.code() == 403 -> Result.failure(AuthFailure.Forbidden)
+                response.code() in 500..599 -> offlineOrFailure(AuthFailure.ServiceUnavailable)
                 !response.isSuccessful -> Result.failure(httpFailure(response.code()))
                 response.body() == null -> Result.failure(AuthFailure.InvalidResponse)
-                else -> Result.success(response.body()!!.toDomain())
+                else -> {
+                    val user = response.body()!!.toDomain().copy(isOfflineSession = false)
+                    offlineSessionStore?.save(user)
+                    Result.success(user)
+                }
             }
         } catch (_: IOException) {
-            Result.failure(AuthFailure.NetworkUnavailable)
+            offlineOrFailure(AuthFailure.NetworkUnavailable)
         } catch (_: Exception) {
             Result.failure(AuthFailure.Unexpected)
+        }
+    }
+
+    private fun offlineOrFailure(failure: AuthFailure): Result<AuthenticatedUser?> {
+        val cachedUser = runCatching { offlineSessionStore?.read() }.getOrNull()
+        return if (cachedUser != null) {
+            Result.success(cachedUser.copy(isOfflineSession = true))
+        } else {
+            Result.failure(failure)
         }
     }
 
     /** Local sign-out only; the inspected API has no remote logout endpoint. */
     override suspend fun signOut(): Result<Unit> = try {
         tokenStore.clear()
+        offlineSessionStore?.clear()
         Result.success(Unit)
     } catch (_: Exception) {
         Result.failure(AuthFailure.Unexpected)
