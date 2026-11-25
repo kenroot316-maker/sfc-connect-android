@@ -60,7 +60,7 @@ interface AdmissionsApi {
         @Header("x-draft-token") draftToken: String?,
         @Header("x-tracking-code") trackingCode: String?,
         @Part file: MultipartBody.Part
-    ): Response<ApplicantDocumentDto>
+    ): Response<ApplicantDocumentEnvelopeDto>
 
     @POST("v1/admissions/public/applications/{reference}/documents/{requirementCode}/defer")
     suspend fun deferDocument(
