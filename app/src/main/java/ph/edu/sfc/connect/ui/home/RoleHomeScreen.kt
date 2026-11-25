@@ -36,6 +36,8 @@ import ph.edu.sfc.connect.ui.faculty.FacultyWorkspaceScreen
 import ph.edu.sfc.connect.ui.faculty.FacultyWorkspaceViewModel
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceScreen
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceViewModel
+import ph.edu.sfc.connect.ui.parent.ParentWorkspaceScreen
+import ph.edu.sfc.connect.ui.parent.ParentWorkspaceViewModel
 
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcBrownLight = Color(0xFF6B4938)
@@ -52,6 +54,8 @@ fun RoleHomeScreen(
     var showAcademics by remember { mutableStateOf(false) }
     var showFacultyWorkspace by remember { mutableStateOf(false) }
     var showStudentWorkspace by remember { mutableStateOf(false) }
+    var showParentWorkspace by remember { mutableStateOf(false) }
+    val parentViewModel = remember(user.userId, user.role) { ParentWorkspaceViewModel(repository = null, role = user.role) }
     val studentViewModel = remember(user.userId, user.role) { StudentWorkspaceViewModel(repository = null, role = user.role) }
     val facultyViewModel = remember(user.userId, user.role) { FacultyWorkspaceViewModel(repository = null, role = user.role) }
     val academicViewModel = remember(user.userId, user.role) { AcademicViewModel(repository = null, role = user.role) }
