@@ -15,6 +15,7 @@ class SignInViewModelTest {
         val viewModel = SignInViewModel(repository, signInEnabled = false)
         val password = "secret".toCharArray()
 
+        assertFalse(viewModel.isSignInConfigured)
         viewModel.signIn("student@example.edu", password)
 
         assertEquals(0, repository.signInCalls)
