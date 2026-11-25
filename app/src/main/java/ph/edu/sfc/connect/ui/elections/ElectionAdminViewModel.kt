@@ -1,5 +1,6 @@
 package ph.edu.sfc.connect.ui.elections
 
+import com.google.gson.JsonObject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +81,78 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
                 selected = result.getOrNull() ?: _state.value.selected,
                 error = result.exceptionOrNull()?.message)
             if (result.isSuccess) inspect()
+        }
+    }
+
+    fun createElection(title: String, startsAt: String, endsAt: String, description: String) {
+        val repo = repository ?: return
+        val body = JsonObject().apply {
+            addProperty("title", title.trim())
+            addProperty("startsAt", startsAt.trim())
+            addProperty("endsAt", endsAt.trim())
+            if (description.isNotBlank()) addProperty("description", description.trim())
+            addProperty("kind", "SSG")
+            addProperty("resultsVisibility", "AFTER_CLOSE")
+            add("eligibleRoles", com.google.gson.JsonArray().apply { add("STUDENT") })
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.create(body)
+            _state.value = _state.value.copy(loading = false, selected = result.getOrNull(),
+                error = result.exceptionOrNull()?.message)
+            if (result.isSuccess) refresh()
+        }
+    }
+
+    fun addPosition(title: String, scope: String, maxSelections: Int) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply { addProperty("title", title.trim()); addProperty("scope", scope); addProperty("maxSelections", maxSelections) }
+        viewModelScope.launch {
+            val result = repo.addPosition(id, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun addCandidate(positionId: String, displayName: String, identityId: String, identityIsUser: Boolean) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply {
+            addProperty("positionId", positionId); addProperty("displayName", displayName.trim())
+            if (identityIsUser) addProperty("userId", identityId.trim()) else addProperty("personId", identityId.trim())
+        }
+        viewModelScope.launch {
+            val result = repo.addCandidate(id, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun updateCandidateStatus(candidateId: String, status: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply { addProperty("status", status) }
+        viewModelScope.launch {
+            val result = repo.updateCandidate(id, candidateId, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun addOfficer(userId: String, role: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply { addProperty("userId", userId.trim()); addProperty("role", role) }
+        viewModelScope.launch {
+            val result = repo.addOfficer(id, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun removeOfficer(officerId: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        viewModelScope.launch {
+            val result = repo.removeOfficer(id, officerId)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
         }
     }
 
