@@ -21,41 +21,43 @@ class ApplicantDocumentReadinessCalculatorTest {
     )
 
     @Test
-    fun separatesVerifiedRecordedActionNeededAndUnknownRequiredDocuments() {
+    fun countsActualAdmissionsApiChecklistStatesWithoutCallingUploadVerified() {
         val result = ApplicantDocumentReadinessCalculator.calculate(
             listOf(
-                document(true, "VERIFIED"),
                 document(true, "UPLOADED"),
-                document(true, "REJECTED"),
-                document(true, "SCHOOL_REVIEW"),
-                document(false, "PENDING")
+                document(true, "EXPECTED"),
+                document(true, "DEFERRED"),
+                document(true, "REQUESTED"),
+                document(true, "UNRECOGNIZED"),
+                document(false, "EXPECTED")
             )
         )
 
-        assertEquals(4, result.requiredCount)
-        assertEquals(1, result.verifiedCount)
+        assertEquals(5, result.requiredCount)
         assertEquals(1, result.actionRecordedCount)
         assertEquals(1, result.actionNeededCount)
-        assertEquals(1, result.awaitingReviewCount)
-        assertFalse(result.allRequiredVerified)
+        assertEquals(1, result.deferredCount)
+        assertEquals(1, result.schoolHandledCount)
+        assertEquals(1, result.awaitingConfirmationCount)
+        assertFalse(result.allRequiredActionsRecorded)
     }
 
     @Test
-    fun noRequiredDocumentsDoesNotClaimChecklistVerified() {
+    fun noRequiredDocumentsDoesNotClaimChecklistComplete() {
         val result = ApplicantDocumentReadinessCalculator.calculate(
-            listOf(document(false, "VERIFIED"))
+            listOf(document(false, "UPLOADED"))
         )
 
         assertEquals(0, result.requiredCount)
-        assertFalse(result.allRequiredVerified)
+        assertFalse(result.allRequiredActionsRecorded)
     }
 
     @Test
-    fun allRequiredDocumentsMustHaveExplicitVerifiedStatuses() {
+    fun uploadedAndSchoolRequestedRequiredItemsHaveRecordedApplicantAction() {
         val result = ApplicantDocumentReadinessCalculator.calculate(
-            listOf(document(true, "ACCEPTED"), document(true, "APPROVED"))
+            listOf(document(true, "UPLOADED"), document(true, "REQUESTED"))
         )
 
-        assertTrue(result.allRequiredVerified)
+        assertTrue(result.allRequiredActionsRecorded)
     }
 }
