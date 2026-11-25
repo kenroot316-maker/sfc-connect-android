@@ -13,6 +13,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +25,8 @@ import androidx.compose.ui.unit.sp
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.domain.model.HomeDestination
 import ph.edu.sfc.connect.domain.model.destinationForRole
+import ph.edu.sfc.connect.ui.communication.CommunicationScreen
+import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcBrownLight = Color(0xFF6B4938)
@@ -30,8 +36,14 @@ private val SfcGold = Color(0xFFC6A15B)
 @Composable
 fun RoleHomeScreen(
     user: AuthenticatedUser,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    communicationViewModel: CommunicationViewModel? = null
 ) {
+    var showCommunication by remember { mutableStateOf(false) }
+    if (showCommunication && communicationViewModel != null) {
+        CommunicationScreen(viewModel = communicationViewModel, onBack = { showCommunication = false })
+        return
+    }
     val destination = destinationForRole(user.role)
     val heading = when (destination) {
         HomeDestination.STUDENT -> "Student space"
@@ -63,6 +75,13 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            OutlinedButton(
+                onClick = { showCommunication = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Updates & inbox", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+            }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color.White,
