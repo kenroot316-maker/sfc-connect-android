@@ -94,10 +94,10 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
             addProperty("kind", "SSG")
             addProperty("resultsVisibility", visibility)
             fun values(raw: String) = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            add("eligibleRoles", com.google.gson.JsonArray().apply { values(roles).forEach(::add) })
-            add("eligibleLevelTypes", com.google.gson.JsonArray().apply { values(levels).forEach(::add) })
-            add("eligibleGradeLevels", com.google.gson.JsonArray().apply { values(grades).forEach(::add) })
-            add("eligiblePrograms", com.google.gson.JsonArray().apply { values(programs).forEach(::add) })
+            add("eligibleRoles", com.google.gson.JsonArray().apply { values(roles).forEach { value -> add(value) } })
+            add("eligibleLevelTypes", com.google.gson.JsonArray().apply { values(levels).forEach { value -> add(value) } })
+            add("eligibleGradeLevels", com.google.gson.JsonArray().apply { values(grades).forEach { value -> add(value) } })
+            add("eligiblePrograms", com.google.gson.JsonArray().apply { values(programs).forEach { value -> add(value) } })
         }
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
