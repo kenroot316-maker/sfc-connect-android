@@ -182,3 +182,24 @@ state when the authenticated user changes or signs out. This prevents one
 account's previously displayed school content from remaining visible after an
 account switch. A small unit test verifies that an unconfigured repository
 does not fabricate inbox rows or unread counts.
+
+## Android academic transport declarations
+
+The Android project now declares typed, read-only Retrofit contracts and
+response DTOs for the verified academic routes: years, sections, subjects,
+faculty, and loads. These declarations preserve the server response shapes,
+including the years wrapper, the loads wrapper, optional adviser/faculty
+summaries, and schedule entries.
+
+The academic controller currently allows only SUPER_ADMIN, CAMPUS_ADMIN,
+REGISTRAR, PRINCIPAL, DEAN, and FACULTY for these routes. Although the API
+declarations exist, no academic repository, screen, or live request is wired
+into the app yet. The composition root remains disconnected and sign-in
+disabled. The app must not call these routes for STUDENT or PARENT accounts,
+and must not expose the campus-wide overview as a learner dashboard. Student
+grades, attendance, schedules, and parent-child access require separate
+verified endpoints and server-side relationship checks.
+
+The announcement Retrofit header is nullable so a network-wide account can
+omit x-tenant-id when the backend allows it. Campus-only notification actions
+still require an explicit campus ID.
