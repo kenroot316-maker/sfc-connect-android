@@ -459,6 +459,14 @@ document-detail shape.
   corresponding to the saved draft or tracking code.
 - Added the applicant admissions screen to the signed-out welcome flow. It
   presents intake details, requirements, draft resumption/editing, and status.
+- Replaced free-text applicant type, school level, grade/year, and sex inputs
+  with controlled choices. Choices mirror the backend applicant-type and level
+  enums; grade/year options mirror the current JHS/SHS/College shape rules.
+  Program, strand, track, and department remain free text because the API does
+  not expose a canonical school catalogue to the mobile client. Changing level
+  clears incompatible level-specific values. Birth date uses a native picker
+  capped at the current date. Religion is explicitly optional and accompanied
+  by a privacy note; the client does not require it.
 - Added unit tests for landing/status document DTO mappings, PDF/JPEG/PNG/WebP
   byte-signature checks, extension mismatches, the 5 MiB ceiling, secure HTTPS API
   client creation, and the disconnected ViewModel fallback.
