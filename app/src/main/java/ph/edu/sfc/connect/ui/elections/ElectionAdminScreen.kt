@@ -1,5 +1,6 @@
 package ph.edu.sfc.connect.ui.elections
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,7 +74,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit) {
                         "Election management will become available after the approved school API connection is configured.", color = AdminMuted)
                 }
                 state.elections.forEach { election ->
-                    Card(Modifier.fillMaxWidth(), onClick = { viewModel.open(election.id) },
+                    Card(Modifier.fillMaxWidth().clickable { viewModel.open(election.id) },
                         colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(election.title, color = AdminBrown, fontWeight = FontWeight.Bold, fontSize = 18.sp)
