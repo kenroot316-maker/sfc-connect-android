@@ -7,7 +7,7 @@ import ph.edu.sfc.connect.domain.model.AuthenticatedUser
  * The implementation will be added only after the API contract is verified.
  */
 interface AuthRepository {
-    suspend fun signIn(username: String, password: CharArray): Result<AuthenticatedUser>
+    suspend fun signIn(email: String, password: CharArray): Result<AuthenticatedUser>
     suspend fun currentUser(): Result<AuthenticatedUser?>
     suspend fun signOut(): Result<Unit>
 }
