@@ -14,15 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,15 +33,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import ph.edu.sfc.connect.ui.home.RoleHomeScreen
+import ph.edu.sfc.connect.ui.session.SessionUiState
+import ph.edu.sfc.connect.ui.session.SessionViewModel
 
 const val APP_NAME = "SFC Connect"
 
@@ -56,12 +62,33 @@ private object AppRoute {
 }
 
 class MainActivity : ComponentActivity() {
+    private lateinit var sessionViewModel: SessionViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sessionViewModel = ViewModelProvider(
+            this,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    if (modelClass.isAssignableFrom(SessionViewModel::class.java)) {
+                        // No API environment is approved yet; do not create a production client.
+                        return SessionViewModel(authRepository = null) as T
+                    }
+                    throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
+                }
+            }
+        )[SessionViewModel::class.java]
+        sessionViewModel.restoreSession()
+
         setContent {
             SfcConnectTheme {
-                val navController = rememberNavController()
-                SfcConnectNavHost(navController)
+                val sessionState by sessionViewModel.uiState.collectAsStateWithLifecycle()
+                SessionRoot(
+                    state = sessionState,
+                    onRetry = sessionViewModel::retryRestore,
+                    onSignOut = sessionViewModel::signOut
+                )
             }
         }
     }
@@ -87,13 +114,77 @@ private fun SfcConnectTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SfcConnectNavHost(navController: NavHostController) {
+private fun SessionRoot(
+    state: SessionUiState,
+    onRetry: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    when (state) {
+        SessionUiState.Loading, SessionUiState.SigningOut -> StatusScreen(
+            title = if (state == SessionUiState.Loading) "Checking your session" else "Signing out",
+            message = "Please wait…"
+        )
+        SessionUiState.SignedOut -> {
+            val navController = rememberNavController()
+            SignedOutNavHost(navController)
+        }
+        is SessionUiState.SignedIn -> RoleHomeScreen(
+            user = state.user,
+            onSignOut = onSignOut
+        )
+        is SessionUiState.Unavailable -> StatusScreen(
+            title = "Unable to verify session",
+            message = state.message,
+            actionLabel = "Try again",
+            onAction = onRetry
+        )
+        is SessionUiState.SignOutFailed -> StatusScreen(
+            title = "Sign-out needs attention",
+            message = state.message,
+            actionLabel = "Retry sign out",
+            onAction = onSignOut
+        )
+    }
+}
+
+@Composable
+private fun SignedOutNavHost(navController: NavHostController) {
     NavHost(navController = navController, startDestination = AppRoute.Welcome) {
         composable(AppRoute.Welcome) {
             WelcomeScreen(onContinue = { navController.navigate(AppRoute.SignIn) })
         }
         composable(AppRoute.SignIn) {
             SignInFoundationScreen(onBack = { navController.popBackStack() })
+        }
+    }
+}
+
+@Composable
+private fun StatusScreen(
+    title: String,
+    message: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(28.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(title, color = SfcBrown, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text(message, color = SfcBrownLight, fontSize = 14.sp, lineHeight = 21.sp)
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = onAction,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SfcBrown),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(actionLabel)
+                }
+            }
         }
     }
 }
@@ -112,7 +203,7 @@ private fun WelcomeScreen(onContinue: () -> Unit) {
             )
             Spacer(Modifier.height(28.dp))
             Text(
-                text = "SAINT FRANCIS COLLEGE",
+                "SAINT FRANCIS COLLEGE",
                 color = SfcBrownLight,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -217,4 +308,3 @@ private fun SignInFoundationScreen(onBack: () -> Unit) {
         }
     }
 }
-
