@@ -149,7 +149,7 @@ fun ElectionAdminScreen(viewModel: ElectionAdminViewModel, onBack: () -> Unit, u
                 when (mode) {
                     "position" -> viewModel.addScopedPosition(formA, formH, formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
                     "editPosition" -> viewModel.updatePosition(targetId, formA, formH, formB.uppercase(), formC.toIntOrNull() ?: 1, formD, formE, formF)
-                    "candidate" -> viewModel.addCandidate(formA, formB, formC, false)
+                    "candidate" -> viewModel.addCandidate(formA, formB, formC, false, formD, formE, formF)
                     "editCandidate" -> viewModel.updateCandidate(targetId, formB, formD, formE, formF, formG)
                     else -> viewModel.addOfficer(formA, formB.ifBlank { "MEMBER" })
                 }
