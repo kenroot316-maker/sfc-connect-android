@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ph.edu.sfc.connect.domain.model.ParentChildSummary
+import java.text.DateFormat
+import java.util.Date
 
 private val ParentBrown = Color(0xFF4A3024)
 private val ParentMuted = Color(0xFF6B4938)
@@ -44,6 +46,17 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
             Text("FAMILY CONNECTION", color = ParentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text(if (state.selectedChild == null) "My children" else "Child details",
                 color = ParentBrown, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            if (state.isCached) {
+                val savedAt = state.lastSyncedAtMillis?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+                } ?: "an earlier session"
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFEFE8D9), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("OFFLINE COPY • SAVED ON THIS DEVICE", color = ParentBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Last synced $savedAt. Child and finance records are read-only while offline.", color = ParentMuted, fontSize = 12.sp)
+                    }
+                }
+            }
             if (state.isLoading) CircularProgressIndicator(color = ParentBrown)
             state.errorMessage?.let { Text(it, color = ParentMuted, fontSize = 13.sp) }
             if (state.selectedChild == null) {
