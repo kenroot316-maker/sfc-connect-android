@@ -14,7 +14,7 @@ import ph.edu.sfc.connect.domain.repository.AuthRepository
  * configuration from the composition root; it never selects a production URL.
  */
 class SignInViewModel(
-    private val authRepository: AuthRepository,
+    private val authRepository: AuthRepository?,
     private val signInEnabled: Boolean
 ) : ViewModel() {
 
@@ -29,6 +29,14 @@ class SignInViewModel(
             )
             return
         }
+        val repository = authRepository
+        if (repository == null) {
+            password.fill('\\u0000')
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Secure sign-in is not configured for this build."
+            )
+            return
+        }
         if (_uiState.value.isSubmitting) {
             password.fill('\u0000')
             return
@@ -36,7 +44,7 @@ class SignInViewModel(
 
         _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
         viewModelScope.launch {
-            val result = authRepository.signIn(email, password)
+            val result = repository.signIn(email, password)
             _uiState.value = result.fold(
                 onSuccess = { user -> SignInUiState(authenticatedUser = user) },
                 onFailure = { error ->
