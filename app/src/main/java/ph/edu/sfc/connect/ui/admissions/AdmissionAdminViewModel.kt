@@ -10,6 +10,7 @@ import ph.edu.sfc.connect.domain.model.AdmissionApplicationDetail
 import ph.edu.sfc.connect.domain.model.AdmissionApplicationSummary
 import ph.edu.sfc.connect.domain.model.AdmissionWindowAdmin
 import ph.edu.sfc.connect.domain.repository.AdmissionAdminRepository
+import ph.edu.sfc.connect.data.repository.canReadAdmissionsRole
 
 data class AdmissionAdminUiState(
     val isConfigured: Boolean = false,
