@@ -1,0 +1,190 @@
+package ph.edu.sfc.connect.ui.admissions
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ph.edu.sfc.connect.domain.model.AdmissionDocument
+
+private val Brown = Color(0xFF4A3024)
+private val BrownLight = Color(0xFF6B4938)
+private val Ivory = Color(0xFFF7F2E9)
+private val Gold = Color(0xFFC6A15B)
+
+@Composable
+fun ApplicantAdmissionsScreen(
+    viewModel: ApplicantAdmissionsViewModel,
+    onBack: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    Surface(Modifier.fillMaxSize(), color = Ivory) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("ADMISSIONS", color = BrownLight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Text("Start your SFC journey", color = Brown, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Find the current intake information, begin an application, or securely check an application you already submitted.",
+                color = BrownLight, fontSize = 14.sp, lineHeight = 21.sp
+            )
+            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("FIND YOUR CAMPUS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = state.campusCode,
+                        onValueChange = viewModel::updateCampusCode,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Admission code") },
+                        singleLine = true,
+                        enabled = state.isConfigured && !state.isLoading
+                    )
+                    Button(
+                        onClick = viewModel::resolveCampus,
+                        enabled = state.isConfigured && !state.isLoading && state.campusCode.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                    ) { Text("View intake information") }
+                    state.landing?.let { landing ->
+                        Text(landing.campus.name, color = Brown, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Levels: " + landing.campus.levelTypes.joinToString(), color = BrownLight, fontSize = 12.sp)
+                        landing.window?.let { window ->
+                            Text(window.name, color = Brown, fontWeight = FontWeight.SemiBold)
+                            Text("Intake: " + window.state.replace('_', ' '), color = BrownLight, fontSize = 12.sp)
+                            Text("Opens: ${window.opensAt}", color = BrownLight, fontSize = 12.sp)
+                            Text("Closes: ${window.closesAt}", color = BrownLight, fontSize = 12.sp)
+                            window.blurb?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 13.sp) }
+                            if (window.state == "OPEN") {
+                                Button(
+                                    onClick = viewModel::startApplication,
+                                    enabled = state.isConfigured && !state.isLoading,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                                ) { Text("Start application") }
+                            }
+                        } ?: Text("There is no intake window to display right now.", color = BrownLight, fontSize = 13.sp)
+                        if (landing.requirements.isNotEmpty()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text("APPLICATION REQUIREMENTS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            landing.requirements.forEach { requirement ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    Text(requirement.label + if (requirement.required) " • Required" else " • Optional", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    requirement.description?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 12.sp) }
+                                    requirement.guidance?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 12.sp) }
+                                    Text(requirement.mode.replace('_', ' '), color = BrownLight, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        landing.nextWindowName?.let { next ->
+                            Text("Next intake: $next • ${landing.nextWindowOpensAt.orEmpty()}", color = BrownLight, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            state.draftReference?.let { reference ->
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF8E9), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("DRAFT CREATED", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Reference: $reference", color = Brown, fontWeight = FontWeight.SemiBold)
+                        state.draftToken?.let { token ->
+                            Text("Draft access key (keep private):", color = BrownLight, fontSize = 12.sp)
+                            Text(token, color = Brown, fontSize = 11.sp)
+                        }
+                        Text("The access key is stored encrypted on this device. Do not share it with anyone.", color = BrownLight, fontSize = 11.sp)
+                        OutlinedButton(onClick = viewModel::clearSensitiveDisplay, modifier = Modifier.fillMaxWidth()) {
+                            Text("Hide access key", color = Brown)
+                        }
+                    }
+                }
+            }
+            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CHECK APPLICATION STATUS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = state.statusReference,
+                        onValueChange = viewModel::updateStatusReference,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Application reference") },
+                        singleLine = true,
+                        enabled = state.isConfigured && !state.isLoading
+                    )
+                    OutlinedTextField(
+                        value = state.trackingCode,
+                        onValueChange = viewModel::updateTrackingCode,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Tracking code") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        enabled = state.isConfigured && !state.isLoading
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = viewModel::checkStatus,
+                            enabled = state.isConfigured && !state.isLoading &&
+                                state.statusReference.isNotBlank() && state.trackingCode.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                        ) { Text("Check status") }
+                        OutlinedButton(
+                            onClick = viewModel::checkSavedStatus,
+                            enabled = state.isConfigured && !state.isLoading
+                        ) { Text("Use saved code", color = Brown) }
+                    }
+                    state.applicationStatus?.let { status ->
+                        Text(status.learnerName, color = Brown, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(status.status.replace('_', ' '), color = Brown, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(status.nextAction, color = BrownLight, fontSize = 13.sp, lineHeight = 19.sp)
+                        status.decisionNote?.takeIf(String::isNotBlank)?.let { Text("School note: $it", color = BrownLight, fontSize = 12.sp) }
+                        Text("Campus: ${status.campusName}", color = BrownLight, fontSize = 11.sp)
+                        status.documents.forEach { AdmissionDocumentRow(it) }
+                    }
+                }
+            }
+            state.message?.let { Text(it, color = BrownLight, fontSize = 12.sp, lineHeight = 18.sp) }
+            if (!state.isConfigured) {
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(12.dp)) {
+                    Text(
+                        "Admissions is prepared for integration but is not connected to a verified staging service. Actions are disabled and no personal information is transmitted.",
+                        Modifier.padding(13.dp), color = Brown, fontSize = 12.sp, lineHeight = 18.sp
+                    )
+                }
+            }
+            if (state.isLoading) CircularProgressIndicator(color = Gold)
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to welcome", color = Brown) }
+        }
+    }
+}
+
+@Composable
+private fun AdmissionDocumentRow(document: AdmissionDocument) {
+    Surface(Modifier.fillMaxWidth(), color = Ivory, shape = RoundedCornerShape(10.dp)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(document.label, color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(document.status.replace('_', ' '), color = BrownLight, fontSize = 11.sp)
+            document.reviewerNote?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 11.sp) }
+        }
+    }
+}
