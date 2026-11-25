@@ -50,6 +50,7 @@ import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
+import ph.edu.sfc.connect.data.security.ApplicantDraftEditsStore
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
 import ph.edu.sfc.connect.ui.session.SessionUiState
@@ -87,7 +88,7 @@ class MainActivity : ComponentActivity() {
                     modelClass.isAssignableFrom(CommunicationViewModel::class.java) ->
                         CommunicationViewModel(repository = null) as T
                     modelClass.isAssignableFrom(ApplicantAdmissionsViewModel::class.java) ->
-                        ApplicantAdmissionsViewModel(repository = null) as T
+                        ApplicantAdmissionsViewModel(repository = null, editsStore = ApplicantDraftEditsStore(applicationContext)) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: " + modelClass.name)
                 }
             }
