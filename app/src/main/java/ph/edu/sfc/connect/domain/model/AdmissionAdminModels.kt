@@ -9,7 +9,7 @@ data class AdmissionWindowAdmin(
     val levelTypes: List<String>,
     val academicYearCode: String?,
     val blurb: String?,
-    val submissionCap: Int,
+    val submissionCap: Int?,
     val submissions: Int,
     val privacyNoticeVersion: String?,
     val documentsDeleteAfterDays: Int,
