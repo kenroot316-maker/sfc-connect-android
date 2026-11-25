@@ -1,5 +1,6 @@
 package ph.edu.sfc.connect.ui.admissions
 
+import android.app.DatePickerDialog
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -12,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.LocalDate
+import java.util.Calendar
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -218,33 +223,89 @@ fun ApplicantAdmissionsScreen(
                         Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
                         Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text("APPLICANT DETAILS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                DraftField("applicantType", "Applicant type (NEW_STUDENT / TRANSFEREE / RETURNING)", state.draftValues.applicantType, viewModel::updateDraftField)
-                DraftField("levelType", "School level (JHS / SHS / COLLEGE)", state.draftValues.levelType, viewModel::updateDraftField)
-                DraftField("gradeLevel", "Grade or year", state.draftValues.gradeLevel, viewModel::updateDraftField)
-                DraftField("program", "Program or strand", state.draftValues.program, viewModel::updateDraftField)
-                DraftField("track", "SHS track", state.draftValues.track, viewModel::updateDraftField)
-                DraftField("department", "College department", state.draftValues.department, viewModel::updateDraftField)
-                DraftField("priorStrand", "Prior strand (College only)", state.draftValues.priorStrand, viewModel::updateDraftField)
-                DraftField("firstName", "First name", state.draftValues.firstName, viewModel::updateDraftField)
-                DraftField("middleName", "Middle name", state.draftValues.middleName, viewModel::updateDraftField)
-                DraftField("lastName", "Last name", state.draftValues.lastName, viewModel::updateDraftField)
-                DraftField("sex", "Sex", state.draftValues.sex, viewModel::updateDraftField)
-                DraftField("birthDate", "Birth date (YYYY-MM-DD)", state.draftValues.birthDate, viewModel::updateDraftField)
-                DraftField("birthPlace", "Birth place", state.draftValues.birthPlace, viewModel::updateDraftField)
-                DraftField("nationality", "Nationality", state.draftValues.nationality, viewModel::updateDraftField)
-                DraftField("religion", "Religion", state.draftValues.religion, viewModel::updateDraftField)
-                DraftField("lrn", "Learner reference number", state.draftValues.lrn, viewModel::updateDraftField)
-                DraftField("addressStreet", "Street / sitio", state.draftValues.addressStreet, viewModel::updateDraftField)
-                DraftField("addressBarangay", "Barangay", state.draftValues.addressBarangay, viewModel::updateDraftField)
-                DraftField("addressCity", "City / municipality", state.draftValues.addressCity, viewModel::updateDraftField)
-                DraftField("addressProvince", "Province", state.draftValues.addressProvince, viewModel::updateDraftField)
-                DraftField("guardianName", "Parent / guardian name", state.draftValues.guardianName, viewModel::updateDraftField)
-                DraftField("guardianRelation", "Relationship to learner", state.draftValues.guardianRelation, viewModel::updateDraftField)
-                DraftField("guardianPhone", "Guardian phone", state.draftValues.guardianPhone, viewModel::updateDraftField)
-                DraftField("guardianEmail", "Guardian email", state.draftValues.guardianEmail, viewModel::updateDraftField)
-                DraftField("previousSchool", "Previous school", state.draftValues.previousSchool, viewModel::updateDraftField)
-                DraftField("previousSchoolAddress", "Previous school address", state.draftValues.previousSchoolAddress, viewModel::updateDraftField)
-                DraftField("lastGradeCompleted", "Last grade completed", state.draftValues.lastGradeCompleted, viewModel::updateDraftField)
+                        Text(
+                            "Choose the options that match your application. Fields marked optional may be left blank unless the school later requests them.",
+                            color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp
+                        )
+                        DraftChoice(
+                            label = "Applicant type",
+                            value = state.draftValues.applicantType,
+                            options = listOf("NEW_STUDENT", "TRANSFEREE", "RETURNING"),
+                            enabled = state.isConfigured && !state.isLoading,
+                            onSelected = { viewModel.updateDraftField("applicantType", it) }
+                        )
+                        DraftChoice(
+                            label = "School level",
+                            value = state.draftValues.levelType,
+                            options = listOf("JHS", "SHS", "COLLEGE"),
+                            enabled = state.isConfigured && !state.isLoading,
+                            onSelected = { viewModel.updateDraftField("levelType", it) }
+                        )
+                        val selectedLevel = state.draftValues.levelType
+                        val gradeOptions = when (selectedLevel) {
+                            "JHS" -> listOf("G7", "G8", "G9", "G10")
+                            "SHS" -> listOf("G11", "G12")
+                            "COLLEGE" -> listOf("1st Year", "2nd Year", "3rd Year", "4th Year")
+                            else -> emptyList()
+                        }
+                        if (gradeOptions.isNotEmpty()) {
+                            DraftChoice(
+                                label = if (selectedLevel == "COLLEGE") "College year" else "Grade level",
+                                value = state.draftValues.gradeLevel,
+                                options = gradeOptions,
+                                enabled = state.isConfigured && !state.isLoading,
+                                onSelected = { viewModel.updateDraftField("gradeLevel", it) }
+                            )
+                        }
+                        when (selectedLevel) {
+                            "SHS" -> {
+                                DraftField("track", "SHS track (as advised by the school)", state.draftValues.track, viewModel::updateDraftField)
+                                DraftField("program", "SHS strand", state.draftValues.program, viewModel::updateDraftField)
+                            }
+                            "COLLEGE" -> {
+                                DraftField("program", "College program", state.draftValues.program, viewModel::updateDraftField)
+                                DraftField("department", "College department", state.draftValues.department, viewModel::updateDraftField)
+                                DraftField("priorStrand", "Previous SHS strand (optional)", state.draftValues.priorStrand, viewModel::updateDraftField)
+                            }
+                        }
+                        Text("LEARNER INFORMATION", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        DraftField("firstName", "First name", state.draftValues.firstName, viewModel::updateDraftField)
+                        DraftField("middleName", "Middle name (optional)", state.draftValues.middleName, viewModel::updateDraftField)
+                        DraftField("lastName", "Last name", state.draftValues.lastName, viewModel::updateDraftField)
+                        DraftChoice(
+                            label = "Sex",
+                            value = state.draftValues.sex,
+                            options = listOf("Male", "Female"),
+                            enabled = state.isConfigured && !state.isLoading,
+                            onSelected = { viewModel.updateDraftField("sex", it) }
+                        )
+                        DraftDateField(
+                            value = state.draftValues.birthDate,
+                            enabled = state.isConfigured && !state.isLoading,
+                            onSelected = { viewModel.updateDraftField("birthDate", it) }
+                        )
+                        DraftField("birthPlace", "Birth place (optional)", state.draftValues.birthPlace, viewModel::updateDraftField)
+                        DraftField("nationality", "Nationality (optional)", state.draftValues.nationality, viewModel::updateDraftField)
+                        DraftField("religion", "Religion (optional)", state.draftValues.religion, viewModel::updateDraftField)
+                        Text(
+                            "Religion is optional personal information. Leave it blank if you prefer not to provide it.",
+                            color = BrownLight, fontSize = 10.sp, lineHeight = 15.sp
+                        )
+                        DraftField("lrn", "Learner reference number (if applicable)", state.draftValues.lrn, viewModel::updateDraftField)
+                        Text("HOME ADDRESS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        DraftField("addressStreet", "Street / sitio (optional)", state.draftValues.addressStreet, viewModel::updateDraftField)
+                        DraftField("addressBarangay", "Barangay (optional)", state.draftValues.addressBarangay, viewModel::updateDraftField)
+                        DraftField("addressCity", "City / municipality (optional)", state.draftValues.addressCity, viewModel::updateDraftField)
+                        DraftField("addressProvince", "Province (optional)", state.draftValues.addressProvince, viewModel::updateDraftField)
+                        Text("PARENT / GUARDIAN", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        DraftField("guardianName", "Parent / guardian name", state.draftValues.guardianName, viewModel::updateDraftField)
+                        DraftField("guardianRelation", "Relationship to learner", state.draftValues.guardianRelation, viewModel::updateDraftField)
+                        DraftField("guardianPhone", "Guardian phone", state.draftValues.guardianPhone, viewModel::updateDraftField)
+                        DraftField("guardianEmail", "Guardian email (optional)", state.draftValues.guardianEmail, viewModel::updateDraftField)
+                        Text("PREVIOUS SCHOOL", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        DraftField("previousSchool", "Previous school (optional)", state.draftValues.previousSchool, viewModel::updateDraftField)
+                        DraftField("previousSchoolAddress", "Previous school address (optional)", state.draftValues.previousSchoolAddress, viewModel::updateDraftField)
+                        DraftField("lastGradeCompleted", "Last grade completed (optional)", state.draftValues.lastGradeCompleted, viewModel::updateDraftField)
                         Button(
                             onClick = viewModel::saveDraft,
                             enabled = state.isConfigured && !state.isLoading,
@@ -355,6 +416,81 @@ fun ApplicantAdmissionsScreen(
     }
 }
 
+
+@Composable
+private fun DraftChoice(
+    label: String,
+    value: String,
+    options: List<String>,
+    enabled: Boolean,
+    onSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = BrownLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        OutlinedButton(
+            onClick = { expanded = true },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                value.ifBlank { "Select $label" },
+                modifier = Modifier.weight(1f),
+                color = Brown
+            )
+            Text("⌄", color = Brown)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.replace('_', ' ')) },
+                    onClick = {
+                        expanded = false
+                        onSelected(option)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftDateField(
+    value: String,
+    enabled: Boolean,
+    onSelected: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val today = LocalDate.now()
+    val initial = runCatching { LocalDate.parse(value) }.getOrNull() ?: today
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("Birth date", color = BrownLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        OutlinedButton(
+            onClick = {
+                DatePickerDialog(
+                    context,
+                    { _, year, month, day ->
+                        onSelected(
+                            "%04d-%02d-%02d".format(year, month + 1, day)
+                        )
+                    },
+                    initial.year,
+                    initial.monthValue - 1,
+                    initial.dayOfMonth
+                ).apply {
+                    datePicker.maxDate = Calendar.getInstance().timeInMillis
+                }.show()
+            },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(value.ifBlank { "Choose birth date" }, color = Brown)
+        }
+    }
+}
 
 @Composable
 private fun DraftField(
