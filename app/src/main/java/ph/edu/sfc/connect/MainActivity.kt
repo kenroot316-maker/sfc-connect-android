@@ -49,6 +49,8 @@ import androidx.navigation.compose.rememberNavController
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
+import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
+import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
 import ph.edu.sfc.connect.ui.session.SessionUiState
 import ph.edu.sfc.connect.ui.session.SessionViewModel
@@ -63,12 +65,14 @@ private val SfcGold = Color(0xFFC6A15B)
 private object AppRoute {
     const val Welcome = "welcome"
     const val SignIn = "sign-in"
+    const val Admissions = "admissions"
 }
 
 class MainActivity : ComponentActivity() {
     private lateinit var sessionViewModel: SessionViewModel
     private lateinit var signInViewModel: SignInViewModel
     private lateinit var communicationViewModel: CommunicationViewModel
+    private lateinit var applicantAdmissionsViewModel: ApplicantAdmissionsViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +86,8 @@ class MainActivity : ComponentActivity() {
                         SignInViewModel(authRepository = null, signInEnabled = false) as T
                     modelClass.isAssignableFrom(CommunicationViewModel::class.java) ->
                         CommunicationViewModel(repository = null) as T
+                    modelClass.isAssignableFrom(ApplicantAdmissionsViewModel::class.java) ->
+                        ApplicantAdmissionsViewModel(repository = null) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: " + modelClass.name)
                 }
             }
@@ -89,6 +95,7 @@ class MainActivity : ComponentActivity() {
         sessionViewModel = ViewModelProvider(this, safeFactory)[SessionViewModel::class.java]
         signInViewModel = ViewModelProvider(this, safeFactory)[SignInViewModel::class.java]
         communicationViewModel = ViewModelProvider(this, safeFactory)[CommunicationViewModel::class.java]
+        applicantAdmissionsViewModel = ViewModelProvider(this, safeFactory)[ApplicantAdmissionsViewModel::class.java]
         sessionViewModel.restoreSession()
 
         setContent {
@@ -98,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     state = sessionState,
                     signInViewModel = signInViewModel,
                     communicationViewModel = communicationViewModel,
+                    applicantAdmissionsViewModel = applicantAdmissionsViewModel,
                     onRetry = sessionViewModel::retryRestore,
                     onSignOut = sessionViewModel::signOut,
                     onAuthenticated = sessionViewModel::acceptAuthenticatedUser
@@ -131,6 +139,7 @@ private fun SessionRoot(
     state: SessionUiState,
     signInViewModel: SignInViewModel,
     communicationViewModel: CommunicationViewModel,
+    applicantAdmissionsViewModel: ApplicantAdmissionsViewModel,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
     onAuthenticated: (AuthenticatedUser) -> Unit
@@ -142,7 +151,7 @@ private fun SessionRoot(
         )
         SessionUiState.SignedOut -> {
             val navController = rememberNavController()
-            SignedOutNavHost(navController, signInViewModel, onAuthenticated)
+            SignedOutNavHost(navController, signInViewModel, applicantAdmissionsViewModel, onAuthenticated)
         }
         is SessionUiState.SignedIn -> RoleHomeScreen(
             user = state.user,
@@ -168,11 +177,21 @@ private fun SessionRoot(
 private fun SignedOutNavHost(
     navController: NavHostController,
     signInViewModel: SignInViewModel,
+    applicantAdmissionsViewModel: ApplicantAdmissionsViewModel,
     onAuthenticated: (AuthenticatedUser) -> Unit
 ) {
     NavHost(navController = navController, startDestination = AppRoute.Welcome) {
         composable(AppRoute.Welcome) {
-            WelcomeScreen(onContinue = { navController.navigate(AppRoute.SignIn) })
+            WelcomeScreen(
+                onContinue = { navController.navigate(AppRoute.SignIn) },
+                onAdmissions = { navController.navigate(AppRoute.Admissions) }
+            )
+        }
+        composable(AppRoute.Admissions) {
+            ApplicantAdmissionsScreen(
+                viewModel = applicantAdmissionsViewModel,
+                onBack = { navController.popBackStack() }
+            )
         }
         composable(AppRoute.SignIn) {
             SignInFoundationScreen(
@@ -215,7 +234,7 @@ private fun StatusScreen(
 }
 
 @Composable
-private fun WelcomeScreen(onContinue: () -> Unit) {
+private fun WelcomeScreen(onContinue: () -> Unit, onAdmissions: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 32.dp),
@@ -253,6 +272,14 @@ private fun WelcomeScreen(onContinue: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = SfcBrown)
             ) {
                 Text("Continue", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onAdmissions,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Admissions & application status", color = SfcBrown, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(16.dp))
             Text(
