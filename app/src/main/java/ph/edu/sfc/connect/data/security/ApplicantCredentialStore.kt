@@ -43,7 +43,8 @@ class ApplicantCredentialStore(context: Context) {
 
     @Synchronized
     fun write(credential: ApplicantCredential) {
-        require(credential.reference.isNotBlank() && credential.campusCode.isNotBlank() && credential.secret.isNotBlank())
+        require(credential.reference.isNotBlank() && credential.secret.isNotBlank())
+        require(credential.kind == ph.edu.sfc.connect.domain.model.ApplicantCredentialKind.TRACKING || credential.campusCode.isNotBlank())
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val json = gson.toJson(credential)
