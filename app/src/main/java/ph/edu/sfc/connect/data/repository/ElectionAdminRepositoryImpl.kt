@@ -93,8 +93,11 @@ class ElectionAdminRepositoryImpl(
     private fun JsonObject.int(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asInt ?: 0
     private fun JsonObject.bool(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asBoolean ?: false
     private fun JsonObject.objectCounts(key: String): Map<String, Int> =
-        getAsJsonArray(key)?.associate { it.asJsonObject.get("role")?.asString
-            ?: it.asJsonObject.get("levelType")?.asString.orEmpty() to (it.asJsonObject.get("count")?.asInt ?: 0)
+        getAsJsonArray(key)?.associate { element ->
+            val item = element.asJsonObject
+            val label = item.get("role")?.takeUnless { it.isJsonNull }?.asString
+                ?: item.get("levelType")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
+            label to (item.get("count")?.takeUnless { it.isJsonNull }?.asInt ?: 0)
         } ?: emptyMap()
 }
 
