@@ -95,6 +95,9 @@ fun ApplicantAdmissionsScreen(
                                     Text(requirement.label + if (requirement.required) " • Required" else " • Optional", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     requirement.description?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 12.sp) }
                                     requirement.guidance?.takeIf(String::isNotBlank)?.let { Text(it, color = BrownLight, fontSize = 12.sp) }
+                                    val levels = requirement.levelTypes.joinToString().ifBlank { "All levels" }
+                                    val applicantTypes = requirement.applicantTypes.joinToString().ifBlank { "All applicant types" }
+                                    Text("Applies to: $levels • $applicantTypes", color = BrownLight, fontSize = 10.sp)
                                     Text(requirement.mode.replace('_', ' '), color = BrownLight, fontSize = 10.sp)
                                 }
                             }
