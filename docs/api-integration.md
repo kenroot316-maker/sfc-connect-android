@@ -177,3 +177,8 @@ The Android app now includes:
 These pieces are implemented but intentionally not activated against a server: MainActivity currently supplies a null repository, so the screen reports that secure API setup is pending. This is not a live integration test and does not mean announcements or notifications have been fetched. Before activation, create a repository using an approved HTTPS staging origin, the same KeystoreTokenStore used by AuthRepositoryImpl, and the campusId from the authenticated session. Keep campusId null for network-wide accounts; never fabricate it.
 
 UI and repository wiring should be validated by Android CI before this feature is considered build-ready. No push notification registration, real-time chat, background polling, or production API access has been added.
+The communication ViewModel also clears its in-memory inbox and announcement
+state when the authenticated user changes or signs out. This prevents one
+account's previously displayed school content from remaining visible after an
+account switch. A small unit test verifies that an unconfigured repository
+does not fabricate inbox rows or unread counts.
