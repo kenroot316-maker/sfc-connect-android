@@ -2,6 +2,7 @@ package ph.edu.sfc.connect.ui.admissions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -115,7 +116,7 @@ private fun AdmissionWindowCard(window: AdmissionWindowAdmin) {
             Text(window.name, color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text("${window.status} • ${window.academicYearCode ?: "School year not set"}", color = BrownLight, fontSize = 11.sp)
             Text("${window.opensAt} — ${window.closesAt}", color = BrownLight, fontSize = 10.sp)
-            Text("Levels: ${window.levelTypes.joinToString()} • Submissions: ${window.submissions}/${window.submissionCap}", color = BrownLight, fontSize = 11.sp)
+            Text("Levels: ${window.levelTypes.joinToString()} • Submissions: ${window.submissions}/${window.submissionCap?.toString() ?: "Uncapped"}", color = BrownLight, fontSize = 11.sp)
             window.campusCode?.let { Text("Applicant code: $it", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
         }
     }
@@ -135,8 +136,8 @@ private fun AdmissionApplicationCard(item: AdmissionApplicationSummary, onClick:
 }
 
 @Composable
-private fun AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean) {
-    LazyColumn(Modifier.weightedSafeModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             InfoCard("APPLICANT", listOfNotNull(
                 "Name: ${listOfNotNull(detail.firstName, detail.middleName, detail.lastName).joinToString(" ")}",
@@ -188,8 +189,6 @@ private fun AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: 
         }
     }
 }
-
-private fun Modifier.weightedSafeModifier(): Modifier = this.fillMaxWidth().weight(1f)
 
 @Composable
 private fun InfoCard(title: String, lines: List<String>) {
