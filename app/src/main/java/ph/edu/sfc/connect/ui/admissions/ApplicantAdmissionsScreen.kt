@@ -3,6 +3,9 @@ package ph.edu.sfc.connect.ui.admissions
 import android.app.DatePickerDialog
 import android.content.Context
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,12 +62,47 @@ private val Ivory = Color(0xFFF7F2E9)
 private val Gold = Color(0xFFC6A15B)
 
 @Composable
+private fun rememberNetworkAvailable(context: Context): Boolean {
+    val manager = remember(context) {
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    }
+    fun isValidated(network: Network?): Boolean {
+        val capabilities = network?.let(manager::getNetworkCapabilities) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    var available by remember(manager) { mutableStateOf(isValidated(manager.activeNetwork)) }
+    DisposableEffect(manager) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                available = isValidated(network)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                available = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+
+            override fun onLost(network: Network) {
+                available = isValidated(manager.activeNetwork)
+            }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+        onDispose {
+            runCatching { manager.unregisterNetworkCallback(callback) }
+        }
+    }
+    return available
+}
+
+@Composable
 fun ApplicantAdmissionsScreen(
     viewModel: ApplicantAdmissionsViewModel,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val networkAvailable = rememberNetworkAvailable(context)
     var pendingRequirementCode by remember { mutableStateOf<String?>(null) }
     var activeStep by remember { mutableStateOf(0) }
     var consentReviewed by remember { mutableStateOf(false) }
@@ -141,6 +180,21 @@ fun ApplicantAdmissionsScreen(
                 "Find the current intake information, begin an application, or securely check an application you already submitted.",
                 color = BrownLight, fontSize = 14.sp, lineHeight = 21.sp
             )
+            if (!networkAvailable) {
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF1D8), shape = RoundedCornerShape(12.dp)) {
+                    Text(
+                        "You appear to be offline. Your unsent form edits are encrypted on this device. Online actions are unavailable until the connection returns.",
+                        Modifier.padding(12.dp), color = Brown, fontSize = 12.sp, lineHeight = 17.sp
+                    )
+                }
+            } else if (state.hasPendingLocalEdits) {
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFFEAF2E7), shape = RoundedCornerShape(12.dp)) {
+                    Text(
+                        "Connection restored. You have unsent edits saved on this device; save them to update the school's copy.",
+                        Modifier.padding(12.dp), color = Brown, fontSize = 12.sp, lineHeight = 17.sp
+                    )
+                }
+            }
             Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("FIND YOUR CAMPUS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -226,6 +280,29 @@ fun ApplicantAdmissionsScreen(
                     state.draft?.let { draft ->
                         Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
                         Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        if (state.hasPendingLocalEdits) {
+                            Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF1D8), shape = RoundedCornerShape(10.dp)) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(
+                                        "Unsent changes are saved in encrypted device storage. They are not yet in the school's admissions system.",
+                                        color = Brown, fontSize = 11.sp, lineHeight = 16.sp
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = viewModel::saveDraft,
+                                            enabled = state.isConfigured && networkAvailable && !state.isLoading,
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Brown)
+                                        ) { Text("Save pending edits", fontSize = 11.sp) }
+                                        OutlinedButton(
+                                            onClick = viewModel::discardOfflineEdits,
+                                            enabled = !state.isLoading,
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Discard", color = Brown, fontSize = 11.sp) }
+                                    }
+                                }
+                            }
+                        }
                         val wizardTitles = listOf(
                             "Academic placement",
                             "Learner details",
