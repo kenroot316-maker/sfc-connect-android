@@ -136,7 +136,7 @@ class EncryptedOfflineStore(context: Context) {
     private fun digest(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     private companion object {
         const val PREFS_NAME = "sfc_connect_encrypted_offline_cache"
