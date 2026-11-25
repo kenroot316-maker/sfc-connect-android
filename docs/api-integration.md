@@ -629,3 +629,26 @@ verified enum, format, or maximum-length constraint.
 Unit tests cover blank optional values, maximum-length boundaries, valid and
 invalid email/date inputs, and the placement step. Android build and test
 execution remain unverified until a complete CI run or local build succeeds.
+
+### Complete applicant draft review
+
+The final mobile wizard step now presents a grouped review of all 28 fields in
+the Android applicant draft model: academic placement, learner details, home
+address, parent/guardian, and previous school. The summary preserves blank
+answers as “Not provided” instead of silently omitting them, allowing the
+applicant to spot omissions before saving the reviewed draft. Optional
+religion remains explicitly labeled, and the review screen never displays the
+draft access token.
+
+The summary includes the campus, intake window, and application reference and
+clearly labels the record as a draft that has not been submitted. Document
+checklist progress and its school-approval caveat remain visible above the
+review. The review acknowledgement still only enables saving the draft; it is
+not legal consent and does not submit the application. The one-way submission
+action remains disabled pending the previously documented tracking-credential
+recovery design.
+
+A pure summary builder keeps the displayed sections and field ordering
+consistent, with unit tests asserting the five groups and complete coverage of
+the current draft fields. Android build and test execution remain unverified
+until CI provides a complete successful run.
