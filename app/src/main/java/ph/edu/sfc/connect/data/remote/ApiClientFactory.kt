@@ -1,0 +1,37 @@
+package ph.edu.sfc.connect.data.remote
+
+import okhttp3.OkHttpClient
+import ph.edu.sfc.connect.data.remote.auth.AuthApi
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.net.URI
+import java.util.concurrent.TimeUnit
+
+/**
+ * Creates the API client only when the caller supplies an approved HTTPS origin.
+ * No production host or credential is embedded in the Android application.
+ */
+object ApiClientFactory {
+    fun createAuthApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AuthApi {
+        val uri = URI(baseUrl)
+        require(uri.scheme.equals("https", ignoreCase = true)) { "The API must use HTTPS." }
+        require(!uri.host.isNullOrBlank()) { "A valid API host is required." }
+        require(uri.rawUserInfo == null) { "Credentials must not be embedded in the API URL." }
+        require(uri.query == null && uri.fragment == null) { "The API base URL cannot contain a query or fragment." }
+        require(baseUrl.endsWith("/")) { "The API base URL must end with '/'." }
+
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(AuthApi::class.java)
+    }
+
+    fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .build()
+}
