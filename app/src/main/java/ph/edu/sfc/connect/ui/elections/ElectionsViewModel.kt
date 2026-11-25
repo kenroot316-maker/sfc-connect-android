@@ -44,7 +44,7 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
             _state.value = _state.value.copy(loading = true, error = null, ballot = null, selections = emptyMap(), receipt = null, verified = null)
             val result = repo.ballot(electionId)
             _state.value = _state.value.copy(loading = false, ballot = result.getOrNull(),
-                selections = result.getOrNull()?.positions?.associate { it.id to emptyList() }.orEmpty(),
+                selections = result.getOrNull()?.positions?.associate { it.id to emptyList<String>() }.orEmpty(),
                 error = result.exceptionOrNull()?.message)
         }
     }
