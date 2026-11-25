@@ -3,6 +3,7 @@ package ph.edu.sfc.connect.data.remote.auth
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 
 /**
@@ -16,5 +17,5 @@ interface AuthApi {
     suspend fun login(@Body request: LoginRequestDto): Response<LoginResponseDto>
 
     @GET("v1/auth/me")
-    suspend fun currentUser(): Response<CurrentUserDto>
+    suspend fun currentUser(@Header("Authorization") bearerToken: String): Response<CurrentUserDto>
 }
