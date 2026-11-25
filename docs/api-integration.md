@@ -1,24 +1,69 @@
-# API integration plan
+# I-LEARN mobile API integration contract
 
-## Known backend shape
-The existing school platform uses a NestJS API with the global prefix `/v1`. Previously inspected routes include health readiness/liveness, authentication, user administration, student portal, and parent-child portal routes. These route observations are a starting point only and must be re-verified against the current repository/API contract before implementation.
+## Verified source
+Inspected `apps/api/src/modules/auth/auth.controller.ts`,
+`apps/api/src/modules/auth/jwt-auth.guard.ts`, `apps/api/src/modules/auth/auth.module.ts`,
+`apps/api/src/main.ts`, and `packages/shared/src/roles.ts` in the private
+`kenroot316-maker/i-learn` repository.
 
-## Integration rules
-1. Confirm the exact request/response DTOs and error envelope from source or an OpenAPI contract.
-2. Confirm login, refresh, logout, and password-reset behavior before implementing token lifecycle.
-3. Keep access tokens out of logs, analytics, crash reports, and plain preferences.
-4. Use HTTPS only; reject cleartext traffic in release builds.
-5. Enforce role, campus, guardian-child, and communication permissions on the server.
-6. Add bounded timeouts, safe retries for idempotent requests, and user-friendly offline/error states.
-7. Never fabricate academic, attendance, finance, or identity data in the UI.
+## Authentication routes
+API base path: `/v1`.
 
-## First integration milestones
-- Verify API base URLs and environment ownership.
-- Verify authentication lifecycle and current-user response.
-- Verify role and campus context.
-- Verify student and guardian read-only endpoints.
-- Verify messaging policy endpoints before building chat.
-- Verify notification registration and delivery contract before enabling FCM.
+### Sign in
+`POST /v1/auth/login`
 
-## Not yet implemented
-No production API endpoint, credential, Firebase project, token, or database connection is configured in this repository.
+Request JSON:
+```json
+{
+  "email": "person@example.edu",
+  "password": "provided-by-user"
+}
+```
+
+The API trims and lowercases email addresses. Passwords are not normalized.
+A successful response contains `accessToken` and a nested `user` object with
+`id`, `email`, `role`, `campusId`, and `name`.
+
+The API returns one role string for an account, not a roles array or a
+permissions array. Preserve the server-provided role identifier; do not invent
+additional grants.
+
+### Current session
+`GET /v1/auth/me`
+
+Send `Authorization: Bearer <accessToken>`. The response contains
+`sub`, `email`, `role`, `campusId`, and `name`.
+
+The guard verifies the JWT, then reloads the account from the database on each
+request. Inactive/deleted accounts and tokens invalidated by password, role, or
+campus changes are rejected. The app must handle 401 by clearing local session
+state and asking the user to sign in again.
+
+## Token lifecycle and limitations
+- JWT lifetime is currently 12 hours.
+- No refresh-token endpoint was found in the inspected AuthController.
+- No logout/revocation endpoint was found in the inspected AuthController.
+- Password change is `PATCH /v1/auth/password`; it requires the bearer token,
+  `currentPassword`, and `newPassword`. It is not part of sign-in.
+- The login rate limiter is process-local/per-warm-instance, not distributed.
+- API CORS is configured for browser origins. Native Android calls do not rely
+  on browser CORS enforcement.
+
+## Canonical roles
+The shared package defines `SUPER_ADMIN`, `CAMPUS_ADMIN`, `REGISTRAR`,
+`PRINCIPAL`, `DEAN`, `FACULTY`, `STUDENT`, `PARENT`, `ACCOUNTING`,
+`FFC`, and `HR_OFFICER`.
+
+The app may use these values to choose presentation after the API returns them.
+Every protected request remains subject to backend authorization. A hidden
+screen or disabled button is never a security boundary.
+
+## Integration safety
+- Do not connect to production until a non-production API origin and test
+  account are confirmed.
+- Do not store JWTs in ordinary preferences or logs. Use Android Keystore-backed
+  secure storage before enabling persistent sessions.
+- Do not embed database credentials or call Neon/PostgreSQL directly.
+- Do not automatically retry login or password-change requests.
+- Until the backend contract changes, handle session expiry around the verified
+  12-hour bearer token; do not assume refresh tokens or remote logout exist.
