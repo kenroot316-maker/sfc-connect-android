@@ -68,7 +68,7 @@ screen or disabled button is never a security boundary.
 - The authentication repository implements login, current-user lookup, and local sign-out. It never logs credentials or response bodies; 401 on current-user lookup clears the local session. Sign-out is local only because the inspected API has no remote logout endpoint.
 - No live API base URL or production request is configured. The app remains disconnected until an approved non-production HTTPS origin and test account are available.
 - The repository does not implement token refresh because the inspected API exposes no refresh endpoint.
-- A screen-level `SignInViewModel` now exposes immutable loading/error/authenticated-user state through `StateFlow`. It refuses sign-in when the build has not been explicitly configured, clears the supplied password buffer in that case, and delegates enabled sign-in to the repository. The ViewModel is a foundation component and is not yet wired into the screen or given a live API environment.
+- A screen-level `SignInViewModel` exposes immutable loading/error/authenticated-user state through `StateFlow`. It refuses sign-in unless both a repository and explicit enabled configuration are supplied, clears the submitted password buffer, and delegates enabled sign-in to the repository. The sign-in form is wired to this ViewModel, but the composition root still injects no repository and explicitly disables sign-in.
 
 
 ## Integration safety
@@ -99,3 +99,13 @@ screen or disabled button is never a security boundary.
   enabled configuration are both present. The current build meets neither
   condition. The ViewModel also clears the submitted password array in a
   `finally` block after an attempted repository call.
+
+
+## Current verification status
+GitHub Actions has repeatedly reported the Android CI job as failed before returning any step summaries. The latest inspected job had no step list, and its check-run output contained no diagnostic text. This does not establish whether the failure is due to runner provisioning, workflow setup, repository configuration, or source code. Do not treat the project as build-verified until a complete CI run succeeds or a local Android build is recorded.
+
+## Current app entry behavior
+- The welcome and sign-in screens use the school brown, ivory, and antique-gold visual palette.
+- The signed-in home shell displays identity fields returned by the API and selects a presentation space from the canonical role string.
+- Unknown role values go to an access-review state; client-side role mapping is presentation only and grants no permissions.
+- Academic, messaging, voting, parent, and administrative modules are not yet connected to live data. They must be integrated against documented backend endpoints and server-side authorization rules rather than mocked as real school records.
