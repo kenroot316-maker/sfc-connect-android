@@ -58,7 +58,7 @@ object ApiClientFactory {
 
         return Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(httpClient)
+            .client(httpClient.newBuilder().retryOnConnectionFailure(false).build())
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(AdmissionsApi::class.java)
@@ -75,7 +75,7 @@ object ApiClientFactory {
 
         return Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(httpClient)
+            .client(httpClient.newBuilder().retryOnConnectionFailure(false).build())
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(AdmissionsAdminApi::class.java)
