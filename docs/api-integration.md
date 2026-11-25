@@ -587,3 +587,21 @@ explicit HTTPS URL and has no embedded production host. Do not inject the
 repository until a dedicated staging API and authorized test staff account are
 approved. Android CI currently fails before reporting job steps, so this code
 is not yet build-verified.
+
+
+### Applicant academic-placement validation
+
+The mobile wizard now validates the placement selections before allowing the
+applicant to leave the first step. It accepts only the verified applicant-type
+enum values (NEW_STUDENT, TRANSFEREE, RETURNING), level values (JHS, SHS,
+COLLEGE), and level/grade combinations: JHS G7-G10, SHS G11-G12, and College
+1st-4th Year. Missing selections and cross-level grade combinations are shown
+as a concise step-level error summary. Changing the level continues to clear
+the previously selected grade and level-specific values.
+
+This is a client-side usability check, not a replacement for backend DTO
+validation. It intentionally does not invent required-field rules for learner,
+address, guardian, or program details that are not established by the verified
+contract. The server remains authoritative. Tests cover every supported grade
+choice and invalid/missing placement combinations. Android build and test
+execution remain unverified until CI provides a complete runner result.
