@@ -83,6 +83,15 @@ class ApplicantAdmissionsRepositoryImpl(
         return checkStatus(credential.reference, credential.secret)
     }
 
+    override suspend fun refreshDocumentChecklist(): Result<List<AdmissionDocument>> {
+        val credential = credentialStore.read()
+            ?: return Result.failure(ApplicantAdmissionsFailure.NoSavedAccess)
+        return when (credential.kind) {
+            ApplicantCredentialKind.DRAFT -> resumeSavedDraft().map { it.documents }
+            ApplicantCredentialKind.TRACKING -> checkSavedStatus().map { it.documents }
+        }
+    }
+
     override suspend fun checkStatus(reference: String, trackingCode: String): Result<AdmissionStatus> {
         if (reference.isBlank() || trackingCode.isBlank()) {
             return Result.failure(ApplicantAdmissionsFailure.InvalidInput)
