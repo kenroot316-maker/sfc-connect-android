@@ -96,7 +96,8 @@ class ElectionAdminRepositoryImpl(
         getAsJsonArray(key)?.associate { element ->
             val item = element.asJsonObject
             val label = item.get("role")?.takeUnless { it.isJsonNull }?.asString
-                ?: item.get("levelType")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
+                ?: item.get("levelType")?.takeUnless { it.isJsonNull }?.asString
+                ?: item.get("key")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
             label to (item.get("count")?.takeUnless { it.isJsonNull }?.asInt ?: 0)
         } ?: emptyMap()
 }
