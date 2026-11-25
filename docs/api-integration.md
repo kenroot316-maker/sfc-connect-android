@@ -296,3 +296,14 @@ The Android project now includes typed Retrofit contracts, DTO/domain mapping, a
 The receipt is intentionally not persisted by the app and cannot be recovered from the API. The user must save the one-time code when it is shown. The verify form is available after the API reports that the caller has already voted. No candidate tallies, admin mutation routes, officer management, roll preview, open/close/publish/cancel, reactions, or audit-chain screens have been added to the mobile app yet.
 
 This workspace is NOT connected to an API instance: the composition root passes a null repository, so no network request or ballot submission can occur. Do not connect to production for testing. Before enabling against an approved staging instance, verify student/faculty/parent eligibility, sealed-roll membership, time-window boundaries, double-submit/concurrency behavior, receipt display and recovery expectations, results visibility, campus isolation, and audit-chain integrity.
+
+
+## Election commission / administration workspace
+
+The election controller deliberately does not use a static role allow-list for per-election management. `GET /v1/elections/admin` filters the caller's list to elections they can manage: campus managers (`SUPER_ADMIN`, `CAMPUS_ADMIN`, `REGISTRAR`) or explicitly appointed `ElectionOfficer` users. Each detail and mutation rechecks authorization inside the tenant-scoped service transaction. Officer appointment/removal and election creation are campus-manager-only.
+
+The Android project now includes a management list backed by `GET /v1/elections/admin`; admin detail backed by `GET /v1/elections/:id/admin`; aggregate eligibility-roll preview via `GET /v1/elections/:id/roll`; integrity summary via `GET /v1/elections/:id/audit`; and explicitly confirmed open, close, publish, and cancel actions. The roll view displays aggregate role/level counts and eligible-without-login counts, never names or account identifiers. Lifecycle actions are still validated by the server.
+
+The app intentionally does not show raw chain ballot selections, precise cast timestamps, voter identities, or receipt hashes. Creation, election configuration editing, position/candidate CRUD, officer appointment, and detailed results are not yet exposed; those operations need dedicated input validation and further review of backend permissions before implementation.
+
+This workspace is NOT connected to an API instance. The composition root supplies a null repository; no election can be opened, closed, cancelled, or published from the current build. No production election or ballot data has been accessed or modified. Before staging activation, verify campus-manager vs officer authorization, officer scope, eligibility preview vs sealed roll, all lifecycle transitions, audit consistency alerts, and immutable ballot rules.
