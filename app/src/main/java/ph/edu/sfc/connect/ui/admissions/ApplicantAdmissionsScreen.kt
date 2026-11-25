@@ -225,6 +225,22 @@ fun ApplicantAdmissionsScreen(
                     state.draft?.let { draft ->
                         Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
                         Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        val wizardTitles = listOf(
+                            "Academic placement",
+                            "Learner details",
+                            "Home address",
+                            "Guardian & previous school",
+                            "Documents & review"
+                        )
+                        Text(
+                            "STEP " + (activeStep + 1) + " OF " + wizardTitles.size + " • " + wizardTitles[activeStep],
+                            color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp
+                        )
+                        LinearProgressIndicator(
+                            progress = (activeStep + 1) / wizardTitles.size.toFloat(),
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Gold
+                        )
                         if (activeStep == 0) {
                         Text("APPLICANT DETAILS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(
@@ -318,14 +334,6 @@ fun ApplicantAdmissionsScreen(
                         DraftField("previousSchool", "Previous school (optional)", state.draftValues.previousSchool, viewModel::updateDraftField)
                         DraftField("previousSchoolAddress", "Previous school address (optional)", state.draftValues.previousSchoolAddress, viewModel::updateDraftField)
                         DraftField("lastGradeCompleted", "Last grade completed (optional)", state.draftValues.lastGradeCompleted, viewModel::updateDraftField)
-                        }
-                        if (activeStep == 4) {
-                        Button(
-                            onClick = viewModel::saveDraft,
-                            enabled = state.isConfigured && !state.isLoading,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Brown)
-                        ) { Text("Save draft") }
                         }
                         if (activeStep == 4) {
                             Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
