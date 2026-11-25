@@ -104,6 +104,95 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
         }
     }
 
+    fun updateElectionConfig(title: String, description: String, startsAt: String, endsAt: String,
+        visibility: String, roles: String, levels: String, grades: String, programs: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        fun values(raw: String) = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val body = JsonObject().apply {
+            if (title.isNotBlank()) addProperty("title", title.trim())
+            addProperty("description", description.trim())
+            if (startsAt.isNotBlank()) addProperty("startsAt", startsAt.trim())
+            if (endsAt.isNotBlank()) addProperty("endsAt", endsAt.trim())
+            addProperty("resultsVisibility", visibility)
+            add("eligibleRoles", com.google.gson.JsonArray().apply { values(roles).forEach(::add) })
+            add("eligibleLevelTypes", com.google.gson.JsonArray().apply { values(levels).forEach(::add) })
+            add("eligibleGradeLevels", com.google.gson.JsonArray().apply { values(grades).forEach(::add) })
+            add("eligiblePrograms", com.google.gson.JsonArray().apply { values(programs).forEach(::add) })
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.updateConfig(id, body)
+            _state.value = _state.value.copy(loading = false, selected = result.getOrNull() ?: _state.value.selected,
+                error = result.exceptionOrNull()?.message)
+            if (result.isSuccess) inspect()
+        }
+    }
+
+    fun addScopedPosition(title: String, description: String, scope: String, maxSelections: Int,
+        levelType: String, gradeLevel: String, program: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply {
+            addProperty("title", title.trim()); addProperty("description", description.trim())
+            addProperty("scope", scope); addProperty("maxSelections", maxSelections)
+            if (levelType.isNotBlank()) addProperty("levelType", levelType.trim())
+            if (gradeLevel.isNotBlank()) addProperty("gradeLevel", gradeLevel.trim())
+            if (program.isNotBlank()) addProperty("program", program.trim())
+        }
+        viewModelScope.launch {
+            val result = repo.addPosition(id, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun updatePosition(positionId: String, title: String, description: String, scope: String,
+        maxSelections: Int, levelType: String, gradeLevel: String, program: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply {
+            addProperty("title", title.trim()); addProperty("description", description.trim())
+            addProperty("scope", scope); addProperty("maxSelections", maxSelections)
+            addProperty("levelType", levelType.trim()); addProperty("gradeLevel", gradeLevel.trim())
+            addProperty("program", program.trim())
+        }
+        viewModelScope.launch {
+            val result = repo.updatePosition(id, positionId, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun deletePosition(positionId: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        viewModelScope.launch {
+            val result = repo.deletePosition(id, positionId)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun updateCandidate(candidateId: String, displayName: String, party: String, slogan: String, bio: String, status: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        val body = JsonObject().apply {
+            addProperty("displayName", displayName.trim()); addProperty("party", party.trim())
+            addProperty("slogan", slogan.trim()); addProperty("bio", bio.trim()); addProperty("status", status)
+        }
+        viewModelScope.launch {
+            val result = repo.updateCandidate(id, candidateId, body)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun deleteCandidate(candidateId: String) {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        viewModelScope.launch {
+            val result = repo.deleteCandidate(id, candidateId)
+            if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
+        }
+    }
+
     fun addPosition(title: String, maxSelections: Int) {
         val repo = repository ?: return
         val id = _state.value.selected?.id ?: return
