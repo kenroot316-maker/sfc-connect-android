@@ -3,7 +3,7 @@ package ph.edu.sfc.connect.data.repository
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
 import ph.edu.sfc.connect.data.remote.admissions.ApplicantStatusLookupRequest
-import okhttp3.BufferedSink
+import okio.BufferedSink
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
