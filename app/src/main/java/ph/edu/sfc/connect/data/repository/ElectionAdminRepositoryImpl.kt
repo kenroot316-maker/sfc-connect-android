@@ -115,15 +115,16 @@ class ElectionAdminRepositoryImpl(
             lifecycle.nullableString("closedAt"), lifecycle.nullableString("publishedAt"),
             obj("eligibility").strings("roles"), obj("eligibility").strings("levelTypes"),
             obj("eligibility").strings("gradeLevels"), obj("eligibility").strings("programs"),
+            string("description"), string("kind"),
             getAsJsonArray("positions")?.map { element ->
                 val position = element.asJsonObject
                 ElectionAdminPosition(position.string("id"), position.string("title"),
                     position.string("scope"), position.int("maxSelections"),
                     position.getAsJsonArray("candidates")?.map { c ->
                         val candidate = c.asJsonObject
-                        ElectionAdminCandidate(candidate.string("id"), candidate.string("displayName"),
-                            candidate.string("status"), candidate.nullableString("party"))
-                    }.orEmpty())
+                        ElectionAdminCandidate(candidate.string("id"), candidate.string("displayName"), candidate.string("status"), candidate.nullableString("party"), candidate.string("slogan"), candidate.string("bio"), candidate.int("order"))
+                    }.orEmpty(), position.string("description"), position.nullableString("levelType"),
+                    position.nullableString("gradeLevel"), position.nullableString("program"), position.int("order"))
             }.orEmpty(),
             getAsJsonArray("officers")?.map { element ->
                 val officer = element.asJsonObject
