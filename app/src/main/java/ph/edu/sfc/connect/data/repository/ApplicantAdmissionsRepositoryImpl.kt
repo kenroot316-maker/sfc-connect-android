@@ -120,7 +120,7 @@ class ApplicantAdmissionsRepositoryImpl(
 
             val validated = try {
                 ApplicantDocumentValidator.validate(fileName, bytes)
-            } catch (error: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 return Result.failure(
                     if (bytes.size > MAX_APPLICANT_DOCUMENT_BYTES) {
                         ApplicantAdmissionsFailure.FileTooLarge
