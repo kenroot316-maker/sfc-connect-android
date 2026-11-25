@@ -28,6 +28,11 @@ class CommunicationViewModel(
     )
     val uiState: StateFlow<CommunicationUiState> = _uiState.asStateFlow()
 
+    /** Remove in-memory school data when the authenticated account changes or signs out. */
+    fun clearForSessionChange() {
+        _uiState.value = CommunicationUiState(isConfigured = repository != null)
+    }
+
     fun refresh() {
         val source = repository
         if (source == null) {
