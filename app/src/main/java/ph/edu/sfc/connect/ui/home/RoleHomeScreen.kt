@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ fun RoleHomeScreen(
     communicationViewModel: CommunicationViewModel? = null
 ) {
     var showCommunication by remember { mutableStateOf(false) }
+    LaunchedEffect(user.userId) { communicationViewModel?.clearForSessionChange() }
     if (showCommunication && communicationViewModel != null) {
         CommunicationScreen(viewModel = communicationViewModel, onBack = { showCommunication = false })
         return
@@ -137,7 +139,10 @@ fun RoleHomeScreen(
             }
             Spacer(Modifier.weight(1f))
             OutlinedButton(
-                onClick = onSignOut,
+                onClick = {
+                    communicationViewModel?.clearForSessionChange()
+                    onSignOut()
+                },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
