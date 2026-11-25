@@ -66,7 +66,9 @@ class ApplicantDraftEditsStore(context: Context) {
 
     @Synchronized
     fun clear() {
-        preferences.edit().clear().commit()
+        check(preferences.edit().clear().commit()) {
+            "Unable to clear encrypted offline application edits."
+        }
     }
 
     private fun clearAndReturnNull(): ApplicantDraftEditsSnapshot? {
