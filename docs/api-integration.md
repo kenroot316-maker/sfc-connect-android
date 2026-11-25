@@ -605,3 +605,27 @@ address, guardian, or program details that are not established by the verified
 contract. The server remains authoritative. Tests cover every supported grade
 choice and invalid/missing placement combinations. Android build and test
 execution remain unverified until CI provides a complete runner result.
+
+### Applicant draft field validation
+
+The verified `ApplicationDataDto` in I-LEARN's
+`apps/api/src/modules/admissions/admissions.dto.ts` applies optional-field
+validation: empty strings are transformed to `undefined`, so blank answers
+skip field validators and do not overwrite previously saved values. The Android
+wizard now mirrors the contract's per-field maximum lengths for academic
+placement, learner details, home address, guardian, and previous-school data.
+It also checks the API's ISO-8601 birth-date format and validates guardian email
+only when the applicant supplies one.
+
+No field is made mandatory by this client validator. In particular, blank
+middle name, birth date, address, guardian contact, previous-school details,
+and religion remain allowed at draft-save time. The API remains authoritative
+for server validation and later submission/business rules. Validation is
+recomputed from the current draft values and active wizard step, so correcting
+a value clears its corresponding step warning without stale error state.
+The wizard blocks moving forward only when the current step violates a
+verified enum, format, or maximum-length constraint.
+
+Unit tests cover blank optional values, maximum-length boundaries, valid and
+invalid email/date inputs, and the placement step. Android build and test
+execution remain unverified until a complete CI run or local build succeeds.
