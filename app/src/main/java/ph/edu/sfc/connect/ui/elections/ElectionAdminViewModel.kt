@@ -11,13 +11,15 @@ import ph.edu.sfc.connect.domain.model.ElectionAdminOverview
 import ph.edu.sfc.connect.domain.model.ElectionAdminSummary
 import ph.edu.sfc.connect.domain.model.ElectionAuditOverview
 import ph.edu.sfc.connect.domain.model.ElectionRollOverview
+import ph.edu.sfc.connect.domain.model.ElectionReportingOverview
 import ph.edu.sfc.connect.domain.repository.ElectionAdminRepository
 
 data class ElectionAdminState(
     val configured: Boolean = false, val loading: Boolean = false, val error: String? = null,
     val elections: List<ElectionAdminSummary> = emptyList(), val selected: ElectionAdminOverview? = null,
     val roll: ElectionRollOverview? = null, val audit: ElectionAuditOverview? = null,
-    val liveTurnout: String? = null, val pendingAction: String? = null
+    val liveTurnout: String? = null, val pendingAction: String? = null,
+    val reporting: ElectionReportingOverview? = null
 )
 
 class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = null) : ViewModel() {
@@ -41,7 +43,7 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
     fun open(id: String) {
         val repo = repository ?: return
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null, selected = null, roll = null, audit = null)
+            _state.value = _state.value.copy(loading = true, error = null, selected = null, roll = null, audit = null, reporting = null)
             val result = repo.detail(id)
             _state.value = _state.value.copy(loading = false, selected = result.getOrNull(),
                 error = result.exceptionOrNull()?.message)
@@ -57,6 +59,17 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
             val audit = repo.audit(id)
             _state.value = _state.value.copy(loading = false, roll = roll.getOrNull(), audit = audit.getOrNull(),
                 error = roll.exceptionOrNull()?.message ?: audit.exceptionOrNull()?.message)
+        }
+    }
+
+    fun refreshReporting() {
+        val repo = repository ?: return
+        val id = _state.value.selected?.id ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.reporting(id)
+            _state.value = _state.value.copy(loading = false, reporting = result.getOrNull(),
+                error = result.exceptionOrNull()?.message)
         }
     }
 
@@ -252,6 +265,6 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
         }
     }
 
-    fun back() { _state.value = _state.value.copy(selected = null, roll = null, audit = null, error = null) }
+    fun back() { _state.value = _state.value.copy(selected = null, roll = null, audit = null, reporting = null, error = null) }
     fun clear() { _state.value = ElectionAdminState(configured = repository != null) }
 }
