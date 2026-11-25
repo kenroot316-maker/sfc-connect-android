@@ -26,6 +26,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ private val ElectionGold = Color(0xFFC6A15B)
 @Composable
 fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
+    val clipboard = LocalClipboardManager.current
     LaunchedEffect(Unit) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = ElectionIvory) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -54,6 +57,7 @@ fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
                         Text("Your ballot was submitted", color = ElectionBrown, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Receipt code — save it somewhere private. It is shown only once.", color = ElectionMuted)
                         Text(receipt.code, color = ElectionBrown, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(receipt.code)) }, modifier = Modifier.fillMaxWidth()) { Text("Copy receipt code") }
                         Text("Ballot #${receipt.sequence} • ${receipt.castDay}", color = ElectionMuted)
                         Text(receipt.note, color = ElectionMuted, fontSize = 12.sp)
                     }
