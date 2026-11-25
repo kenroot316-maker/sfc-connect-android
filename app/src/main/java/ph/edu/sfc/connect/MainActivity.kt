@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import ph.edu.sfc.connect.domain.model.AuthenticatedUser
+import ph.edu.sfc.connect.ui.auth.SignInViewModel
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
 import ph.edu.sfc.connect.ui.session.SessionUiState
 import ph.edu.sfc.connect.ui.session.SessionViewModel
@@ -63,22 +66,24 @@ private object AppRoute {
 
 class MainActivity : ComponentActivity() {
     private lateinit var sessionViewModel: SessionViewModel
+    private lateinit var signInViewModel: SignInViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sessionViewModel = ViewModelProvider(
-            this,
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    if (modelClass.isAssignableFrom(SessionViewModel::class.java)) {
-                        // No API environment is approved yet; do not create a production client.
-                        return SessionViewModel(authRepository = null) as T
-                    }
-                    throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
+        val safeFactory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return when {
+                    modelClass.isAssignableFrom(SessionViewModel::class.java) ->
+                        SessionViewModel(authRepository = null) as T
+                    modelClass.isAssignableFrom(SignInViewModel::class.java) ->
+                        SignInViewModel(authRepository = null, signInEnabled = false) as T
+                    else -> throw IllegalArgumentException("Unknown ViewModel: " + modelClass.name)
                 }
             }
-        )[SessionViewModel::class.java]
+        }
+        sessionViewModel = ViewModelProvider(this, safeFactory)[SessionViewModel::class.java]
+        signInViewModel = ViewModelProvider(this, safeFactory)[SignInViewModel::class.java]
         sessionViewModel.restoreSession()
 
         setContent {
@@ -86,8 +91,10 @@ class MainActivity : ComponentActivity() {
                 val sessionState by sessionViewModel.uiState.collectAsStateWithLifecycle()
                 SessionRoot(
                     state = sessionState,
+                    signInViewModel = signInViewModel,
                     onRetry = sessionViewModel::retryRestore,
-                    onSignOut = sessionViewModel::signOut
+                    onSignOut = sessionViewModel::signOut,
+                    onAuthenticated = sessionViewModel::acceptAuthenticatedUser
                 )
             }
         }
@@ -116,8 +123,10 @@ private fun SfcConnectTheme(content: @Composable () -> Unit) {
 @Composable
 private fun SessionRoot(
     state: SessionUiState,
+    signInViewModel: SignInViewModel,
     onRetry: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onAuthenticated: (AuthenticatedUser) -> Unit
 ) {
     when (state) {
         SessionUiState.Loading, SessionUiState.SigningOut -> StatusScreen(
@@ -126,7 +135,7 @@ private fun SessionRoot(
         )
         SessionUiState.SignedOut -> {
             val navController = rememberNavController()
-            SignedOutNavHost(navController)
+            SignedOutNavHost(navController, signInViewModel, onAuthenticated)
         }
         is SessionUiState.SignedIn -> RoleHomeScreen(
             user = state.user,
@@ -148,13 +157,21 @@ private fun SessionRoot(
 }
 
 @Composable
-private fun SignedOutNavHost(navController: NavHostController) {
+private fun SignedOutNavHost(
+    navController: NavHostController,
+    signInViewModel: SignInViewModel,
+    onAuthenticated: (AuthenticatedUser) -> Unit
+) {
     NavHost(navController = navController, startDestination = AppRoute.Welcome) {
         composable(AppRoute.Welcome) {
             WelcomeScreen(onContinue = { navController.navigate(AppRoute.SignIn) })
         }
         composable(AppRoute.SignIn) {
-            SignInFoundationScreen(onBack = { navController.popBackStack() })
+            SignInFoundationScreen(
+                viewModel = signInViewModel,
+                onBack = { navController.popBackStack() },
+                onAuthenticated = onAuthenticated
+            )
         }
     }
 }
@@ -240,7 +257,19 @@ private fun WelcomeScreen(onContinue: () -> Unit) {
 }
 
 @Composable
-private fun SignInFoundationScreen(onBack: () -> Unit) {
+private fun SignInFoundationScreen(
+    viewModel: SignInViewModel,
+    onBack: () -> Unit,
+    onAuthenticated: (AuthenticatedUser) -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    LaunchedEffect(uiState.authenticatedUser) {
+        uiState.authenticatedUser?.let(onAuthenticated)
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
@@ -255,8 +284,6 @@ private fun SignInFoundationScreen(onBack: () -> Unit) {
                 lineHeight = 23.sp
             )
             Spacer(Modifier.height(26.dp))
-            var email by remember { mutableStateOf("") }
-            var password by remember { mutableStateOf("") }
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
@@ -264,7 +291,8 @@ private fun SignInFoundationScreen(onBack: () -> Unit) {
                 label = { Text("School email") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                enabled = !uiState.isSubmitting
             )
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(
@@ -275,31 +303,38 @@ private fun SignInFoundationScreen(onBack: () -> Unit) {
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                enabled = !uiState.isSubmitting
             )
             Spacer(Modifier.height(18.dp))
             Text(
-                "Secure connection setup is in progress. Sign-in will be enabled after an approved non-production API environment is connected and tested.",
+                uiState.errorMessage
+                    ?: "Secure connection setup is in progress. Sign-in will remain disabled until an approved non-production API is connected and tested.",
                 color = SfcBrownLight,
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
             Spacer(Modifier.height(24.dp))
             Button(
-                onClick = { },
-                enabled = false,
+                onClick = {
+                    viewModel.signIn(email, password.toCharArray())
+                    password = ""
+                },
+                enabled = !uiState.isSubmitting && email.isNotBlank() && password.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
+                    containerColor = SfcBrown,
                     disabledContainerColor = SfcBrownLight.copy(alpha = 0.35f),
                     disabledContentColor = SfcBrown
                 )
             ) {
-                Text("Sign in — coming soon")
+                Text(if (uiState.isSubmitting) "Signing in…" else "Sign in")
             }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onBack,
+                enabled = !uiState.isSubmitting,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
