@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.edu.sfc.connect.domain.model.AdmissionDocument
 import ph.edu.sfc.connect.domain.model.ApplicantReviewGroup
 import ph.edu.sfc.connect.domain.model.ApplicantReviewSummaryBuilder
+import ph.edu.sfc.connect.domain.model.ApplicantDraftDifference
+import ph.edu.sfc.connect.domain.model.ApplicantDraftDifferenceBuilder
 import ph.edu.sfc.connect.domain.model.ApplicantDocumentReadinessCalculator
 import ph.edu.sfc.connect.domain.validation.ApplicantDocumentValidator
 import ph.edu.sfc.connect.domain.validation.ApplicantDraftStepValidator
@@ -295,6 +297,13 @@ fun ApplicantAdmissionsScreen(
                         Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
                         Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         DraftSaveStatusNotice(state.draftSaveStatus)
+                        if (state.hasPendingLocalEdits) {
+                            val differences = ApplicantDraftDifferenceBuilder.build(
+                                localValues = state.draftValues,
+                                serverValues = draft.values
+                            )
+                            ApplicantDraftDifferenceCard(differences)
+                        }
                         if (state.hasPendingLocalEdits) {
                             Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF1D8), shape = RoundedCornerShape(10.dp)) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -661,6 +670,57 @@ fun ApplicantAdmissionsScreen(
     }
 }
 
+
+@Composable
+private fun ApplicantDraftDifferenceCard(differences: List<ApplicantDraftDifference>) {
+    if (differences.isEmpty()) return
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Color(0xFFFFF8E9),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text(
+                "CHANGES TO REVIEW",
+                color = Brown,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 0.8.sp
+            )
+            Text(
+                "These fields differ between this device and the last server-saved copy. Your device version has not yet been confirmed by the school.",
+                color = BrownLight,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+            differences.forEach { difference ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        difference.label,
+                        color = Brown,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "This device: " + difference.localValue.ifBlank { "Not provided" },
+                        color = Brown,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                    Text(
+                        "Server copy: " + difference.serverValue.ifBlank { "Not provided" },
+                        color = BrownLight,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun DraftSaveStatusNotice(status: ApplicantDraftSaveStatus) {

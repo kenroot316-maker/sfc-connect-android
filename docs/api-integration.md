@@ -691,3 +691,23 @@ Added pure unit tests for exact save reconciliation, server-return differences,
 and edits changed after a save request began, plus a ViewModel test ensuring an
 unconfigured edit is not presented as recoverable. Android build/test execution
 remains unverified until a complete CI run or local build succeeds.
+
+
+### Applicant local/server draft difference review
+
+When encrypted device edits differ from the last server-saved draft, the
+applicant screen now lists the exact fields that differ. Each row displays the
+value held on this device and the value returned by the admissions service.
+Blank values are explicitly shown as “Not provided.” The comparison is built
+from the complete typed applicant draft model and does not change either copy.
+
+The differences are shown only while unsent local edits are pending. The card
+states that the device version has not yet been confirmed by the school. It
+helps applicants understand server/local mismatches caused by the current
+blank-answer patch semantics or by edits that remain unsent after a save.
+
+This is a read-only comparison. It does not force a choice, delete data, or
+submit the application. Unit tests cover identical records, single-field
+differences, blank-versus-populated fields, and broad field coverage.
+Android build and tests remain unverified until a complete runner result is
+available.
