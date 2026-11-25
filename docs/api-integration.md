@@ -652,3 +652,42 @@ A pure summary builder keeps the displayed sections and field ordering
 consistent, with unit tests asserting the five groups and complete coverage of
 the current draft fields. Android build and test execution remain unverified
 until CI provides a complete successful run.
+
+### Applicant draft-save confirmation and recovery
+
+The applicant ViewModel now uses explicit save states: local recovery saved,
+local recovery unavailable, saving to the admissions service, server confirmed,
+server confirmed with newer/local differences, and server save failed. The
+screen labels these states separately; local device recovery is never described
+as a school-confirmed save. An edit is marked as pending local recovery only
+when the AES-GCM store write succeeds. If it fails, the app warns that the
+latest value exists only in the open session. Clearing the encrypted snapshot
+also checks the preferences commit result before the app reports the discard
+as complete.
+
+Resuming a draft no longer clears the local recovery snapshot as a side effect
+of the generic request handler. The recovered local values are compared with
+the server's returned values: a matching snapshot is redundant and can be
+cleared; a different snapshot is restored as pending unsent edits. This avoids
+discarding edits immediately after they have been recovered.
+
+Draft saves now compare three versions: the values sent in the request, the
+values returned by the admissions service, and the latest values still held by
+the screen. The app labels a save as server-confirmed and advances the wizard
+only when all three match. If the server returns different values, or the user
+has made newer edits, the latest values are preserved in encrypted device
+storage when possible and the wizard does not advance. Text fields are disabled
+while a save is in progress, with the comparison retained as a second guard.
+
+This comparison matters because the current I-LEARN `ApplicationDataDto`
+transforms empty strings to `undefined`; blank answers skip validation and do
+not clear previously saved values. The mobile app therefore warns when the
+returned draft differs instead of silently replacing the applicant's entered
+values with the server copy. Clearing an existing server value needs an
+explicit backend contract change; the Android client does not assume that a
+blank patch clears stored information.
+
+Added pure unit tests for exact save reconciliation, server-return differences,
+and edits changed after a save request began, plus a ViewModel test ensuring an
+unconfigured edit is not presented as recoverable. Android build/test execution
+remains unverified until a complete CI run or local build succeeds.
