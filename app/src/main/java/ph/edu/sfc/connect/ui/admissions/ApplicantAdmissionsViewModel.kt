@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.domain.model.AdmissionLanding
+import ph.edu.sfc.connect.domain.model.AdmissionDocument
 import ph.edu.sfc.connect.domain.model.AdmissionStatus
 import ph.edu.sfc.connect.domain.model.ApplicantDraft
 import ph.edu.sfc.connect.domain.model.ApplicantDraftValues
@@ -52,12 +53,40 @@ class ApplicantAdmissionsViewModel(
     }
 
     fun startApplication() {
-        perform({ it.startApplication(_uiState.value.campusCode) }) { created ->
+        val source = repository
+        if (source == null) {
             _uiState.value = _uiState.value.copy(
-                draftReference = created.reference,
-                draftToken = created.draftToken,
-                message = "Your draft was created. Keep the draft access key private; it is needed to resume."
+                message = "Admissions is not connected to an approved test API yet. No application data has been sent."
             )
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, message = null)
+            val created = source.startApplication(_uiState.value.campusCode)
+            created.onSuccess { start ->
+                val resumed = source.resumeSavedDraft()
+                resumed.onSuccess { draft ->
+                    _uiState.value = _uiState.value.copy(
+                        draftReference = start.reference,
+                        draftToken = start.draftToken,
+                        statusReference = start.reference,
+                        draft = draft,
+                        draftValues = draft.values,
+                        message = "Draft created. Your access key is stored encrypted on this device."
+                    )
+                }.onFailure { error ->
+                    _uiState.value = _uiState.value.copy(
+                        draftReference = start.reference,
+                        draftToken = start.draftToken,
+                        message = error.message ?: "Draft created. Resume it from this device."
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(
+                    message = error.message ?: "The application draft could not be created."
+                )
+            }
+            _uiState.value = _uiState.value.copy(isLoading = false)
         }
     }
 
@@ -112,6 +141,51 @@ class ApplicantAdmissionsViewModel(
             draftValues = draft.values,
             message = "Draft saved securely to the school admissions service."
         )
+    }
+
+    fun uploadDocument(
+        requirementCode: String,
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray
+    ) = perform({
+        it.uploadDocument(requirementCode, fileName, contentType, bytes)
+    }) { document ->
+        applyDocumentUpdate(document)
+        _uiState.value = _uiState.value.copy(message = "${document.label} uploaded successfully.")
+    }
+
+    fun deferDocument(requirementCode: String) = perform({
+        it.deferDocument(requirementCode)
+    }) { document ->
+        applyDocumentUpdate(document)
+        _uiState.value = _uiState.value.copy(message = "${document.label} marked to be provided later.")
+    }
+
+    fun declareDocument(requirementCode: String) = perform({
+        it.declareDocument(requirementCode)
+    }) { document ->
+        applyDocumentUpdate(document)
+        _uiState.value = _uiState.value.copy(message = "${document.label} declaration recorded.")
+    }
+
+    private fun applyDocumentUpdate(document: AdmissionDocument) {
+        val draft = _uiState.value.draft
+        val status = _uiState.value.applicationStatus
+        _uiState.value = _uiState.value.copy(
+            draft = draft?.copy(documents = replaceDocument(draft.documents, document)),
+            applicationStatus = status?.copy(documents = replaceDocument(status.documents, document))
+        )
+    }
+
+    private fun replaceDocument(
+        documents: List<AdmissionDocument>,
+        updated: AdmissionDocument
+    ): List<AdmissionDocument> = documents.map { existing ->
+        if (existing.code == updated.code) updated else existing
+    }.let { rows ->
+        if (rows.any { it.code == updated.code }) rows
+        else rows + updated
     }
 
     fun checkStatus() = perform({
