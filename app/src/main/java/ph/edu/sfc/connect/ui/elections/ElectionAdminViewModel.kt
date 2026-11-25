@@ -104,10 +104,10 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
         }
     }
 
-    fun addPosition(title: String, scope: String, maxSelections: Int) {
+    fun addPosition(title: String, maxSelections: Int) {
         val repo = repository ?: return
         val id = _state.value.selected?.id ?: return
-        val body = JsonObject().apply { addProperty("title", title.trim()); addProperty("scope", scope); addProperty("maxSelections", maxSelections) }
+        val body = JsonObject().apply { addProperty("title", title.trim()); addProperty("scope", "CAMPUS"); addProperty("maxSelections", maxSelections) }
         viewModelScope.launch {
             val result = repo.addPosition(id, body)
             if (result.isSuccess) open(id) else _state.value = _state.value.copy(error = result.exceptionOrNull()?.message)
