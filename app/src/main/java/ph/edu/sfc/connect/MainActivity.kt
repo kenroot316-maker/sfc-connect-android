@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+const val APP_NAME = "SFC Connect"
+
 private val SfcBrown = Color(0xFF4A3024)
 private val SfcIvory = Color(0xFFF7F2E9)
 private val SfcGold = Color(0xFFC6A15B)
