@@ -398,13 +398,13 @@ private fun AdmissionDocumentRow(
                     }
                     OutlinedButton(
                         onClick = onDefer,
-                        enabled = enabled && document.status != "DEFERRED",
+                        enabled = enabled && document.status != "DEFERRED" && document.status != "UPLOADED",
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Provide later", color = Brown, fontSize = 11.sp) }
                 }
                 "DECLARE" -> OutlinedButton(
                     onClick = onDeclare,
-                    enabled = enabled && document.status != "DECLARED",
+                    enabled = enabled && document.status != "UPLOADED",
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("I have presented this document", color = Brown, fontSize = 11.sp) }
                 else -> Text(
