@@ -207,12 +207,15 @@ class ElectionAdminViewModel(private val repository: ElectionAdminRepository? = 
         }
     }
 
-    fun addCandidate(positionId: String, displayName: String, identityId: String, identityIsUser: Boolean) {
+    fun addCandidate(positionId: String, displayName: String, identityId: String, identityIsUser: Boolean, party: String = "", slogan: String = "", bio: String = "") {
         val repo = repository ?: return
         val id = _state.value.selected?.id ?: return
         val body = JsonObject().apply {
             addProperty("positionId", positionId); addProperty("displayName", displayName.trim())
             if (identityIsUser) addProperty("userId", identityId.trim()) else addProperty("personId", identityId.trim())
+            if (party.isNotBlank()) addProperty("party", party.trim())
+            if (slogan.isNotBlank()) addProperty("slogan", slogan.trim())
+            if (bio.isNotBlank()) addProperty("bio", bio.trim())
         }
         viewModelScope.launch {
             val result = repo.addCandidate(id, body)
