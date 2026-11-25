@@ -467,6 +467,15 @@ document-detail shape.
   clears incompatible level-specific values. Birth date uses a native picker
   capped at the current date. Religion is explicitly optional and accompanied
   by a privacy note; the client does not require it.
+
+- The applicant editor is organized into five steps: academic placement,
+  learner details, home address, guardian/previous school, and documents/review.
+  Moving forward saves the complete current draft through the existing PATCH
+  endpoint; the wizard advances only after a successful save. The review step
+  summarizes key fields and document checklist and provides a review checkbox.
+  The checkbox is not legal consent and no submission endpoint is exposed in
+  the app; online submission remains disabled pending a safe one-time tracking
+  credential recovery design.
 - Added unit tests for landing/status document DTO mappings, PDF/JPEG/PNG/WebP
   byte-signature checks, extension mismatches, the 5 MiB ceiling, secure HTTPS API
   client creation, and the disconnected ViewModel fallback.
