@@ -130,7 +130,7 @@ class StudentWorkspaceViewModel(
                 attendance = attendance,
                 isCached = failures.isNotEmpty() && hasRecords,
                 lastSyncedAtMillis = syncedAt,
-                errorMessage = failures.firstOrNull()?.message
+                errorMessage = failures.firstOrNull()?.exceptionOrNull()?.message
             )
         }
     }
