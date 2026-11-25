@@ -51,6 +51,8 @@ import ph.edu.sfc.connect.data.remote.ApiClientFactory
 import ph.edu.sfc.connect.data.repository.AuthRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ApplicantAdmissionsRepositoryImpl
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
+import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
+import ph.edu.sfc.connect.data.security.OfflineSessionStore
 import ph.edu.sfc.connect.data.security.ApplicantCredentialStore
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
@@ -93,10 +95,13 @@ class MainActivity : ComponentActivity() {
         val qaApiBaseUrl = BuildConfig.API_BASE_URL
         val qaApiEnabled = BuildConfig.DEBUG && qaApiBaseUrl.isNotBlank()
         val sessionTokenStore = KeystoreTokenStore(applicationContext)
+        val offlineStore = EncryptedOfflineStore(applicationContext)
+        val offlineSessionStore = OfflineSessionStore(offlineStore)
         val authRepository = if (qaApiEnabled) {
             AuthRepositoryImpl(
                 api = ApiClientFactory.createAuthApi(qaApiBaseUrl),
-                tokenStore = sessionTokenStore
+                tokenStore = sessionTokenStore,
+                offlineSessionStore = offlineSessionStore
             )
         } else {
             null
@@ -152,7 +157,7 @@ private fun buildRoleWorkspaceRepositories(
     tokenStore: KeystoreTokenStore,
     user: AuthenticatedUser
 ): RoleWorkspaceRepositories? {
-    if (baseUrl.isBlank()) return null
+    if (baseUrl.isBlank() || user.isOfflineSession) return null
     return runCatching {
         RoleWorkspaceRepositories(
             communication = CommunicationRepositoryImpl(
@@ -239,7 +244,7 @@ private fun SessionRoot(
             SignedOutNavHost(navController, signInViewModel, applicantAdmissionsViewModel, onAuthenticated)
         }
         is SessionUiState.SignedIn -> {
-            val repositories = remember(state.user.userId, state.user.role, apiBaseUrl) {
+            val repositories = remember(state.user.userId, state.user.role, apiBaseUrl, state.user.isOfflineSession) {
                 buildRoleWorkspaceRepositories(apiBaseUrl, sessionTokenStore, state.user)
             }
             RoleHomeScreen(
