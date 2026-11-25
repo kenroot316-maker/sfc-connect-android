@@ -2,10 +2,12 @@ package ph.edu.sfc.connect.ui.communication
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.domain.model.Announcement
 import ph.edu.sfc.connect.domain.model.NotificationItem
 import ph.edu.sfc.connect.domain.repository.SchoolDataRepository
@@ -16,17 +18,49 @@ data class CommunicationUiState(
     val announcements: List<Announcement> = emptyList(),
     val unreadCount: Int = 0,
     val errorMessage: String? = null,
-    val isConfigured: Boolean = false
+    val isConfigured: Boolean = false,
+    val isCached: Boolean = false,
+    val lastSyncedAtMillis: Long? = null
 )
 
-/** Loads only the signed-in user's inbox and role-filtered announcement feed. */
+private data class CommunicationCacheSnapshot(
+    val notifications: List<NotificationItem>,
+    val announcements: List<Announcement>,
+    val unreadCount: Int
+)
+
+/** Loads the signed-in user's inbox and role-filtered announcement feed. */
 class CommunicationViewModel(
-    private val repository: SchoolDataRepository?
+    private val repository: SchoolDataRepository?,
+    private val offlineStore: EncryptedOfflineStore? = null,
+    private val cacheNamespace: String? = null
 ) : ViewModel() {
+    private val gson = Gson()
     private val _uiState = MutableStateFlow(
         CommunicationUiState(isConfigured = repository != null)
     )
     val uiState: StateFlow<CommunicationUiState> = _uiState.asStateFlow()
+
+    init {
+        restoreCachedSnapshot()
+    }
+
+    private fun restoreCachedSnapshot() {
+        val namespace = cacheNamespace ?: return
+        val saved = runCatching {
+            offlineStore?.read(namespace, CACHE_MAX_AGE_MILLIS)
+        }.getOrNull() ?: return
+        val snapshot = runCatching {
+            gson.fromJson(saved.json, CommunicationCacheSnapshot::class.java)
+        }.getOrNull() ?: return
+        _uiState.value = _uiState.value.copy(
+            notifications = snapshot.notifications.orEmpty(),
+            announcements = snapshot.announcements.orEmpty(),
+            unreadCount = snapshot.unreadCount,
+            isCached = true,
+            lastSyncedAtMillis = saved.savedAtMillis
+        )
+    }
 
     /** Remove in-memory school data when the authenticated account changes or signs out. */
     fun clearForSessionChange() {
@@ -36,25 +70,57 @@ class CommunicationViewModel(
     fun refresh() {
         val source = repository
         if (source == null) {
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "The secure school API has not been connected to an approved test environment yet."
+            val current = _uiState.value
+            val hasData = current.notifications.isNotEmpty() || current.announcements.isNotEmpty()
+            _uiState.value = current.copy(
+                isLoading = false,
+                isConfigured = false,
+                isCached = hasData,
+                errorMessage = if (hasData) {
+                    "Offline mode: showing saved announcements and notifications. Reconnect to sync your inbox."
+                } else {
+                    "Your inbox has not been synced to this device yet. Connect to the school service to load it."
+                }
             )
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            val previous = _uiState.value
+            _uiState.value = previous.copy(isLoading = true, errorMessage = null)
             val inbox = source.notifications()
             val notices = source.announcements()
             val count = source.unreadCount()
-            val inboxFailure = inbox.exceptionOrNull()
-            val noticesFailure = notices.exceptionOrNull()
-            val countFailure = count.exceptionOrNull()
-            _uiState.value = _uiState.value.copy(
+            val failures = listOfNotNull(
+                inbox.exceptionOrNull(),
+                notices.exceptionOrNull(),
+                count.exceptionOrNull()
+            )
+            val notifications = inbox.getOrNull()?.items ?: previous.notifications
+            val announcements = notices.getOrNull() ?: previous.announcements
+            val unread = count.getOrNull() ?: inbox.getOrNull()?.unreadCount ?: previous.unreadCount
+            val successCount = listOf(inbox, notices, count).count { it.isSuccess }
+            val syncedAt = if (successCount > 0) System.currentTimeMillis() else previous.lastSyncedAtMillis
+            val hasData = notifications.isNotEmpty() || announcements.isNotEmpty()
+
+            if (successCount > 0 && hasData) {
+                runCatching {
+                    val namespace = cacheNamespace ?: return@runCatching
+                    offlineStore?.write(
+                        namespace,
+                        gson.toJson(CommunicationCacheSnapshot(notifications, announcements, unread))
+                    )
+                }
+            }
+
+            _uiState.value = CommunicationUiState(
+                isConfigured = true,
                 isLoading = false,
-                notifications = inbox.getOrNull()?.items ?: _uiState.value.notifications,
-                announcements = notices.getOrNull() ?: _uiState.value.announcements,
-                unreadCount = count.getOrNull() ?: inbox.getOrNull()?.unreadCount ?: _uiState.value.unreadCount,
-                errorMessage = inboxFailure?.message ?: noticesFailure?.message ?: countFailure?.message
+                notifications = notifications,
+                announcements = announcements,
+                unreadCount = unread,
+                errorMessage = failures.firstOrNull()?.message,
+                isCached = failures.isNotEmpty() && hasData,
+                lastSyncedAtMillis = syncedAt
             )
         }
     }
@@ -79,5 +145,9 @@ class CommunicationViewModel(
                 _uiState.value = _uiState.value.copy(errorMessage = error.message)
             }
         }
+    }
+
+    private companion object {
+        const val CACHE_MAX_AGE_MILLIS = 24L * 60L * 60L * 1000L
     }
 }
