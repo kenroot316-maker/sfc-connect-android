@@ -16,7 +16,7 @@ interface CommunicationApi {
     @GET("v1/notifications")
     suspend fun notifications(
         @Header("Authorization") bearerToken: String,
-        @Header("x-tenant-id") campusId: String,
+        @Header("x-tenant-id") campusId: String?,
         @Query("limit") limit: Int = 20,
         @Query("offset") offset: Int = 0,
         @Query("unreadOnly") unreadOnly: String? = null
