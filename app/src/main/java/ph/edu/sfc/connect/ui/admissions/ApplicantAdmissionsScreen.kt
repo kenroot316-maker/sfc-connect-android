@@ -364,7 +364,7 @@ fun ApplicantAdmissionsScreen(
                         }
                         when (selectedLevel) {
                             "SHS" -> {
-                                DraftField("track", "SHS track (as advised by the school)", state.draftValues.track, viewModel::updateDraftField)
+                                DraftField("track", "SHS track (as advised by the school)", state.draftValues.track, viewModel::updateDraftField, enabled = state.isConfigured && !state.isLoading)
                                 DraftField("program", "SHS strand", state.draftValues.program, viewModel::updateDraftField)
                             }
                             "COLLEGE" -> {
@@ -825,14 +825,16 @@ private fun DraftField(
     field: String,
     label: String,
     value: String,
-    onValueChange: (String, String) -> Unit
+    onValueChange: (String, String) -> Unit,
+    enabled: Boolean = true
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(field, it) },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
-        singleLine = true
+        singleLine = true,
+        enabled = enabled
     )
 }
 
