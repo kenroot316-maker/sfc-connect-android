@@ -459,7 +459,8 @@ document-detail shape.
   corresponding to the saved draft or tracking code.
 - Added the applicant admissions screen to the signed-out welcome flow. It
   presents intake details, requirements, draft resumption/editing, and status.
-- Added unit tests for landing/status document DTO mappings, secure HTTPS API
+- Added unit tests for landing/status document DTO mappings, PDF/JPEG/PNG/WebP
+  byte-signature checks, extension mismatches, the 5 MiB ceiling, secure HTTPS API
   client creation, and the disconnected ViewModel fallback.
 
 ### Submission safety hold
