@@ -267,7 +267,7 @@ private fun SignInFoundationScreen(
     var password by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.authenticatedUser) {
-        uiState.authenticatedUser?.let(onAuthenticated)
+        viewModel.consumeAuthenticatedUser()?.let(onAuthenticated)
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = SfcIvory) {
