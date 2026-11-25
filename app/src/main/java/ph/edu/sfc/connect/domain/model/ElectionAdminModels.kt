@@ -54,8 +54,9 @@ data class ElectionTurnoutOverview(
     val byRole: Map<String, String>, val byLevel: Map<String, String>
 )
 data class ElectionChainOverview(
-    val matchesSealedHead: Boolean?, val sealedHead: String?,
-    val verified: Boolean, val totalBallots: Int, val recipe: String
+    val chainValid: Boolean, val matchesSealedHead: Boolean?, val sealedHead: String?,
+    val verified: Boolean, val totalBallots: Int, val recipe: String,
+    val brokenAtSeq: Int?, val reason: String?
 )
 data class ElectionReportingOverview(
     val turnout: ElectionTurnoutOverview,
