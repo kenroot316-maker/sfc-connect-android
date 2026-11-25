@@ -272,3 +272,27 @@ Both routes require the canonical PARENT role and campus tenant context. The cli
 The Android project now contains typed parent Retrofit declarations, DTO/domain mappings, a PARENT-only repository, a family workspace view model and screen, and unit tests for the safe unconfigured state and role rejection. The workspace presents linked-child summaries and read-only detail for attendance, grades, and finance. Mock payment creation/confirmation routes are intentionally not included; no financial transaction can be initiated from this mobile workspace.
 
 This implementation is not connected to a server. The composition root supplies no parent repository, so it makes no API requests and shows an explicit secure-connection-pending state. Do not enable it until an approved non-production HTTPS API origin and parent test account are provided. Verify multi-child, unlinked-child, campus-mismatch, and account-switch behavior in staging before release.
+
+
+## Verified elections API and mobile voter workspace
+
+The existing I-LEARN API exposes a dedicated Elections module at `/v1/elections`. The Android voter workspace uses only these authenticated, campus-scoped routes:
+- `GET /v1/elections/mine` — elections on the caller's sealed voter roll, with status and whether the caller has voted.
+- `GET /v1/elections/:id/ballot` — positions and active candidates, without tally/results.
+- `POST /v1/elections/:id/vote` — submits position/candidate selections; the backend checks the election status and time window, sealed-roll entitlement, already-voted flag, position limits and candidate validity.
+- `POST /v1/elections/:id/verify` — verifies a one-time receipt and returns the ballot associated with that receipt.
+
+Backend security properties verified in `ElectionsController`, `ElectionsService`, and `elections.integrity`:
+- The voter roll is built server-side when an election opens. Eligibility is not accepted from the mobile request.
+- Student, faculty, and parent are the voter-roll source roles. Student eligibility can be narrowed by level, grade, and program. Faculty and parent eligibility is role-based.
+- A voter can cast only once. The service serializes casts with a row lock and uses a conditional voter-roll update as a second duplicate-vote guard.
+- Ballot rows have no voter identity column. The receipt is returned once, stored only as a hash, and is not written into the audit log. A receipt is the only means of verifying the exact ballot later.
+- Ballot sequence hashes form a tamper-evident chain. Closing checks the chain counter before sealing it.
+- Results are withheld unless public under election settings or the caller manages the election. The mobile voter workspace does not call results or chain endpoints.
+- Feature entitlement and campus isolation are enforced by the API; client-side role checks are only presentation safeguards.
+
+The Android project now includes typed Retrofit contracts, DTO/domain mapping, a role-gated repository for STUDENT/FACULTY/PARENT, a voter workspace view model and Compose UI, and tests for the unconfigured state and unsupported-role denial. It lists assigned elections, displays positions/candidates, supports bounded selections and abstentions, submits ballots, and displays the receipt returned by the API.
+
+The receipt is intentionally not persisted by the app and cannot be recovered from the API. The user must save the one-time code when it is shown. The verify form is available after the API reports that the caller has already voted. No candidate tallies, admin mutation routes, officer management, roll preview, open/close/publish/cancel, reactions, or audit-chain screens have been added to the mobile app yet.
+
+This workspace is NOT connected to an API instance: the composition root passes a null repository, so no network request or ballot submission can occur. Do not connect to production for testing. Before enabling against an approved staging instance, verify student/faculty/parent eligibility, sealed-roll membership, time-window boundaries, double-submit/concurrency behavior, receipt display and recovery expectations, results visibility, campus isolation, and audit-chain integrity.
