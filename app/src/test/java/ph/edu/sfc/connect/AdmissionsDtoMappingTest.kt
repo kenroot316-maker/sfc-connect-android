@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionCampusDto
-import ph.edu.sfc.connect.data.remote.admissions.AdmissionDocumentDto
+import ph.edu.sfc.connect.data.remote.admissions.AdmissionStatusDocumentDto
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionLandingDto
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionNextWindowDto
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionRequirementDto
@@ -86,18 +86,23 @@ class AdmissionsDtoMappingTest {
             ),
             documentsDeleteAfter = null,
             documents = listOf(
-                AdmissionDocumentDto(
+                AdmissionStatusDocumentDto(
                     code = "REPORT_CARD",
                     label = "Report card",
                     description = null,
-                    guidance = null,
                     mode = "UPLOAD",
                     required = true,
+                    guidance = null,
+                    order = 1,
                     status = "REJECTED",
-                    reviewerNote = "Please upload a clearer copy.",
                     deferredUntil = null,
-                    fileName = "report.pdf",
-                    uploadedAt = null
+                    reviewerNote = "Please upload a clearer copy.",
+                    filename = "report.pdf",
+                    byteSize = 1024L,
+                    documentUrl = "https://signed.example.test/document",
+                    id = "document-1",
+                    requirementId = "requirement-1",
+                    receivedAt = "2026-11-20T09:00:00.000Z"
                 )
             ),
             nextAction = "Upload or defer the requested document.",
@@ -110,5 +115,7 @@ class AdmissionsDtoMappingTest {
         assertEquals("Upload or defer the requested document.", status.nextAction)
         assertEquals("Please upload a clearer copy.", status.documents.single().reviewerNote)
         assertEquals("report.pdf", status.documents.single().fileName)
+        assertEquals(1024L, status.documents.single().byteSize)
+        assertEquals("2026-11-20T09:00:00.000Z", status.documents.single().receivedAt)
     }
 }
