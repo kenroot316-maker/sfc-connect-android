@@ -29,7 +29,7 @@ class AuthRepositoryImpl(
             if (body.accessToken.isBlank()) return Result.failure(AuthFailure.InvalidResponse)
             tokenStore.write(body.accessToken)
             val user = body.user.toDomain().copy(isOfflineSession = false)
-            offlineSessionStore?.save(user)
+            runCatching { offlineSessionStore?.save(user) }
             Result.success(user)
         } catch (error: IOException) {
             Result.failure(AuthFailure.NetworkUnavailable)
@@ -65,7 +65,7 @@ class AuthRepositoryImpl(
                 response.body() == null -> Result.failure(AuthFailure.InvalidResponse)
                 else -> {
                     val user = response.body()!!.toDomain().copy(isOfflineSession = false)
-                    offlineSessionStore?.save(user)
+                    runCatching { offlineSessionStore?.save(user) }
                     Result.success(user)
                 }
             }
