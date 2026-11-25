@@ -2,14 +2,10 @@ package ph.edu.sfc.connect.data.repository
 
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
-import ph.edu.sfc.connect.data.remote.admissions.AdmissionLandingDto
-import ph.edu.sfc.connect.data.remote.admissions.AdmissionStatusDto
-import ph.edu.sfc.connect.data.remote.admissions.ApplicantDraftViewDto
 import ph.edu.sfc.connect.data.remote.admissions.ApplicantStatusLookupRequest
 import ph.edu.sfc.connect.data.remote.admissions.CreateApplicantDraftRequest
 import ph.edu.sfc.connect.data.remote.admissions.PatchApplicantDraftRequest
 import ph.edu.sfc.connect.data.remote.admissions.ApplicantDraftValuesDto
-import ph.edu.sfc.connect.data.remote.admissions.SubmitApplicantDraftRequest
 import ph.edu.sfc.connect.data.security.ApplicantCredentialStore
 import ph.edu.sfc.connect.domain.model.AdmissionLanding
 import ph.edu.sfc.connect.domain.model.AdmissionStatus
@@ -89,7 +85,11 @@ class ApplicantAdmissionsRepositoryImpl(
                 .checked { it }
             lookup.fold(
                 onSuccess = { verified ->
-                    api.status(verified.reference, trackingCode.trim()).checked { it.toDomain() }
+                    api.status(verified.reference, trackingCode.trim()).checked { it.toDomain() }.onSuccess {
+                    credentialStore.write(
+                        ApplicantCredential(reference.trim(), "", trackingCode.trim(), ApplicantCredentialKind.TRACKING)
+                    )
+                }
                 },
                 onFailure = { Result.failure(it) }
             )
