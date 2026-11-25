@@ -66,7 +66,7 @@ object ApplicantReviewSummaryBuilder {
             title = "Previous school",
             fields = listOf(
                 field("School", values.previousSchool),
-                field("School address", values.previousSchoolAddress),
+                field("Previous school address", values.previousSchoolAddress),
                 field("Last grade completed", values.lastGradeCompleted)
             )
         )
