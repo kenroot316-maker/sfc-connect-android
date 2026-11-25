@@ -19,8 +19,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -147,16 +153,55 @@ private fun SignInFoundationScreen(onBack: () -> Unit) {
             Text("Welcome to SFC Connect", color = SfcBrown, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Secure sign-in will connect to the existing I-LEARN account service. " +
-                    "Authentication is not enabled in this foundation screen yet.",
+                "Use your existing school account. Your access and dashboard will be determined by the I-LEARN account service.",
                 color = SfcBrownLight,
                 fontSize = 15.sp,
                 lineHeight = 23.sp
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(26.dp))
+            var email by remember { mutableStateOf("") }
+            var password by remember { mutableStateOf("") }
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("School email") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(14.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Password") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Secure connection setup is in progress. Sign-in will be enabled after an approved non-production API environment is connected and tested.",
+                color = SfcBrownLight,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(24.dp))
             Button(
-                onClick = onBack,
+                onClick = { },
+                enabled = false,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = SfcBrownLight.copy(alpha = 0.35f),
+                    disabledContentColor = SfcBrown
+                )
+            ) {
+                Text("Sign in — coming soon")
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text("Back")
