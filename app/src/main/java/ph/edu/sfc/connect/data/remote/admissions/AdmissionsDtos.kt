@@ -72,8 +72,7 @@ data class CreateApplicantDraftRequest(val campusCode: String)
 data class CreateApplicantDraftResponse(
     val reference: String,
     val draftToken: String,
-    val status: String,
-    val windowId: String
+    val status: String
 )
 
 data class PatchApplicantDraftRequest(val values: ApplicantDraftValuesDto)
