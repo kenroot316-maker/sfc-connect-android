@@ -1,0 +1,91 @@
+package ph.edu.sfc.connect.ui.elections
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import ph.edu.sfc.connect.domain.model.ElectionBallot
+import ph.edu.sfc.connect.domain.model.ElectionReceipt
+import ph.edu.sfc.connect.domain.model.ElectionSummary
+import ph.edu.sfc.connect.domain.model.VerifiedElectionBallot
+import ph.edu.sfc.connect.domain.repository.ElectionsRepository
+
+data class ElectionsState(
+    val configured: Boolean = false, val loading: Boolean = false, val error: String? = null,
+    val elections: List<ElectionSummary> = emptyList(), val ballot: ElectionBallot? = null,
+    val selections: Map<String, List<String>> = emptyMap(), val receipt: ElectionReceipt? = null,
+    val verified: VerifiedElectionBallot? = null, val receiptInput: String = ""
+)
+
+class ElectionsViewModel(private val repository: ElectionsRepository? = null, private val role: String) : ViewModel() {
+    private val allowed = role in setOf("STUDENT", "FACULTY", "PARENT")
+    private val _state = MutableStateFlow(ElectionsState(configured = repository != null && allowed))
+    val state: StateFlow<ElectionsState> = _state.asStateFlow()
+
+    fun refresh() {
+        if (!allowed) { _state.value = _state.value.copy(error = "Voting is available only to eligible student, faculty, or parent accounts."); return }
+        val repo = repository ?: run {
+            _state.value = _state.value.copy(configured = false, error = "Elections will appear after a secure, approved school API connection is configured.")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.mine()
+            _state.value = _state.value.copy(loading = false,
+                elections = result.getOrNull().orEmpty(), error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun open(electionId: String) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null, ballot = null, selections = emptyMap(), receipt = null, verified = null)
+            val result = repo.ballot(electionId)
+            _state.value = _state.value.copy(loading = false, ballot = result.getOrNull(),
+                selections = result.getOrNull()?.positions?.associate { it.id to emptyList() }.orEmpty(),
+                error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun toggle(positionId: String, candidateId: String) {
+        val ballot = _state.value.ballot ?: return
+        val position = ballot.positions.firstOrNull { it.id == positionId } ?: return
+        val current = _state.value.selections[positionId].orEmpty()
+        val next = if (candidateId in current) current - candidateId
+            else if (current.size < position.maxSelections) current + candidateId else current
+        _state.value = _state.value.copy(selections = _state.value.selections + (positionId to next))
+    }
+
+    fun submitVote() {
+        val repo = repository ?: return
+        val ballot = _state.value.ballot ?: return
+        if (!ballot.open || ballot.hasVoted) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.cast(ballot.id, _state.value.selections)
+            _state.value = _state.value.copy(loading = false, receipt = result.getOrNull(),
+                error = result.exceptionOrNull()?.message)
+            if (result.isSuccess) refresh()
+        }
+    }
+
+    fun setReceipt(value: String) { _state.value = _state.value.copy(receiptInput = value, verified = null) }
+
+    fun verifyReceipt() {
+        val repo = repository ?: return
+        val ballot = _state.value.ballot ?: return
+        val receipt = _state.value.receiptInput.trim()
+        if (receipt.isBlank()) { _state.value = _state.value.copy(error = "Enter your receipt code first."); return }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.verify(ballot.id, receipt)
+            _state.value = _state.value.copy(loading = false, verified = result.getOrNull(),
+                error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun back() { _state.value = _state.value.copy(ballot = null, selections = emptyMap(), verified = null, receiptInput = "", error = null) }
+    fun clear() { _state.value = ElectionsState(configured = repository != null && allowed) }
+}
