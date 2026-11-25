@@ -57,7 +57,7 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                 }
             } else {
                 val detail = state.selectedChild!!
-                Text(detail.profile.fullName, color = ParentBrown, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(listOf(detail.profile.firstName, detail.profile.lastName).filter(String::isNotBlank).joinToString(" "), color = ParentBrown, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(listOfNotNull(detail.profile.section, detail.profile.gradeLevel, detail.profile.academicYearCode).joinToString(" • "),
                     color = ParentMuted)
                 SectionTitle("Attendance")
