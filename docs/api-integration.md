@@ -435,8 +435,8 @@ OkHttp request sink; only the successful API response confirms receipt. The
 selected byte array is cleared from memory after the request completes and is
 not persisted by the app. Because the upload route has no idempotency key, the
 admissions OkHttp client disables automatic connection retries. After a
-connection interruption the result is treated as uncertain: applicants should
-resume the draft or refresh status before manually retrying, to avoid creating
+transport interruption or server-side error the result is treated as
+uncertain: applicants should resume the draft or refresh status before manually retrying, to avoid creating
 a duplicate stored asset. Applicant response mapping uses the public checklist's
 compact `fileName` / `uploadedAt` shape, not the registrar's richer
 document-detail shape.
