@@ -44,7 +44,7 @@ interface CommunicationApi {
     @GET("v1/announcements")
     suspend fun announcements(
         @Header("Authorization") bearerToken: String,
-        @Header("x-tenant-id") campusId: String,
+        @Header("x-tenant-id") campusId: String?,
         @Query("limit") limit: Int = 50
     ): Response<List<AnnouncementDto>>
 }
