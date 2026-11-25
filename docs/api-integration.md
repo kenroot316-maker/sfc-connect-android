@@ -327,3 +327,52 @@ The report UI deliberately renders aggregate results only. It does not display p
 Reporting is on-demand through a refresh control rather than continuous polling. The API/repository path is implemented, but the composition root still provides no connected ElectionAdminRepository. Therefore this UI currently makes no live requests and does not expose real election data. A staging API and test accounts are required before integration verification.
 
 The chain summary distinguishes the server's cryptographic `valid` verdict from `matchesSealedHead`. Both must be true for the app to label the chain verified; a broken chain also displays the server-provided reason and first broken sequence when present. The mobile model intentionally does not retain or render the returned per-ballot selections. The admin detail endpoint does not return candidate slogans/biographies, so candidate edits omit blank optional profile fields rather than accidentally clearing data the app did not receive.
+
+
+## School events and calendar — backend discovery and integration gate
+
+The current I-LEARN API module inventory was inspected before adding an Android
+calendar. It contains an announcements module, but no general-purpose school
+events/calendar controller or route was found in the inspected module tree.
+The Prisma schema has distinct `FormationEvent` and `AdmissionEvent` concepts;
+these are specialized faith-formation and admissions records, not a verified
+general school calendar. The Android app must not relabel either record type as
+a campus-wide event feed.
+
+### Safe current behavior
+- Announcements remain available through the verified `GET /v1/announcements`
+  contract and retain their published timestamp, audience, pinned state, and
+  campus/network scope.
+- An announcement's `publishedAt` is the time it was published, not an event
+  start time. It must never be displayed as an event date.
+- No event creation, RSVP, reminder, recurrence, or calendar-sync request is
+  enabled from Android until a general event API is specified and reviewed.
+- The Android composition root remains disconnected; no production request or
+  school record access is performed.
+
+### Proposed general event contract for backend review
+A future campus-scoped event resource should define, at minimum:
+- stable event ID, title, description, category, and optional image/attachment;
+- start and end timestamps with an explicit timezone (school default
+  `Asia/Manila`), plus all-day event semantics;
+- venue or online meeting details;
+- audience rules for roles and, where supported, academic level, grade,
+  section, and department;
+- draft, published, cancelled, and completed states;
+- creator/updater audit metadata and campus tenant ownership;
+- read/list/detail routes that enforce JWT role, audience, and tenant checks;
+- management routes with explicit backend role policy;
+- optional RSVP/attendance and reminder routes only after their privacy,
+  duplicate-submission, and notification semantics are defined.
+
+The mobile calendar should consume only published events visible to the signed-in
+account. Filtering in the UI is presentation convenience, not authorization.
+The server must enforce audience and tenant boundaries on every read and write.
+
+### Android implementation gate
+Do not add Retrofit paths based on guessed route names or guessed DTOs. Once the
+backend exposes a reviewed general event contract, add typed DTOs, repository
+methods, role/audience tests, and a calendar screen with month/agenda views.
+Until then, the existing announcements feed is the only verified source for
+school-wide updates; its publication dates must remain clearly labelled as
+publication dates rather than scheduled activities.
