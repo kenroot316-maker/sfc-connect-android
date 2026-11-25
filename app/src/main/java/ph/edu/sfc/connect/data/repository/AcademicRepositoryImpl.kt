@@ -23,9 +23,7 @@ class AcademicRepositoryImpl(
     private val role: String
 ) : AcademicDataRepository {
 
-    private val canReadAcademicCatalogue = role in setOf(
-        "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY"
-    )
+    private val canReadAcademicCatalogue = canReadAcademicCatalogueRole(role)
 
     override suspend fun academicYears(): Result<List<AcademicYear>> =
         request { bearer, campus ->
@@ -122,3 +120,7 @@ sealed class AcademicFailure(message: String) : Exception(message) {
     data object RequestRejected : AcademicFailure("The request could not be completed.")
     data object Unexpected : AcademicFailure("Something went wrong. Please try again.")
 }
+
+internal fun canReadAcademicCatalogueRole(role: String): Boolean = role in setOf(
+    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY"
+)
