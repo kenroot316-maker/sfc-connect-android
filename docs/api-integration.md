@@ -203,3 +203,19 @@ verified endpoints and server-side relationship checks.
 The announcement Retrofit header is nullable so a network-wide account can
 omit x-tenant-id when the backend allows it. Campus-only notification actions
 still require an explicit campus ID.
+
+
+## Android academic repository status (current)
+
+The read-only academic repository and domain models are now implemented for
+academic years, sections, subjects, faculty, and loads. The repository reuses
+the encrypted Keystore token, requires an explicit campus ID, normalizes empty
+optional filters to omitted query parameters, and maps the verified API
+responses into domain models. It also applies a conservative client-side
+read-role guard matching the controller's current allowlist; backend JWT/RBAC
+and tenant enforcement remain authoritative.
+
+The role guard has a unit test covering all six allowed roles and rejecting
+student, parent, finance, HR, unknown, and incorrectly cased role values.
+This repository is not yet injected into the app, and no academic screen or
+live academic request is active. The app remains disconnected from production.
