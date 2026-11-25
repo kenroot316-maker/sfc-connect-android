@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.sp
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.domain.model.HomeDestination
 import ph.edu.sfc.connect.domain.model.destinationForRole
+import ph.edu.sfc.connect.data.repository.canReadAcademicCatalogueRole
+import ph.edu.sfc.connect.ui.academic.AcademicScreen
+import ph.edu.sfc.connect.ui.academic.AcademicViewModel
 import ph.edu.sfc.connect.ui.communication.CommunicationScreen
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 
@@ -41,7 +44,18 @@ fun RoleHomeScreen(
     communicationViewModel: CommunicationViewModel? = null
 ) {
     var showCommunication by remember { mutableStateOf(false) }
-    LaunchedEffect(user.userId) { communicationViewModel?.clearForSessionChange() }
+    var showAcademics by remember { mutableStateOf(false) }
+    val academicViewModel = remember(user.userId, user.role) { AcademicViewModel(repository = null, role = user.role) }
+    LaunchedEffect(user.userId) {
+        communicationViewModel?.clearForSessionChange()
+        academicViewModel.clear()
+        showCommunication = false
+        showAcademics = false
+    }
+    if (showAcademics) {
+        AcademicScreen(viewModel = academicViewModel, onBack = { showAcademics = false })
+        return
+    }
     if (showCommunication && communicationViewModel != null) {
         CommunicationScreen(viewModel = communicationViewModel, onBack = { showCommunication = false })
         return
@@ -77,6 +91,15 @@ fun RoleHomeScreen(
             )
             Text(heading, color = SfcBrown, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = SfcBrownLight, fontSize = 15.sp)
+            if (canReadAcademicCatalogueRole(user.role)) {
+                OutlinedButton(
+                    onClick = { showAcademics = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Academic information", color = SfcBrown, fontWeight = FontWeight.SemiBold)
+                }
+            }
             OutlinedButton(
                 onClick = { showCommunication = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
