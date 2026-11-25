@@ -286,6 +286,7 @@ fun ApplicantAdmissionsScreen(
                     state.draft?.let { draft ->
                         Text("${draft.campusName} • ${draft.windowName}", color = BrownLight, fontSize = 12.sp)
                         Text("Reference: ${draft.reference} • ${draft.status}", color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        DraftSaveStatusNotice(state.draftSaveStatus)
                         if (state.hasPendingLocalEdits) {
                             Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF1D8), shape = RoundedCornerShape(10.dp)) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -520,7 +521,15 @@ fun ApplicantAdmissionsScreen(
                                 enabled = state.isConfigured && !state.isLoading && consentReviewed,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Brown)
-                            ) { Text("Save reviewed draft") }
+                            ) {
+                                Text(
+                                    if (state.draftSaveStatus == ApplicantDraftSaveStatus.SAVING_TO_SERVER) {
+                                        "Saving draft…"
+                                    } else {
+                                        "Save reviewed draft"
+                                    }
+                                )
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
@@ -644,6 +653,59 @@ fun ApplicantAdmissionsScreen(
     }
 }
 
+
+@Composable
+private fun DraftSaveStatusNotice(status: ApplicantDraftSaveStatus) {
+    if (status == ApplicantDraftSaveStatus.IDLE) return
+
+    val (heading, detail, background) = when (status) {
+        ApplicantDraftSaveStatus.IDLE -> return
+        ApplicantDraftSaveStatus.LOCAL_RECOVERY_SAVED -> Triple(
+            "Saved on this device",
+            "Your latest edits are encrypted on this device. They have not yet been confirmed by the school.",
+            Color(0xFFEAF2E7)
+        )
+        ApplicantDraftSaveStatus.LOCAL_RECOVERY_UNAVAILABLE -> Triple(
+            "Device recovery unavailable",
+            "The latest edit is only in this open session. Keep the app open; it may not survive closing the app.",
+            Color(0xFFFFF1D8)
+        )
+        ApplicantDraftSaveStatus.SAVING_TO_SERVER -> Triple(
+            "Saving to admissions",
+            "Waiting for the admissions service to confirm the draft save.",
+            Color(0xFFFFF8E9)
+        )
+        ApplicantDraftSaveStatus.SERVER_CONFIRMED -> Triple(
+            "Draft save confirmed",
+            "The admissions service returned the same values you entered.",
+            Color(0xFFEAF2E7)
+        )
+        ApplicantDraftSaveStatus.SERVER_CONFIRMED_WITH_LOCAL_CHANGES -> Triple(
+            "Server response needs review",
+            "The server returned values different from your latest edits. Your entered version is preserved on this device and has not all been confirmed by the server.",
+            Color(0xFFFFF1D8)
+        )
+        ApplicantDraftSaveStatus.SERVER_SAVE_FAILED -> Triple(
+            "Not confirmed by the school",
+            "The save was not confirmed. Your latest edits remain available in encrypted device recovery.",
+            Color(0xFFFFF1D8)
+        )
+    }
+
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = background,
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Column(
+            Modifier.padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(heading, color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(detail, color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
 
 @Composable
 private fun ApplicantReviewGroupCard(group: ApplicantReviewGroup) {
