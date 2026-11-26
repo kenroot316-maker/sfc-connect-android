@@ -454,7 +454,7 @@ private fun HomeDashboard(
             ) {
                 Box(
                     modifier = Modifier.background(
-                        Brush.linearGradient(listOf(Color(0xFF4A3024), Color(0xFF73513B), Color(0xFF4A3024)))
+                        Brush.linearGradient(listOf(Color(0xFF3F2A20), Color(0xFF735541), Color(0xFF3F2A20)))
                     ).padding(20.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -518,9 +518,7 @@ private fun HomeDashboard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    Surface(color = Color(0xFFF1E8D8), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Outlined.Campaign, contentDescription = null, tint = SfcBrown, modifier = Modifier.padding(11.dp).size(22.dp))
-                    }
+                    Icon(Icons.Outlined.Campaign, contentDescription = null, tint = SfcGold, modifier = Modifier.size(24.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("School announcements & inbox", color = SfcBrown, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text("Stay up to date with your school community.", color = SfcMuted, fontSize = 11.sp)
@@ -606,14 +604,12 @@ private fun ServiceRowCard(service: ServiceItem, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(color = Color(0xFFF1E8D8), shape = RoundedCornerShape(14.dp)) {
-                Icon(
-                    service.icon,
-                    contentDescription = null,
-                    tint = SfcBrown,
-                    modifier = Modifier.padding(12.dp).size(23.dp)
-                )
-            }
+            Icon(
+                service.icon,
+                contentDescription = null,
+                tint = SfcGold,
+                modifier = Modifier.size(27.dp)
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(service.title, color = SfcBrown, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(service.description, color = SfcMuted, fontSize = 11.sp, lineHeight = 16.sp)
