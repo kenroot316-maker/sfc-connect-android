@@ -422,6 +422,7 @@ private fun AdminEditUserDialog(
     var role by remember(user.id) { mutableStateOf(user.role) }
     var campusId by remember(user.id) { mutableStateOf(user.campusId.orEmpty()) }
     var active by remember(user.id) { mutableStateOf(user.active) }
+    var confirmDeactivation by remember(user.id) { mutableStateOf(false) }
     val networkRole = role in NETWORK_ROLES
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -456,14 +457,56 @@ private fun AdminEditUserDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name, role, campusId.takeIf(String::isNotBlank), active) },
+                onClick = {
+                    if (user.active && !active) confirmDeactivation = true
+                    else onSave(name, role, campusId.takeIf(String::isNotBlank), active)
+                },
                 enabled = !isSaving && name.isNotBlank() &&
                     (actorRole != "SUPER_ADMIN" || networkRole || campusId.isNotBlank())
-            ) { Text(if (isSaving) "Saving…" else "Save changes", color = UsersBrown, fontWeight = FontWeight.Bold) }
+            ) {
+                Text(
+                    when {
+                        isSaving -> "Saving…"
+                        user.active && !active -> "Continue to deactivate"
+                        else -> "Save changes"
+                    },
+                    color = if (user.active && !active) UsersDanger else UsersBrown,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !isSaving) { Text("Cancel", color = UsersMuted) } },
         containerColor = Color.White
     )
+    if (confirmDeactivation) {
+        AlertDialog(
+            onDismissRequest = { if (!isSaving) confirmDeactivation = false },
+            title = { Text("Deactivate this account?", color = UsersDanger, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "This blocks future sign-ins and revokes existing sessions. The account and its school records are retained; no data is deleted.",
+                    color = UsersMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDeactivation = false
+                        onSave(name, role, campusId.takeIf(String::isNotBlank), false)
+                    },
+                    enabled = !isSaving
+                ) { Text("Deactivate account", color = UsersDanger, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeactivation = false }, enabled = !isSaving) {
+                    Text("Keep active", color = UsersBrown)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
 }
 
 @Composable
