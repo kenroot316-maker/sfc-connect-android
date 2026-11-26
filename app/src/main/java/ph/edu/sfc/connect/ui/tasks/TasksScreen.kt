@@ -69,6 +69,9 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
     val context = LocalContext.current
     var showCreateFacultyTask by remember { mutableStateOf(false) }
     var taskAwaitingPublishConfirmation by remember { mutableStateOf<String?>(null) }
+    var taskAwaitingArchiveConfirmation by remember { mutableStateOf<String?>(null) }
+    var taskAwaitingUnarchiveConfirmation by remember { mutableStateOf<String?>(null) }
+    var taskAwaitingDuplicateConfirmation by remember { mutableStateOf<String?>(null) }
     var uploadTargetQuestionId by remember { mutableStateOf<String?>(null) }
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -277,9 +280,14 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                                     task = task,
                                     onOpen = { viewModel.openFacultyTaskBoard(task.id) },
                                     isPublishing = state.publishingFacultyTaskId == task.id,
+                                    isBusy = state.taskLifecycleActionId == task.id,
                                     onPublish = if (task.status.equals("DRAFT", ignoreCase = true)) {
                                         { taskAwaitingPublishConfirmation = task.id }
-                                    } else null
+                                    } else null,
+                                    onEdit = { viewModel.openFacultyTaskEdit(task.id) },
+                                    onDuplicate = { taskAwaitingDuplicateConfirmation = task.id },
+                                    onArchive = { taskAwaitingArchiveConfirmation = task.id },
+                                    onUnarchive = { taskAwaitingUnarchiveConfirmation = task.id }
                                 )
                             }
                         }
@@ -303,6 +311,102 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
             onCreate = { loadId, kind, title, instructions, component, mode, maxScore ->
                 viewModel.createFacultyTask(loadId, kind, title, instructions, component, mode, maxScore)
             }
+        )
+    }
+
+    if (state.isLoadingFacultyTaskDetail) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Loading task details", color = TaskInk, fontWeight = FontWeight.Bold) },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(color = TaskGold, modifier = Modifier.height(22.dp))
+                    Text("Checking the task and assigned teaching-load permissions…", color = TaskMuted, fontSize = 13.sp)
+                }
+            },
+            confirmButton = {},
+            containerColor = Color.White
+        )
+    }
+
+    state.editingFacultyTaskDetail?.let { detail ->
+        EditFacultyTaskDialog(
+            detail = detail,
+            isSaving = state.isUpdatingFacultyTask,
+            errorMessage = state.facultyActionError,
+            onDismiss = viewModel::closeFacultyTaskEdit,
+            onSave = { title, instructions, component, mode, maxScore ->
+                viewModel.updateFacultyTask(title, instructions, component, mode, maxScore)
+            }
+        )
+    }
+
+    taskAwaitingDuplicateConfirmation?.let { taskId ->
+        AlertDialog(
+            onDismissRequest = { if (state.taskLifecycleActionId == null) taskAwaitingDuplicateConfirmation = null },
+            title = { Text("Duplicate this task?", color = TaskInk, fontWeight = FontWeight.Bold) },
+            text = { Text("A new draft copy will be created with its questions and answer key. Existing learner submissions will not be copied.", color = TaskMuted, fontSize = 13.sp) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.duplicateFacultyTask(taskId)
+                        taskAwaitingDuplicateConfirmation = null
+                    },
+                    enabled = state.taskLifecycleActionId == null
+                ) { Text("Create copy", color = TaskInk, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskAwaitingDuplicateConfirmation = null }, enabled = state.taskLifecycleActionId == null) {
+                    Text("Cancel", color = TaskMuted)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
+    taskAwaitingArchiveConfirmation?.let { taskId ->
+        AlertDialog(
+            onDismissRequest = { if (state.taskLifecycleActionId == null) taskAwaitingArchiveConfirmation = null },
+            title = { Text("Archive this task?", color = TaskInk, fontWeight = FontWeight.Bold) },
+            text = { Text("Archiving removes the task from active work while keeping its submissions and grading history in the school record. This does not delete learner records.", color = TaskMuted, fontSize = 13.sp) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.archiveFacultyTask(taskId)
+                        taskAwaitingArchiveConfirmation = null
+                    },
+                    enabled = state.taskLifecycleActionId == null
+                ) { Text("Archive task", color = TaskInk, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskAwaitingArchiveConfirmation = null }, enabled = state.taskLifecycleActionId == null) {
+                    Text("Cancel", color = TaskMuted)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
+    taskAwaitingUnarchiveConfirmation?.let { taskId ->
+        AlertDialog(
+            onDismissRequest = { if (state.taskLifecycleActionId == null) taskAwaitingUnarchiveConfirmation = null },
+            title = { Text("Restore this task?", color = TaskInk, fontWeight = FontWeight.Bold) },
+            text = { Text("The task will return to draft status. Review its details before publishing it again.", color = TaskMuted, fontSize = 13.sp) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.unarchiveFacultyTask(taskId)
+                        taskAwaitingUnarchiveConfirmation = null
+                    },
+                    enabled = state.taskLifecycleActionId == null
+                ) { Text("Restore draft", color = TaskInk, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskAwaitingUnarchiveConfirmation = null }, enabled = state.taskLifecycleActionId == null) {
+                    Text("Cancel", color = TaskMuted)
+                }
+            },
+            containerColor = Color.White
         )
     }
 
@@ -390,7 +494,12 @@ private fun FacultyTaskCard(
     task: FacultyTaskDto,
     onOpen: () -> Unit,
     isPublishing: Boolean = false,
-    onPublish: (() -> Unit)? = null
+    isBusy: Boolean = false,
+    onPublish: (() -> Unit)? = null,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onArchive: () -> Unit,
+    onUnarchive: () -> Unit
 ) {
     Card(
         onClick = onOpen,
@@ -419,10 +528,30 @@ private fun FacultyTaskCard(
             if (onPublish != null && task.status.equals("DRAFT", ignoreCase = true)) {
                 Button(
                     onClick = onPublish,
-                    enabled = !isPublishing,
+                    enabled = !isPublishing && !isBusy,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
                 ) { Text(if (isPublishing) "Publishing…" else "Review & publish") }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                TextButton(onClick = onEdit, enabled = !isBusy && !isPublishing) {
+                    Text("Edit", color = TaskInk)
+                }
+                TextButton(onClick = onDuplicate, enabled = !isBusy && !isPublishing) {
+                    Text(if (isBusy) "Working…" else "Duplicate", color = TaskMuted)
+                }
+                if (task.status.equals("ARCHIVED", ignoreCase = true)) {
+                    TextButton(onClick = onUnarchive, enabled = !isBusy) {
+                        Text("Restore", color = TaskInk)
+                    }
+                } else {
+                    TextButton(onClick = onArchive, enabled = !isBusy && !isPublishing) {
+                        Text("Archive", color = Color(0xFF9C4B38))
+                    }
+                }
             }
         }
     }
@@ -913,6 +1042,103 @@ private fun StudentTaskQuestionCard(
 }
 
 
+
+@Composable
+private fun EditFacultyTaskDialog(
+    detail: ph.edu.sfc.connect.data.remote.tasks.FacultyTaskAuthorDetailDto,
+    isSaving: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String, String) -> Unit
+) {
+    val task = detail.task
+    var title by remember(task.id) { mutableStateOf(task.title) }
+    var instructions by remember(task.id) { mutableStateOf(task.instructions.orEmpty()) }
+    var component by remember(task.id) { mutableStateOf(task.component ?: "WW") }
+    var mode by remember(task.id) { mutableStateOf(task.submissionMode ?: "TEXT") }
+    var maxScore by remember(task.id) { mutableStateOf(task.maxScore?.toString() ?: "100") }
+    val components = listOf("WW", "PT", "QA", "FINAL")
+    val modes = listOf("TEXT", "FILE", "PAPER", "NONE", "ONLINE")
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        title = { Text("Edit task details", color = TaskInk, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "The school API protects submitted work. Some fields may be locked after learners have started.",
+                    color = TaskMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                Text("Task: ${task.title}", color = TaskMuted, fontSize = 11.sp)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Title") },
+                    singleLine = true,
+                    enabled = !isSaving
+                )
+                OutlinedTextField(
+                    value = instructions,
+                    onValueChange = { instructions = it.take(8000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Instructions") },
+                    minLines = 3,
+                    enabled = !isSaving
+                )
+                TaskChoiceField(
+                    label = "Grading component",
+                    value = component,
+                    options = components.map { it to it },
+                    enabled = !isSaving,
+                    onSelected = { component = it }
+                )
+                TaskChoiceField(
+                    label = "Submission method",
+                    value = mode,
+                    options = modes.map { it to it.replace('_', ' ').lowercase().replaceFirstChar { ch -> ch.uppercase() } },
+                    enabled = !isSaving,
+                    onSelected = { mode = it }
+                )
+                if (!task.kind.equals("QUIZ", ignoreCase = true)) {
+                    OutlinedTextField(
+                        value = maxScore,
+                        onValueChange = { raw ->
+                            if (raw.length <= 8 && raw.all { it.isDigit() || it == '.' }) maxScore = raw
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Maximum score") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        enabled = !isSaving
+                    )
+                } else {
+                    Text("Quiz maximum score is computed from its questions.", color = TaskMuted, fontSize = 11.sp)
+                }
+                if (errorMessage != null) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF8E8E4)), shape = RoundedCornerShape(12.dp)) {
+                        Text(errorMessage, Modifier.padding(11.dp), color = Color(0xFF8F332B), fontSize = 12.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(title, instructions, component, mode, maxScore) },
+                enabled = !isSaving && title.isNotBlank()
+            ) { Text(if (isSaving) "Saving…" else "Save changes", color = TaskInk, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSaving) { Text("Cancel", color = TaskMuted) }
+        },
+        containerColor = Color.White
+    )
+}
 
 @Composable
 private fun CreateFacultyTaskDialog(
