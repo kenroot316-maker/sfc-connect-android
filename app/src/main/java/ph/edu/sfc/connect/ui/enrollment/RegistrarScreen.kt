@@ -23,6 +23,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var candidateToEnroll by remember { mutableStateOf<EnrollmentCandidate?>(null) }
     var enrollmentToUpdate by remember { mutableStateOf<EnrollmentRecord?>(null) }
+    var enrollmentToMove by remember { mutableStateOf<EnrollmentRecord?>(null) }
     var pendingStatus by remember { mutableStateOf("DROPPED") }
     LaunchedEffect(viewModel) { viewModel.refresh(); viewModel.loadSections() }
     Surface(Modifier.fillMaxSize(), color = RegistrarIvory) {
@@ -65,7 +66,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = RegistrarGold)
                     when (state.activeTab) {
                         "enrollments" -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.enrollments, key = { it.id }) { item -> EnrollmentCard(item, viewModel.canWriteRecords()) { enrollmentToUpdate = item; pendingStatus = item.status } }
+                            items(state.enrollments, key = { it.id }) { item -> EnrollmentCard(item, viewModel.canWriteRecords(), { enrollmentToUpdate = item; pendingStatus = item.status }, { enrollmentToMove = item; viewModel.updateSectionId(item.sectionId) }) }
                             if (state.enrollments.isEmpty() && !state.loading) item { EmptyRegistrar("No enrollment records returned for these filters.") }
                         }
                         "candidates" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,7 +105,28 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { candidateToEnroll = null }) { Text("Cancel") } }
         )
     }
-    enrollmentToUpdate?.let { enrollment ->
+    enrollmentToMove?.let { enrollment ->
+        AlertDialog(
+            onDismissRequest = { enrollmentToMove = null },
+            title = { Text("Reassign learner section") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Learner: ${enrollment.learnerName}")
+                    Text("Current section: ${enrollment.sectionName}")
+                    SectionPicker(state.sections.filter { it.id != enrollment.sectionId }, state.sectionIdInput.takeIf { it != enrollment.sectionId } ?: "", viewModel::updateSectionId)
+                    Text("The server only permits a move within the same academic year and checks destination capacity.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.reassignEnrollment(enrollment.id, state.sectionIdInput); enrollmentToMove = null },
+                    enabled = !state.writeBusy && state.sectionIdInput.isNotBlank() && state.sectionIdInput != enrollment.sectionId
+                ) { Text("Confirm move") }
+            },
+            dismissButton = { TextButton(onClick = { enrollmentToMove = null }) { Text("Cancel") } }
+        )
+    }
+\n    enrollmentToUpdate?.let { enrollment ->
         AlertDialog(
             onDismissRequest = { enrollmentToUpdate = null },
             title = { Text("Change enrollment status") },
@@ -158,10 +180,10 @@ private fun RegistrarCard(title: String, subtitle: String, detail: String, onCli
 }
 
 @Composable
-private fun EnrollmentCard(item: EnrollmentRecord, canWrite: Boolean, onChangeStatus: () -> Unit) {
+private fun EnrollmentCard(item: EnrollmentRecord, canWrite: Boolean, onChangeStatus: () -> Unit, onReassign: () -> Unit) {
     Column {
         RegistrarCard(item.learnerName, "LRN: ${item.lrn ?: "Not recorded"} • ${item.status}", "${item.levelType} / ${item.gradeLevel} • ${item.sectionName} • ${item.academicYear}")
-        if (canWrite) OutlinedButton(onClick = onChangeStatus, modifier = Modifier.fillMaxWidth()) { Text("Change status") }
+        if (canWrite) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            OutlinedButton(onClick = onChangeStatus, modifier = Modifier.weight(1f)) { Text("Change status") }\n            OutlinedButton(onClick = onReassign, modifier = Modifier.weight(1f)) { Text("Move section") }\n        }
     }
 }
 
