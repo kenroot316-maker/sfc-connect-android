@@ -1,6 +1,9 @@
 package ph.edu.sfc.connect.domain.repository
 
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
+import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskActionResultDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTasksDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskStartResultDto
@@ -12,6 +15,9 @@ import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmissionHistoryDto
 interface TasksRepository {
     suspend fun loadStudentTasks(): Result<StudentTasksDto>
     suspend fun loadFacultyTasks(): Result<FacultyTasksDto>
+    suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>>
+    suspend fun createFacultyTask(body: CreateFacultyTaskRequestDto): Result<FacultyTaskActionResultDto>
+    suspend fun publishFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>
     suspend fun loadStudentTaskDetail(taskId: String): Result<StudentTaskDetailDto>
     suspend fun startStudentTask(taskId: String): Result<StudentTaskStartResultDto>
     suspend fun autosaveStudentTask(taskId: String, body: StudentTaskWorkRequestDto): Result<StudentTaskAutosaveResultDto>
