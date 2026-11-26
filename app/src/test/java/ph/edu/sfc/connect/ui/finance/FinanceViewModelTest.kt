@@ -51,4 +51,18 @@ class FinanceViewModelTest {
         assertEquals("OR-0010", viewModel.state.value.orFrom)
         assertEquals("OR-0020", viewModel.state.value.orTo)
     }
+
+    @Test
+    fun clearCollectionFiltersResetsAllFilterFields() {
+        val viewModel = FinanceViewModel(repository = null)
+
+        viewModel.updateCollectionDay("2026-11-26")
+        viewModel.updateOrFrom("OR-0010")
+        viewModel.updateOrTo("OR-0020")
+        viewModel.clearCollectionFilters()
+
+        assertEquals("", viewModel.state.value.collectionDay)
+        assertEquals("", viewModel.state.value.orFrom)
+        assertEquals("", viewModel.state.value.orTo)
+    }
 }
