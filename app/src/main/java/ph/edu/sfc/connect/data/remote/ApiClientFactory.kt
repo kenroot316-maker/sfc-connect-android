@@ -146,7 +146,7 @@ object ApiClientFactory {
         createValidatedRetrofit(baseUrl, httpClient).create(NetworkApi::class.java)
 
     fun createEnrollmentApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): EnrollmentApi =
-        createValidatedRetrofit(baseUrl, httpClient).create(EnrollmentApi::class.java)
+        createValidatedRetrofit(baseUrl, httpClient.newBuilder().retryOnConnectionFailure(false).build()).create(EnrollmentApi::class.java)
 
     fun createMediaApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): MediaApi =
         createValidatedRetrofit(
