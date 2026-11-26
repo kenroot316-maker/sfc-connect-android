@@ -73,6 +73,38 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                 Text(listOf(detail.profile.firstName, detail.profile.lastName).filter(String::isNotBlank).joinToString(" "), color = ParentBrown, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(listOfNotNull(detail.profile.sectionName, detail.profile.gradeLevel, detail.profile.academicYearCode).joinToString(" • "),
                     color = ParentMuted)
+                SectionTitle("Class schedule")
+                val scheduleRows = detail.schedule?.rows.orEmpty()
+                if (scheduleRows.isEmpty()) {
+                    Text("No class schedule is available for the current term.", color = ParentMuted, fontSize = 12.sp)
+                } else {
+                    Text(
+                        listOfNotNull(detail.schedule?.termCode, detail.schedule?.sectionName).joinToString(" • "),
+                        color = ParentMuted,
+                        fontSize = 11.sp
+                    )
+                    scheduleRows.forEach { row ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${row.code} • ${row.subject}", color = ParentBrown, fontWeight = FontWeight.SemiBold)
+                                row.facultyName?.takeIf(String::isNotBlank)?.let {
+                                    Text("Faculty: $it", color = ParentMuted, fontSize = 11.sp)
+                                }
+                                row.entries.forEach { entry ->
+                                    Text(
+                                        listOfNotNull(
+                                            entry.day.takeIf(String::isNotBlank),
+                                            listOf(entry.start, entry.end).filter(String::isNotBlank).joinToString("–").takeIf(String::isNotBlank),
+                                            entry.room?.takeIf(String::isNotBlank)?.let { "Room $it" }
+                                        ).joinToString(" • "),
+                                        color = ParentMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 SectionTitle("Attendance")
                 Text("Present: ${detail.attendance.present}  •  Late: ${detail.attendance.late}  •  Absent: ${detail.attendance.absent}",
                     color = ParentBrown)
@@ -88,10 +120,38 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                     color = ParentBrown)
                 Text("Balance: ${money(detail.finance.balance)}", color = ParentBrown, fontWeight = FontWeight.Bold)
                 detail.finance.assessments.forEach { assessment ->
-                    Text("${assessment.academicYearCode ?: "Assessment"} • ${money(assessment.balance)} balance",
-                        color = ParentMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("${assessment.academicYearCode ?: "Assessment"} • ${money(assessment.balance)} balance",
+                            color = ParentMuted, fontWeight = FontWeight.SemiBold)
+                        assessment.items.forEach { item ->
+                            Text("• ${item.name}: ${money(item.amount)}", color = ParentMuted, fontSize = 11.sp)
+                        }
+                    }
                 }
-                Text("Payment history is shown as read-only information. Payment actions are not enabled in this app workspace.",
+                SectionTitle("Payment history")
+                if (detail.finance.payments.isEmpty()) {
+                    Text("No payment records are available.", color = ParentMuted, fontSize = 12.sp)
+                } else {
+                    detail.finance.payments.forEach { payment ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(payment.orNumber.ifBlank { "Payment record" }, color = ParentBrown, fontWeight = FontWeight.SemiBold)
+                                    Text(money(payment.amount), color = ParentBrown, fontWeight = FontWeight.Bold)
+                                }
+                                Text("${payment.method} • ${payment.status.replace('_', ' ')}", color = ParentMuted, fontSize = 11.sp)
+                                Text(payment.paidAt, color = ParentMuted, fontSize = 11.sp)
+                                payment.reference?.takeIf(String::isNotBlank)?.let {
+                                    Text("Reference: $it", color = ParentMuted, fontSize = 11.sp)
+                                }
+                                payment.note?.takeIf(String::isNotBlank)?.let {
+                                    Text(it, color = ParentMuted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Family finance information is read-only here. Payment actions are not enabled in this app workspace.",
                     color = ParentMuted, fontSize = 12.sp)
             }
             Spacer(Modifier.height(12.dp))
