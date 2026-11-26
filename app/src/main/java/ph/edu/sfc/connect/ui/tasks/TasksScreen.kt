@@ -60,6 +60,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
         StudentTaskDetailScreen(
             state = state,
             onBack = viewModel::closeStudentTask,
+            onRetryHistory = viewModel::retryStudentTaskSubmissionHistory,
             onStart = viewModel::startStudentTask,
             onTextResponseChange = viewModel::updateTextResponse,
             onAnswerChange = viewModel::updateAnswer,
@@ -268,6 +269,7 @@ private fun EmptyTasks(message: String) {
 private fun StudentTaskDetailScreen(
     state: TasksUiState,
     onBack: () -> Unit,
+    onRetryHistory: () -> Unit,
     onStart: () -> Unit,
     onTextResponseChange: (String) -> Unit,
     onAnswerChange: (String, TaskAnswerDraft) -> Unit,
@@ -314,10 +316,31 @@ private fun StudentTaskDetailScreen(
                 }
             }
 
-            if (state.isDetailLoading) {
+            if (state.isDetailLoading || state.isHistoryLoading) {
                 Column(Modifier.fillMaxWidth().padding(34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = TaskInk)
-                    Text("Opening your task…", Modifier.padding(top = 10.dp), color = TaskMuted, fontSize = 12.sp)
+                    Text(
+                        if (state.isDetailLoading) "Opening your task…" else "Restoring your saved answers…",
+                        Modifier.padding(top = 10.dp),
+                        color = TaskMuted,
+                        fontSize = 12.sp
+                    )
+                }
+            } else if (!state.isHistoryReady) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("Your saved attempt could not be restored.", color = TaskInk, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            state.detailErrorMessage ?: "Reconnect to the school service and retry before editing or submitting.",
+                            color = TaskMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                        Button(
+                            onClick = onRetryHistory,
+                            colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
+                        ) { Text("Retry loading saved answers") }
+                    }
                 }
             } else if (detail == null) {
                 EmptyTasks("Task details could not be loaded. Go back and try again.")
