@@ -15,6 +15,7 @@ import ph.edu.sfc.connect.data.remote.admissions.AdmissionsAdminApi
 import ph.edu.sfc.connect.data.remote.tasks.TasksApi
 import ph.edu.sfc.connect.data.remote.attendance.AttendanceApi
 import ph.edu.sfc.connect.data.remote.grading.GradingApi
+import ph.edu.sfc.connect.data.remote.excuses.ExcusesApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -119,6 +120,12 @@ object ApiClientFactory {
             httpClient.newBuilder().retryOnConnectionFailure(false).build(),
             GsonBuilder().serializeNulls().create()
         ).create(GradingApi::class.java)
+
+    fun createExcusesApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ExcusesApi =
+        createValidatedRetrofit(
+            baseUrl,
+            httpClient.newBuilder().retryOnConnectionFailure(false).build()
+        ).create(ExcusesApi::class.java)
 
     private fun createValidatedRetrofit(
         baseUrl: String,
