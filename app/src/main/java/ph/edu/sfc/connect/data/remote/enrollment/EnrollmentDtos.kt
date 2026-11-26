@@ -114,3 +114,17 @@ data class UpdateEnrollmentRequestDto(
     val sectionId: String? = null,
     val note: String? = null
 )
+
+data class BatchEnrollmentRequestDto(
+    val studentIds: List<String>,
+    val sectionId: String,
+    val overrideCapacity: Boolean = false
+)
+data class BatchEnrollmentResultDto(
+    val section: BatchEnrollmentSectionDto,
+    val created: List<BatchEnrollmentCreatedDto> = emptyList(),
+    val skipped: List<BatchEnrollmentSkippedDto> = emptyList()
+)
+data class BatchEnrollmentSectionDto(val id: String, val name: String)
+data class BatchEnrollmentCreatedDto(val studentId: String, val enrollmentId: String)
+data class BatchEnrollmentSkippedDto(val studentId: String, val reason: String)
