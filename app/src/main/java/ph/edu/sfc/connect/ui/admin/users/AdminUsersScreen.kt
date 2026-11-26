@@ -216,6 +216,36 @@ fun AdminUsersScreen(
                     )
                 }
             }
+            if (state.hasMore || state.isLoadingMore) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        OutlinedButton(
+                            onClick = viewModel::loadNextPage,
+                            enabled = !state.isLoadingMore
+                        ) {
+                            if (state.isLoadingMore) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = UsersGold
+                                )
+                                Text(" Loading accounts…", color = UsersBrown)
+                            } else {
+                                Text("Load next 300 accounts", color = UsersBrown)
+                            }
+                        }
+                        Text(
+                            "More records are requested from the server in bounded pages. If the API is older, the app detects a repeated page instead of duplicating users.",
+                            color = UsersMuted,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+            }
             item {
                 Text(
                     "Account changes are audited by the school service. Campus boundaries, allowed roles, self-protection and password rules are enforced again by the API.",
