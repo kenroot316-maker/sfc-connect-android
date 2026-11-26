@@ -15,6 +15,9 @@ import ph.edu.sfc.connect.data.remote.tasks.GradeTaskAnswerInputDto
 import ph.edu.sfc.connect.data.remote.tasks.GradeTaskSubmissionRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskActionResultDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskAuthorDetailDto
+import ph.edu.sfc.connect.data.remote.tasks.UpdateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAnswerInputDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmissionHistoryDto
@@ -52,6 +55,10 @@ data class TasksUiState(
     val isLoadingFacultyLoads: Boolean = false,
     val isCreatingFacultyTask: Boolean = false,
     val publishingFacultyTaskId: String? = null,
+    val editingFacultyTaskDetail: FacultyTaskAuthorDetailDto? = null,
+    val isLoadingFacultyTaskDetail: Boolean = false,
+    val isUpdatingFacultyTask: Boolean = false,
+    val taskLifecycleActionId: String? = null,
     val facultyActionMessage: String? = null,
     val facultyActionError: String? = null,
     val selectedStudentTaskId: String? = null,
@@ -419,6 +426,168 @@ class TasksViewModel(
                     _uiState.value = _uiState.value.copy(
                         isCreatingFacultyTask = false,
                         facultyActionError = error.message ?: "Unable to create the task draft."
+                    )
+                }
+            )
+        }
+    }
+
+    fun openFacultyTaskEdit(taskId: String) {
+        val repo = repository ?: return
+        if (!canManageOwnTeachingLoad || _uiState.value.isLoadingFacultyTaskDetail) return
+        _uiState.value = _uiState.value.copy(
+            editingFacultyTaskDetail = null,
+            isLoadingFacultyTaskDetail = true,
+            facultyActionError = null,
+            facultyActionMessage = null
+        )
+        viewModelScope.launch {
+            repo.loadFacultyTaskDetail(taskId).fold(
+                onSuccess = { detail ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingFacultyTaskDetail = false,
+                        editingFacultyTaskDetail = detail.takeIf { it.canAuthor },
+                        facultyActionError = if (detail.canAuthor) null else {
+                            "Only the faculty member assigned to this teaching load can edit this task."
+                        }
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingFacultyTaskDetail = false,
+                        facultyActionError = error.message ?: "Unable to load task details for editing."
+                    )
+                }
+            )
+        }
+    }
+
+    fun closeFacultyTaskEdit() {
+        if (_uiState.value.isUpdatingFacultyTask) return
+        _uiState.value = _uiState.value.copy(editingFacultyTaskDetail = null)
+    }
+
+    fun updateFacultyTask(
+        title: String,
+        instructions: String,
+        component: String,
+        submissionMode: String,
+        maxScoreText: String
+    ) {
+        val repo = repository ?: return
+        val current = _uiState.value
+        val detail = current.editingFacultyTaskDetail ?: return
+        if (!canManageOwnTeachingLoad || !detail.canAuthor || current.isUpdatingFacultyTask) return
+
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank() || cleanTitle.length > 200) {
+            _uiState.value = current.copy(facultyActionError = "Enter a task title between 1 and 200 characters.")
+            return
+        }
+        if (instructions.length > 8000) {
+            _uiState.value = current.copy(facultyActionError = "Instructions must be 8,000 characters or fewer.")
+            return
+        }
+        if (component !in setOf("WW", "PT", "QA", "FINAL")) {
+            _uiState.value = current.copy(facultyActionError = "Choose a valid grading component.")
+            return
+        }
+        if (submissionMode !in setOf("TEXT", "FILE", "PAPER", "NONE", "ONLINE")) {
+            _uiState.value = current.copy(facultyActionError = "Choose a valid submission method.")
+            return
+        }
+        val maxScore = if (detail.task.kind.equals("QUIZ", ignoreCase = true)) {
+            null // Quiz score is derived from its questions by the server.
+        } else {
+            maxScoreText.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 && it <= 10000.0 }
+                ?: run {
+                    _uiState.value = current.copy(
+                        facultyActionError = "Enter a maximum score greater than 0 and no more than 10,000."
+                    )
+                    return
+                }
+        }
+
+        _uiState.value = current.copy(
+            isUpdatingFacultyTask = true,
+            facultyActionError = null,
+            facultyActionMessage = null
+        )
+        viewModelScope.launch {
+            repo.updateFacultyTask(
+                detail.task.id,
+                UpdateFacultyTaskRequestDto(
+                    title = cleanTitle,
+                    instructions = instructions.trim(),
+                    component = component,
+                    submissionMode = submissionMode,
+                    maxScore = maxScore
+                )
+            ).fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(
+                        isUpdatingFacultyTask = false,
+                        editingFacultyTaskDetail = null,
+                        facultyActionError = null,
+                        facultyActionMessage = "Task details updated."
+                    )
+                    refresh()
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isUpdatingFacultyTask = false,
+                        facultyActionError = error.message ?: "Unable to update this task."
+                    )
+                }
+            )
+        }
+    }
+
+    fun archiveFacultyTask(taskId: String) {
+        performFacultyTaskLifecycle(taskId, "Task archived and kept in the school record.") { repo, id ->
+            repo.archiveFacultyTask(id)
+        }
+    }
+
+    fun unarchiveFacultyTask(taskId: String) {
+        performFacultyTaskLifecycle(taskId, "Task restored as a draft.") { repo, id ->
+            repo.unarchiveFacultyTask(id)
+        }
+    }
+
+    fun duplicateFacultyTask(taskId: String) {
+        performFacultyTaskLifecycle(taskId, "A new draft copy was created.") { repo, id ->
+            repo.duplicateFacultyTask(id)
+        }
+    }
+
+    private fun performFacultyTaskLifecycle(
+        taskId: String,
+        successMessage: String,
+        action: suspend (TasksRepository, String) -> Result<FacultyTaskActionResultDto>
+    ) {
+        val repo = repository ?: return
+        val current = _uiState.value
+        if (!canManageOwnTeachingLoad || current.taskLifecycleActionId != null || current.isUpdatingFacultyTask) return
+        _uiState.value = current.copy(
+            taskLifecycleActionId = taskId,
+            facultyActionError = null,
+            facultyActionMessage = null
+        )
+        viewModelScope.launch {
+            action(repo, taskId).fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(
+                        taskLifecycleActionId = null,
+                        facultyActionError = null,
+                        facultyActionMessage = successMessage
+                    )
+                    refresh()
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        taskLifecycleActionId = null,
+                        facultyActionError = error.message ?: "The school service rejected this task action."
                     )
                 }
             )
