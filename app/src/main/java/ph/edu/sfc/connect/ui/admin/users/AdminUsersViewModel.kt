@@ -73,7 +73,7 @@ class AdminUsersViewModel(
         }
         if (_uiState.value.isLoading) return
         val current = _uiState.value
-        _uiState.value = current.copy(isConfigured = true, isLoading = true, errorMessage = null, actionMessage = null)
+        _uiState.value = current.copy(isConfigured = true, isLoading = true, errorMessage = null)
         viewModelScope.launch {
             val query = current.query.trim().takeIf(String::isNotEmpty)
             val role = current.roleFilter.trim().takeIf(String::isNotEmpty)
