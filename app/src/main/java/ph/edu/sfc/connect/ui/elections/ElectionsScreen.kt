@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,7 +44,7 @@ private val ElectionGold = Color(0xFFB68D4E)
 @Composable
 fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
-    var showVoteConfirmation by rememberSaveable(state.ballot?.id) { mutableStateOf(false) }
+    var showVoteConfirmation by androidx.compose.runtime.remember(state.ballot?.id) { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(Unit) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = ElectionIvory) {
