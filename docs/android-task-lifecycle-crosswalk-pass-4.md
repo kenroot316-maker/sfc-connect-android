@@ -80,9 +80,9 @@ The server remains authoritative for learner identity, enrollment, eligibility, 
 | Timed auto-submit request | Implemented in source, CI/QA pending | Countdown from server expiry; server determines final outcome |
 | Image attachment upload/removal | Implemented in source, CI/QA pending | Authenticated TASK_SUBMISSION JPEG/PNG/WebP only; max 5 MB |
 | PDF/Office attachments | Not supported by backend | Must not be presented as supported in the native client |
-| Faculty teaching-load picker | Not started | No GET loads picker in native UI |
+| Faculty teaching-load picker | Implemented in source, CI/QA pending | GET own loads, server-owned campus context |
 | Faculty task list | Partially wired | GET list, counts and cards only |
-| Task authoring/edit/publish/archive/duplicate | Not started | No native authoring workflow |
+| Task authoring/edit/publish/archive/duplicate | Partially wired | Draft create and publish for non-quiz tasks; edit/archive/unarchive/duplicate remain absent |
 | Quiz question/option builder | Not started | No native builder |
 | Teacher board and CSV export | Not started | No board/export workflow |
 | Manual grading and feedback | Not started | No task grading workflow |
