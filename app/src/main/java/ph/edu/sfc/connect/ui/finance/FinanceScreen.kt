@@ -1,4 +1,5 @@
 package ph.edu.sfc.connect.ui.finance
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,20 +27,53 @@ private val FinanceGold = Color(0xFFB68D4E)
 fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
-    val money = NumberFormat.getCurrencyInstance(Locale("en", "PH"))
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "PH")) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = FinanceGold)
+                Icon(Icons.Outlined.AccountBalance, contentDescription = "Finance office", tint = FinanceGold)
                 Column(Modifier.weight(1f)) {
                     Text("FINANCE OFFICE", color = FinanceMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Text("Finance overview", color = FinanceBrown, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                TextButton(onClick = viewModel::refresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") }
+                IconButton(onClick = viewModel::retryCurrent) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh finance report", tint = FinanceBrown)
+                }
             }
-            Text("Read-only campus collections and receivables summary.", color = FinanceMuted, fontSize = 12.sp)
+            Text("Live, read-only campus finance information.", color = FinanceMuted, fontSize = 12.sp)
         }
-        if (state.loading && state.overview == null) item {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FinanceSection.entries.forEach { section ->
+                    val selected = state.section == section
+                    TextButton(
+                        onClick = { viewModel.selectSection(section) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColors(contentColor = if (selected) FinanceBrown else FinanceMuted)
+                    ) {
+                        Text(
+                            when (section) {
+                                FinanceSection.OVERVIEW -> "Overview"
+                                FinanceSection.COLLECTIONS -> "Collections"
+                                FinanceSection.AGING -> "Receivables"
+                            },
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = FinanceGold.copy(alpha = 0.45f), thickness = 1.dp)
+        }
+        if (state.loading && when (state.section) {
+                FinanceSection.OVERVIEW -> state.overview == null
+                FinanceSection.COLLECTIONS -> state.collections == null
+                FinanceSection.AGING -> state.aging == null
+            }) item {
             Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = FinanceGold)
@@ -52,36 +86,112 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2E8))) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(message, color = FinanceBrown, fontSize = 13.sp)
-                    Button(onClick = viewModel::refresh) { Text("Try again") }
+                    Button(onClick = viewModel::retryCurrent) { Text("Try again") }
                 }
             }
         } }
-        state.overview?.let { data ->
-            item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FinanceMetric("Collected today", money.format(data.dayCollected), "${data.dayPaymentCount} confirmed payments · ${data.dayDate}")
-                FinanceMetric("Collected this month", money.format(data.monthCollected), data.monthLabel)
-                FinanceMetric("Receivables", money.format(data.receivables), "Fee assessments less confirmed payments")
-                FinanceMetric("Pending confirmations", data.pendingConfirmations.toString(), "Payments awaiting confirmation")
-            } }
-            item { Text("COLLECTION BY METHOD", color = FinanceMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
-            if (data.monthByMethod.isEmpty()) item { Text("No confirmed collections recorded this month.", color = FinanceMuted, fontSize = 13.sp) }
-            else items(data.monthByMethod.entries.sortedByDescending { it.value }.toList()) { entry ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(entry.key.replace('_', ' '), color = FinanceBrown, fontSize = 13.sp)
-                    Text(money.format(entry.value), color = FinanceBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        when (state.section) {
+            FinanceSection.OVERVIEW -> state.overview?.let { data ->
+                item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FinanceMetric("Collected today", money.format(data.dayCollected), "${data.dayPaymentCount} confirmed payments · ${data.dayDate}")
+                    FinanceMetric("Collected this month", money.format(data.monthCollected), data.monthLabel)
+                    FinanceMetric("Receivables", money.format(data.receivables), "Fee assessments less confirmed payments")
+                    FinanceMetric("Pending confirmations", data.pendingConfirmations.toString(), "Payments awaiting confirmation")
+                } }
+                item { Text("COLLECTION BY METHOD", color = FinanceMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
+                if (data.monthByMethod.isEmpty()) item { FinanceEmpty("No confirmed collections recorded this month.") }
+                else items(data.monthByMethod.entries.sortedByDescending { it.value }) { entry ->
+                    FinanceReportRow(entry.key.replace('_', ' '), money.format(entry.value))
+                }
+            }
+            FinanceSection.COLLECTIONS -> state.collections?.let { report ->
+                item { FinanceMetric("Total collected", money.format(report.totalAmount), "${report.paymentCount} confirmed receipts · ${report.date}") }
+                if (report.rows.isEmpty()) item { FinanceEmpty("No confirmed collections were recorded for this date.") }
+                items(report.rows) { row ->
+                    FinanceReportCard(
+                        title = row.studentName,
+                        value = money.format(row.amount),
+                        detail = "OR ${row.orNumber} · ${row.method.replace('_', ' ')}",
+                        footer = row.receivedByName?.let { "Received by $it" } ?: row.paidAt
+                    )
+                }
+            }
+            FinanceSection.AGING -> state.aging?.let { report ->
+                item { FinanceMetric("Outstanding receivables", money.format(report.receivables), "As of ${report.asOf} · ${report.rows.size} unpaid assessments") }
+                if (report.bucketTotals.isNotEmpty()) {
+                    item { Text("AGING BUCKETS", color = FinanceMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
+                    items(report.bucketTotals) { bucket ->
+                        FinanceReportRow("${bucket.bucket} days · ${bucket.rows} records", money.format(bucket.amount))
+                    }
+                }
+                if (report.rows.isEmpty()) item { FinanceEmpty("No outstanding assessments were found.") }
+                items(report.rows) { row ->
+                    FinanceReportCard(
+                        title = row.studentName,
+                        value = money.format(row.balance),
+                        detail = "${row.academicYearCode} · ${row.bucket} days outstanding",
+                        footer = "Assessed ${money.format(row.assessed)} · Paid ${money.format(row.paid)}"
+                    )
                 }
             }
         }
-        item { TextButton(onClick = onBack) { Text("Back to services", color = FinanceBrown) } }
+        item {
+            Text(
+                "Financial records are displayed for review only. Payment posting, confirmation, refunds and voids must be completed through the authorized finance workflow.",
+                color = FinanceMuted, fontSize = 10.sp
+            )
+            TextButton(onClick = onBack) { Text("Back to services", color = FinanceBrown) }
+        }
     }
 }
+
 @Composable
 private fun FinanceMetric(title: String, value: String, detail: String) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(1.dp)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(1.dp)
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = FinanceMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Text(value, color = FinanceBrown, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(detail, color = FinanceMuted, fontSize = 10.sp)
         }
     }
+}
+
+@Composable
+private fun FinanceReportRow(title: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = FinanceBrown, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(value, color = FinanceBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun FinanceReportCard(title: String, value: String, detail: String, footer: String) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(title, color = FinanceBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(value, color = FinanceBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(detail, color = FinanceMuted, fontSize = 11.sp)
+            Text(footer, color = FinanceMuted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun FinanceEmpty(message: String) {
+    Text(message, color = FinanceMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
 }
