@@ -79,7 +79,9 @@ jobs:
         run: gradle --stacktrace :app:assembleQaDebug :app:assembleLiveDebug
 
       - name: Upload isolated QA APK
+        id: upload_qa
         if: success()
+        continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
@@ -89,8 +91,35 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      - name: Retry isolated QA APK upload
+        id: retry_upload_qa
+        if: steps.upload_qa.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfc-connect-qa-debug
+          path: app/build/outputs/apk/qa/debug/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+      - name: Verify QA APK artifact
+        if: always()
+        shell: pwsh
+        run: |
+          $first = '${{ steps.upload_qa.outcome }}'
+          $retry = '${{ steps.retry_upload_qa.outcome }}'
+          if ($first -ne 'success' -and $retry -ne 'success') {
+            Write-Error "QA APK artifact upload failed twice."
+            exit 1
+          }
+
       - name: Upload live school-system APK
+        id: upload_live
         if: success()
+        continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
@@ -99,6 +128,31 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      - name: Retry live school-system APK upload
+        id: retry_upload_live
+        if: steps.upload_live.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfc-connect-live-debug
+          path: app/build/outputs/apk/live/debug/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+      - name: Verify Live APK artifact
+        if: always()
+        shell: pwsh
+        run: |
+          $first = '${{ steps.upload_live.outcome }}'
+          $retry = '${{ steps.retry_upload_live.outcome }}'
+          if ($first -ne 'success' -and $retry -ne 'success') {
+            Write-Error "Live APK artifact upload failed twice."
+            exit 1
+          }
 
       - name: Stop Gradle daemons
         if: always() && steps.install_gradle.outcome == 'success'
