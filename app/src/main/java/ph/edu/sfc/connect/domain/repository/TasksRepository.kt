@@ -15,6 +15,7 @@ import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmissionHistoryDto
 interface TasksRepository {
     suspend fun loadStudentTasks(): Result<StudentTasksDto>
     suspend fun loadFacultyTasks(): Result<FacultyTasksDto>
+    suspend fun loadFacultyTaskBoard(taskId: String): Result<FacultyTaskBoardDto>
     suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>>
     suspend fun createFacultyTask(body: CreateFacultyTaskRequestDto): Result<FacultyTaskActionResultDto>
     suspend fun publishFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>
