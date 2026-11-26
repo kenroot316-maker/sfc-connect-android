@@ -2,7 +2,8 @@ package ph.edu.sfc.connect.domain.model
 
 data class StudentPortalData(
     val firstName: String, val lastName: String, val lrn: String?, val campusName: String?,
-    val sectionName: String?, val gradeLevel: String?, val levelType: String?, val academicYearCode: String?
+    val sectionName: String?, val gradeLevel: String?, val levelType: String?, val academicYearCode: String?,
+    val studentId: String? = null
 )
 data class StudentScheduleData(
     val termCode: String?, val sectionName: String?, val rows: List<StudentScheduleClass>
