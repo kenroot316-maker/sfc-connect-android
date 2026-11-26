@@ -245,3 +245,20 @@ data class AdmissionDocumentStatusResultDto(
     val status: String,
     val previousStatus: String
 )
+
+
+fun AdmissionDecisionResultDto.toDomain() = ph.edu.sfc.connect.domain.model.AdmissionDecisionOutcome(
+    status = status,
+    provisionedStudentId = provisionedStudentId,
+    provisionedStudentName = student?.name
+)
+
+fun AdmissionDocumentStatusResultDto.toDomain() = ph.edu.sfc.connect.domain.model.AdmissionDocumentStatusChange(
+    requirementCode = requirementCode,
+    status = status,
+    previousStatus = previousStatus
+)
+
+fun AdmissionCampusCodeRotationDto.toDomain() = ph.edu.sfc.connect.domain.model.AdmissionCampusCodeRotation(
+    admissionCode = admissionCode
+)
