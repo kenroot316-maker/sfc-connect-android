@@ -119,7 +119,7 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                         if (currentSheet.locked) {
                             Notice("LOCKED" + (currentSheet.lockedByName?.let { " by " + it } ?: "") + " • Score editing is disabled.", false)
                         } else if (currentSheet.reviewState != null) {
-                            Text("Record status: " + sheet.reviewState, color = GradeMuted, fontSize = 11.sp)
+                            Text("Record status: " + currentSheet.reviewState, color = GradeMuted, fontSize = 11.sp)
                         }
                     }
                     if (currentSheet.rows.isEmpty()) {
