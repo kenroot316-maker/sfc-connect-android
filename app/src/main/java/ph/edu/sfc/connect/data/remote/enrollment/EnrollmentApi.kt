@@ -1,5 +1,6 @@
 package ph.edu.sfc.connect.data.remote.enrollment
 
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Header
@@ -71,6 +72,13 @@ interface EnrollmentApi {
         @Path("id") enrollmentId: String,
         @Body body: UpdateEnrollmentRequestDto
     ): Response<EnrollmentRecordDto>
+
+    @GET("v1/enrollment/sf1.csv")
+    suspend fun sf1Csv(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Query("sectionId") sectionId: String
+    ): Response<ResponseBody>
 
     @GET("v1/enrollment/sf1")
     suspend fun sf1(
