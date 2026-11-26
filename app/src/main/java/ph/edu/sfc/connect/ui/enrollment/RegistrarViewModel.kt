@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import ph.edu.sfc.connect.domain.model.*
 import ph.edu.sfc.connect.domain.repository.EnrollmentRepository
 import ph.edu.sfc.connect.domain.repository.AcademicDataRepository
@@ -15,6 +17,8 @@ data class RegistrarUiState(
     val error: String? = null,
     val query: String = "",
     val levelType: String = "",
+    val activeAcademicYearId: String? = null,
+    val activeAcademicYearCode: String? = null,
     val directory: List<LearnerDirectoryItem> = emptyList(),
     val enrollments: List<EnrollmentRecord> = emptyList(),
     val candidates: List<EnrollmentCandidate> = emptyList(),
@@ -31,23 +35,48 @@ data class RegistrarUiState(
 class RegistrarViewModel(private val repository: EnrollmentRepository?, private val academicRepository: AcademicDataRepository?, private val role: String) : ViewModel() {
     private val allowed = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
     private val canWrite = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")
+    private val academicYearMutex = Mutex()
     private val _state = MutableStateFlow(RegistrarUiState())
     val state: StateFlow<RegistrarUiState> = _state.asStateFlow()
+
+    private suspend fun ensureActiveAcademicYearId(): String? = academicYearMutex.withLock {
+        _state.value.activeAcademicYearId?.takeIf(String::isNotBlank)?.let { return@withLock it }
+        val source = academicRepository ?: return@withLock null
+        val result = source.academicYears()
+        val years = result.getOrDefault(emptyList())
+        val active = years.firstOrNull { it.isActive } ?: years.firstOrNull()
+        if (active == null) {
+            _state.value = _state.value.copy(
+                activeAcademicYearId = null,
+                activeAcademicYearCode = null,
+                error = result.exceptionOrNull()?.message ?: "No academic year is configured for this campus."
+            )
+            return@withLock null
+        }
+        _state.value = _state.value.copy(activeAcademicYearId = active.id, activeAcademicYearCode = active.code)
+        active.id
+    }
 
     fun refresh() {
         if (!allowed) { _state.value = _state.value.copy(error = "Your role cannot access registrar records."); return }
         val source = repository ?: run { _state.value = _state.value.copy(error = "Registrar service is unavailable in this session."); return }
+        val tab = _state.value.activeTab
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
+            val academicYearId = if (tab == "enrollments" || tab == "candidates") ensureActiveAcademicYearId() else _state.value.activeAcademicYearId
+            if ((tab == "enrollments" || tab == "candidates") && academicYearId == null) {
+                _state.value = _state.value.copy(loading = false, error = _state.value.error ?: "The active academic year could not be loaded.")
+                return@launch
+            }
             val query = _state.value.query.trim().ifBlank { null }
             val level = _state.value.levelType.ifBlank { null }
-            when (_state.value.activeTab) {
+            when (tab) {
                 "enrollments" -> {
-                    val result = source.enrollments(query, level)
+                    val result = source.enrollments(query, level, academicYearId = academicYearId)
                     _state.value = _state.value.copy(loading = false, enrollments = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message)
                 }
                 "candidates" -> {
-                    val result = source.candidates(query)
+                    val result = source.candidates(query, academicYearId)
                     _state.value = _state.value.copy(loading = false, candidates = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message)
                 }
                 else -> {
@@ -74,8 +103,17 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
     fun loadSections() {
         val source = academicRepository ?: return
         viewModelScope.launch {
-            val result = source.sections(levelType = _state.value.levelType.ifBlank { null })
-            _state.value = _state.value.copy(sections = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message ?: _state.value.error)
+            val yearId = ensureActiveAcademicYearId()
+            if (yearId == null) {
+                _state.value = _state.value.copy(sections = emptyList(), error = _state.value.error ?: "No active academic year is available.")
+                return@launch
+            }
+            val level = _state.value.levelType.ifBlank { null }
+            val result = source.sections(academicYearId = yearId, levelType = level)
+            _state.value = _state.value.copy(
+                sections = result.getOrDefault(emptyList()),
+                error = result.exceptionOrNull()?.message ?: _state.value.error
+            )
         }
     }
     fun loadSf1(sectionId: String = _state.value.sectionIdInput) {
