@@ -103,3 +103,14 @@ data class Sf1RowDto(
     val status: String
 )
 data class Sf1SummaryDto(val male: Int, val female: Int, val total: Int)
+
+data class CreateEnrollmentRequestDto(
+    val studentId: String,
+    val sectionId: String
+)
+
+data class UpdateEnrollmentRequestDto(
+    val status: String? = null,
+    val sectionId: String? = null,
+    val note: String? = null
+)
