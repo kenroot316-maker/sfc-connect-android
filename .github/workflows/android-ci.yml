@@ -107,14 +107,12 @@ jobs:
 
       - name: Verify QA APK artifact
         if: always()
-        shell: powershell
-        run: |
-          $first = '${{ steps.upload_qa.outcome }}'
-          $retry = '${{ steps.retry_upload_qa.outcome }}'
-          if ($first -ne 'success' -and $retry -ne 'success') {
-            Write-Error "QA APK artifact upload failed twice."
-            exit 1
-          }
+        shell: cmd
+        env:
+          FIRST_UPLOAD: ${{ steps.upload_qa.outcome }}
+          RETRY_UPLOAD: ${{ steps.retry_upload_qa.outcome }}
+          ARTIFACT_LABEL: QA
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
 
       - name: Upload live school-system APK
         id: upload_live
@@ -145,14 +143,12 @@ jobs:
 
       - name: Verify Live APK artifact
         if: always()
-        shell: powershell
-        run: |
-          $first = '${{ steps.upload_live.outcome }}'
-          $retry = '${{ steps.retry_upload_live.outcome }}'
-          if ($first -ne 'success' -and $retry -ne 'success') {
-            Write-Error "Live APK artifact upload failed twice."
-            exit 1
-          }
+        shell: cmd
+        env:
+          FIRST_UPLOAD: ${{ steps.upload_live.outcome }}
+          RETRY_UPLOAD: ${{ steps.retry_upload_live.outcome }}
+          ARTIFACT_LABEL: Live
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
 
       - name: Stop Gradle daemons
         if: always() && steps.install_gradle.outcome == 'success'
