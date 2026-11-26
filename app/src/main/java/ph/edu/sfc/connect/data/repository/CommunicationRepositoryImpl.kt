@@ -59,6 +59,45 @@ class CommunicationRepositoryImpl(
             ).checked { rows -> rows.map { it.toDomain() } }
         }
 
+    override suspend fun publishAnnouncement(
+        title: String,
+        body: String,
+        audience: List<String>,
+        pinned: Boolean
+    ): Result<Announcement> = withToken { bearer ->
+        api.createAnnouncement(
+            bearerToken = bearer,
+            campusId = campusId,
+            body = CreateAnnouncementRequestDto(
+                title = title,
+                body = body,
+                audience = audience,
+                pinned = pinned,
+                // This implementation intentionally supports network-wide
+                // SUPER_ADMIN posts and own-campus posts. Campus admins are
+                // always forced to their own tenant by the API.
+                campusId = null
+            )
+        ).checked { it.toDomain() }
+    }
+
+    override suspend fun publishSuspension(
+        date: String,
+        reason: String,
+        levels: List<String>
+    ): Result<Announcement> = withToken { bearer ->
+        api.createSuspensionAnnouncement(
+            bearerToken = bearer,
+            campusId = campusId,
+            body = CreateSuspensionAnnouncementRequestDto(
+                date = date,
+                reason = reason,
+                levels = levels,
+                campusId = null
+            )
+        ).checked { it.toDomain() }
+    }
+
     private suspend fun <T> withCampusAndToken(
         block: suspend (String, String) -> Result<T>
     ): Result<T> {
