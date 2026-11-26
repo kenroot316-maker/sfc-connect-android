@@ -16,4 +16,12 @@ class AdmissionAdminRoleGuardTest {
         listOf("FACULTY", "STUDENT", "PARENT", "ACCOUNTING", "FFC", "HR_OFFICER", "UNKNOWN", "registrar")
             .forEach { assertFalse("$it must not read admissions", canReadAdmissionsRole(it)) }
     }
+
+    @Test
+    fun restrictsAllAdmissionsMutationsToRegistrarAndAdministrators() {
+        listOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")
+            .forEach { assertTrue("$it should write admissions", canWriteAdmissionsRole(it)) }
+        listOf("PRINCIPAL", "DEAN", "FACULTY", "STUDENT", "PARENT", "ACCOUNTING", "FFC", "HR_OFFICER", "UNKNOWN", "registrar")
+            .forEach { assertFalse("$it must not write admissions", canWriteAdmissionsRole(it)) }
+    }
 }

@@ -20,6 +20,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +45,8 @@ private val Gold = Color(0xFFB68D4E)
 fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val detail = state.selectedApplication
+    var requirementsWindowId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = Ivory) {
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -54,7 +60,7 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                 }
             }
             if (detail != null) {
-                AdmissionDetailContent(detail, state.isDetailLoading)
+                AdmissionDetailContent(detail, state.isDetailLoading, viewModel.canWriteActions(), state.isMutationBusy, viewModel)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = viewModel::refresh, enabled = state.isConfigured && !state.isLoading) {
@@ -63,6 +69,13 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                     OutlinedButton(onClick = { viewModel.updateStatusFilter(""); viewModel.refresh() }, enabled = state.isConfigured && !state.isLoading) {
                         Text("All statuses", color = Brown)
                     }
+                    Spacer(Modifier.weight(1f))
+                    CampusAdmissionCodeControls(
+                        canWrite = viewModel.canWriteActions(),
+                        busy = state.isMutationBusy,
+                        rotatedCode = state.rotatedCampusCode,
+                        viewModel = viewModel
+                    )
                 }
                 OutlinedTextField(
                     value = state.query,
@@ -81,7 +94,12 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                 if (state.windows.isNotEmpty()) {
                     Text("INTAKE WINDOWS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.windows, key = { it.id }) { window -> AdmissionWindowCard(window) }
+                        items(state.windows, key = { it.id }) { window ->
+                            AdmissionWindowCard(window, viewModel.canWriteActions()) {
+                                requirementsWindowId = window.id
+                                viewModel.loadRequirements(window.id)
+                            }
+                        }
                         item {
                             Spacer(Modifier.height(4.dp))
                             Text("APPLICATION QUEUE • ${state.total}", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -99,17 +117,25 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                     }
                 }
             }
-            state.errorMessage?.let { Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(10.dp)) { Text(it, Modifier.padding(12.dp), color = Brown, fontSize = 12.sp) } }
-            if (state.isLoading || state.isDetailLoading) CircularProgressIndicator(color = Gold)
-            if (!state.isConfigured) {
-                Text("Read-only preview only. No application data is connected, and no admissions decisions can be made from this screen.", color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp)
-            }
+            state.mutationMessage?.let { NoticeCard(it, success = true) }
+            state.errorMessage?.let { NoticeCard(it, success = false) }
+            if (state.isLoading || state.isDetailLoading || state.isMutationBusy) CircularProgressIndicator(color = Gold)
         }
     }
+
+    AdmissionRequirementsDialog(
+        windowId = requirementsWindowId,
+        requirements = state.requirements,
+        canWrite = viewModel.canWriteActions(),
+        busy = state.isMutationBusy,
+        loading = state.isDetailLoading,
+        viewModel = viewModel,
+        onDismiss = { requirementsWindowId = null }
+    )
 }
 
 @Composable
-private fun AdmissionWindowCard(window: AdmissionWindowAdmin) {
+private fun AdmissionWindowCard(window: AdmissionWindowAdmin, canWrite: Boolean, onManageRequirements: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(13.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(window.name, color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -117,6 +143,7 @@ private fun AdmissionWindowCard(window: AdmissionWindowAdmin) {
             Text("${window.opensAt} — ${window.closesAt}", color = BrownLight, fontSize = 10.sp)
             Text("Levels: ${window.levelTypes.joinToString()} • Submissions: ${window.submissions}/${window.submissionCap?.toString() ?: "Uncapped"}", color = BrownLight, fontSize = 11.sp)
             window.campusCode?.let { Text("Applicant code: $it", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            if (canWrite) OutlinedButton(onClick = onManageRequirements, modifier = Modifier.fillMaxWidth()) { Text("Manage document checklist", color = Brown) }
         }
     }
 }
@@ -135,8 +162,9 @@ private fun AdmissionApplicationCard(item: AdmissionApplicationSummary, onClick:
 }
 
 @Composable
-private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean) {
+private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean, canWrite: Boolean, busy: Boolean, viewModel: AdmissionAdminViewModel) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (canWrite) item { AdmissionsDecisionPanel(detail, canWrite, busy, viewModel) }
         item {
             InfoCard("APPLICANT", listOfNotNull(
                 "Name: ${listOfNotNull(detail.firstName, detail.middleName, detail.lastName).joinToString(" ")}",
@@ -181,7 +209,7 @@ private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetai
             ))
         }
         item { Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-        items(detail.documents, key = { it.id }) { AdmissionAdminDocumentCard(it) }
+        items(detail.documents, key = { it.id }) { AdmissionDocumentReviewCard(it, canWrite, busy, viewModel) }
         item { Text("APPLICATION ACTIVITY", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
         items(detail.events, key = { it.id }) { event ->
             InfoCard(event.label.ifBlank { event.kind }, listOfNotNull(event.at, event.note, event.actorName))
