@@ -1,5 +1,7 @@
 package ph.edu.sfc.connect.ui.enrollment
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,10 +10,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ph.edu.sfc.connect.domain.model.*
 
 private val RegistrarBrown = Color(0xFF3F2A20)
@@ -21,6 +27,38 @@ private val RegistrarGold = Color(0xFFB68D4E)
 @Composable
 fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingCsv by remember { mutableStateOf<String?>(null) }
+    val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val content = pendingCsv
+        if (uri != null && content != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("Unable to open the selected document.")
+                        output.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                    }.isSuccess
+                }
+                pendingCsv = null
+                viewModel.finishSf1CsvExport(saved)
+            }
+        } else {
+            pendingCsv = null
+            viewModel.finishSf1CsvExport(false)
+        }
+    }
+    LaunchedEffect(state.sf1CsvContent) {
+        val content = state.sf1CsvContent
+        if (content != null) {
+            pendingCsv = content
+            val report = state.sf1
+            val baseName = report?.let { "SF1-${it.sectionName}-${it.academicYear}" } ?: "SFC-SF1-Register"
+            val safeName = baseName.replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-').ifBlank { "SFC-SF1-Register" }
+            csvExportLauncher.launch("$safeName.csv")
+        }
+    }
     var candidateToEnroll by remember { mutableStateOf<EnrollmentCandidate?>(null) }
     var enrollmentToUpdate by remember { mutableStateOf<EnrollmentRecord?>(null) }
     var enrollmentToMove by remember { mutableStateOf<EnrollmentRecord?>(null) }
@@ -44,7 +82,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                 }
             }
             when {
-                state.sf1 != null -> Sf1Content(state.sf1!!)
+                state.sf1 != null -> Sf1Content(state.sf1!!, onExport = viewModel::exportSf1Csv, exporting = state.loading)
                 state.selectedLearner != null -> LearnerProfileContent(state.selectedLearner!!, viewModel)
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -271,6 +309,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.LearnerProfileContent
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.Sf1Content(report: Sf1Report) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Button(onClick = onExport, enabled = !exporting, colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown), modifier = Modifier.fillMaxWidth()) {
+                Text(if (exporting) "Preparing CSV…" else "Export SF1 as CSV")
+            }
+        }
         item { ProfileCard("SCHOOL REGISTER", listOf(report.schoolName, "${report.levelType} • ${report.gradeLevel} • ${report.sectionName}", "Academic year: ${report.academicYear}", "Adviser: ${report.adviserName ?: "Not assigned"}", "Capacity: ${report.capacity}", "Summary: ${report.male} male • ${report.female} female • ${report.total} total")) }
         items(report.rows, key = { it.number }) { row ->
             RegistrarCard("${row.number}. ${row.name}", "LRN: ${row.lrn ?: "Not recorded"} • ${row.sex ?: "Not recorded"} • Age: ${row.age ?: "—"}", "Birth: ${row.birthDate ?: "—"} • Guardian: ${row.guardian ?: "—"} • Contact: ${row.guardianContact ?: "—"}")
