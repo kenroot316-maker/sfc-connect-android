@@ -96,7 +96,11 @@ class EnrollmentRepositoryImpl(
     )
 }
 
-internal fun canReadEnrollmentRole(role: String): Boolean = role in setOf(\n    \"SUPER_ADMIN\", \"CAMPUS_ADMIN\", \"REGISTRAR\", \"PRINCIPAL\", \"DEAN\"\n)\n\nprivate fun String?.clean(): String? = this?.trim()?.takeIf(String::isNotEmpty)
+internal fun canReadEnrollmentRole(role: String): Boolean = role in setOf(
+    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
+)
+
+private fun String?.clean(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
 sealed class EnrollmentFailure(message: String) : Exception(message) {
     data object CampusContextRequired : EnrollmentFailure("A campus account is required for the registrar workspace.")
