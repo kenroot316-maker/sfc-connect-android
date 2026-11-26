@@ -28,6 +28,25 @@ class TasksRepositoryImpl(
         return request { token, campus -> api.facultyTasks(token, campus).checked() }
     }
 
+    override suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>> {
+        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.facultyTaskLoads(token, campus).checked() }
+    }
+
+    override suspend fun createFacultyTask(
+        body: CreateFacultyTaskRequestDto
+    ): Result<FacultyTaskActionResultDto> {
+        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.createFacultyTask(token, campus, body).checked() }
+    }
+
+    override suspend fun publishFacultyTask(
+        taskId: String
+    ): Result<FacultyTaskActionResultDto> {
+        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.publishFacultyTask(token, campus, taskId).checked() }
+    }
+
     override suspend fun loadStudentTaskDetail(taskId: String): Result<StudentTaskDetailDto> {
         if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.studentTaskDetail(token, campus, taskId).checked() }
