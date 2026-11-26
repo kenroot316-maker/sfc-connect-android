@@ -14,7 +14,7 @@ data class ParentChildDetail(
     val grades: StudentGradesData,
     val attendance: StudentAttendanceData,
     val finance: ParentFinanceData,
-    val schedule: StudentScheduleData = StudentScheduleData(null, null, emptyList())
+    val schedule: StudentScheduleData? = null
 )
 data class ParentFinanceData(
     val assessmentTotal: Double, val paid: Double, val balance: Double,
