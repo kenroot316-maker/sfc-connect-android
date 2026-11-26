@@ -15,6 +15,7 @@ The service loads the task in the active tenant and applies `resolveLoad(..., 'r
 - A task's assigned faculty member may view their own board.
 - `SUPER_ADMIN` and `CAMPUS_ADMIN` may view boards for oversight.
 - Other accounts cannot inspect another teacher's board.
+- Important discovery limitation: the current `GET /v1/tasks` list and `GET /v1/tasks/loads` picker are scoped to `load.facultyId === caller.sub`; there is no campus-wide oversight task-discovery list in this controller. Although oversight roles may read a board when they have a valid task ID, this Android pass does not invent an admin-wide task list or task ID source.
 - The board lists enrolled learners only and derives latest submission, missing/late/excused/graded state, score, percent and override metadata.
 - It does not expose answer keys. The grading queue is a separate endpoint.
 
