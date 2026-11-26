@@ -537,8 +537,10 @@ private fun FacultyTaskCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                TextButton(onClick = onEdit, enabled = !isBusy && !isPublishing) {
-                    Text("Edit", color = TaskInk)
+                if (!task.status.equals("ARCHIVED", ignoreCase = true)) {
+                    TextButton(onClick = onEdit, enabled = !isBusy && !isPublishing) {
+                        Text("Edit", color = TaskInk)
+                    }
                 }
                 TextButton(onClick = onDuplicate, enabled = !isBusy && !isPublishing) {
                     Text(if (isBusy) "Working…" else "Duplicate", color = TaskMuted)
