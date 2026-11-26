@@ -1,6 +1,8 @@
 package ph.edu.sfc.connect.data.remote
 
 import okhttp3.OkHttpClient
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import ph.edu.sfc.connect.data.remote.auth.AuthApi
 import ph.edu.sfc.connect.data.remote.academic.AcademicApi
 import ph.edu.sfc.connect.data.remote.student.StudentPortalApi
@@ -34,7 +36,7 @@ object ApiClientFactory {
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(httpClient)
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
             .create(AuthApi::class.java)
     }
@@ -112,9 +114,17 @@ object ApiClientFactory {
         createValidatedRetrofit(baseUrl, httpClient.newBuilder().retryOnConnectionFailure(false).build()).create(AttendanceApi::class.java)
 
     fun createGradingApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): GradingApi =
-        createValidatedRetrofit(baseUrl, httpClient.newBuilder().retryOnConnectionFailure(false).build()).create(GradingApi::class.java)
+        createValidatedRetrofit(
+            baseUrl,
+            httpClient.newBuilder().retryOnConnectionFailure(false).build(),
+            GsonBuilder().serializeNulls().create()
+        ).create(GradingApi::class.java)
 
-    private fun createValidatedRetrofit(baseUrl: String, httpClient: OkHttpClient): Retrofit {
+    private fun createValidatedRetrofit(
+        baseUrl: String,
+        httpClient: OkHttpClient,
+        gson: Gson = Gson()
+    ): Retrofit {
         val uri = URI(baseUrl)
         require(uri.scheme?.equals("https", ignoreCase = true) == true) { "The API must use HTTPS." }
         require(!uri.host.isNullOrBlank()) { "A valid API host is required." }
