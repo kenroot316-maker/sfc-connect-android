@@ -123,6 +123,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
             onTextResponseChange = viewModel::updateTextResponse,
             onAnswerChange = viewModel::updateAnswer,
             onPickImage = ::openImagePicker,
+            onRemoveImage = viewModel::removeStudentTaskImage,
             onSave = viewModel::saveStudentTaskProgress,
             onSubmit = viewModel::submitStudentTask
         )
@@ -333,6 +334,7 @@ private fun StudentTaskDetailScreen(
     onTextResponseChange: (String) -> Unit,
     onAnswerChange: (String, TaskAnswerDraft) -> Unit,
     onPickImage: (String?) -> Unit,
+    onRemoveImage: (String?, String) -> Unit,
     onSave: () -> Unit,
     onSubmit: () -> Unit
 ) {
@@ -530,7 +532,8 @@ private fun StudentTaskDetailScreen(
                                 draft = state.answerDrafts[question.id] ?: TaskAnswerDraft(),
                                 enabled = !state.isSubmittingTask && !state.isUploadingAttachment,
                                 onChange = { onAnswerChange(question.id, it) },
-                                onPickImage = { onPickImage(question.id) }
+                                onPickImage = { onPickImage(question.id) },
+                                onRemoveImage = { assetId -> onRemoveImage(question.id, assetId) }
                             )
                         }
                         if (detail.task.submissionMode.equals("FILE", ignoreCase = true)) {
@@ -546,7 +549,23 @@ private fun StudentTaskDetailScreen(
                                         fontSize = 11.sp,
                                         lineHeight = 16.sp
                                     )
-                                    Text("${state.attachmentIds.size} image(s) attached", color = TaskMuted, fontSize = 11.sp)
+                                    if (state.attachmentIds.isEmpty()) {
+                                        Text("No images attached yet.", color = TaskMuted, fontSize = 11.sp)
+                                    } else {
+                                        state.attachmentIds.forEachIndexed { index, assetId ->
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("Image ${index + 1}", color = TaskInk, fontSize = 12.sp)
+                                                TextButton(
+                                                    onClick = { onRemoveImage(null, assetId) },
+                                                    enabled = !state.isAutosaving && !state.isUploadingAttachment
+                                                ) { Text("Remove", color = Color(0xFF9C4B38)) }
+                                            }
+                                        }
+                                    }
                                     OutlinedButton(
                                         onClick = { onPickImage(null) },
                                         enabled = !state.isUploadingAttachment && !state.isSubmittingTask && !state.isAutosaving,
@@ -657,7 +676,8 @@ private fun StudentTaskQuestionCard(
     draft: TaskAnswerDraft,
     enabled: Boolean,
     onChange: (TaskAnswerDraft) -> Unit,
-    onPickImage: () -> Unit
+    onPickImage: () -> Unit,
+    onRemoveImage: (String) -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -725,7 +745,23 @@ private fun StudentTaskQuestionCard(
                         fontSize = 12.sp,
                         lineHeight = 18.sp
                     )
-                    Text("${draft.fileAssetIds.size} image(s) attached", color = TaskMuted, fontSize = 11.sp)
+                    if (draft.fileAssetIds.isEmpty()) {
+                        Text("No images attached yet.", color = TaskMuted, fontSize = 11.sp)
+                    } else {
+                        draft.fileAssetIds.forEachIndexed { index, assetId ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Image ${index + 1}", color = TaskInk, fontSize = 12.sp)
+                                TextButton(
+                                    onClick = { onRemoveImage(assetId) },
+                                    enabled = enabled
+                                ) { Text("Remove", color = Color(0xFF9C4B38)) }
+                            }
+                        }
+                    }
                     OutlinedButton(
                         onClick = onPickImage,
                         enabled = enabled,
