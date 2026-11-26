@@ -102,6 +102,8 @@ import ph.edu.sfc.connect.ui.finance.FinanceScreen
 import ph.edu.sfc.connect.ui.finance.FinanceViewModel
 import ph.edu.sfc.connect.ui.faith.FaithFormationScreen
 import ph.edu.sfc.connect.ui.faith.FaithFormationViewModel
+import ph.edu.sfc.connect.ui.audit.AuditScreen
+import ph.edu.sfc.connect.ui.audit.AuditViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -127,6 +129,7 @@ private object AppDestination {
     const val Excuses = "excuses"
     const val Finance = "finance"
     const val FaithFormation = "faith-formation"
+    const val Audit = "audit"
 }
 
 private data class ServiceItem(
@@ -214,6 +217,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
             add(ServiceItem("Faith Formation", "Formation events, sacraments and service-hour overview", AppDestination.FaithFormation, Icons.Outlined.School))
+        }
+        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "HR_OFFICER", "PRINCIPAL")) {
+            add(ServiceItem("Governance audit", "Review searchable administrative activity", AppDestination.Audit, Icons.Outlined.Assessment))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
@@ -326,6 +332,9 @@ fun RoleHomeScreen(
     }
     val faithFormationViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FaithFormationViewModel(repository = repositories?.faith)
+    }
+    val auditViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        AuditViewModel(repository = repositories?.audit)
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
@@ -455,6 +464,9 @@ fun RoleHomeScreen(
             }
             composable(AppDestination.FaithFormation) {
                 FaithFormationScreen(faithFormationViewModel) { navController.popBackStack() }
+            }
+            composable(AppDestination.Audit) {
+                AuditScreen(auditViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Excuses) {
                 ExcusesScreen(
