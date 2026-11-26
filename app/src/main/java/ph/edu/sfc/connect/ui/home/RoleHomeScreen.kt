@@ -106,6 +106,8 @@ import ph.edu.sfc.connect.ui.audit.AuditScreen
 import ph.edu.sfc.connect.ui.audit.AuditViewModel
 import ph.edu.sfc.connect.ui.network.NetworkOverviewScreen
 import ph.edu.sfc.connect.ui.network.NetworkViewModel
+import ph.edu.sfc.connect.ui.enrollment.RegistrarScreen
+import ph.edu.sfc.connect.ui.enrollment.RegistrarViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -133,6 +135,7 @@ private object AppDestination {
     const val FaithFormation = "faith-formation"
     const val Audit = "audit"
     const val Network = "network"
+    const val Registrar = "registrar"
 }
 
 private data class ServiceItem(
@@ -223,6 +226,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "HR_OFFICER", "PRINCIPAL")) {
             add(ServiceItem("Governance audit", "Review searchable administrative activity", AppDestination.Audit, Icons.Outlined.Assessment))
+        }
+        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
+            add(ServiceItem("Registrar & SIS", "Learner directory, enrollment history, learner profiles and DepEd SF1", AppDestination.Registrar, Icons.Outlined.Assessment))
         }
         if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER")) {
             add(ServiceItem("Network overview", "Cross-campus enrolment, collections, attendance and learner risk", AppDestination.Network, Icons.Outlined.Assessment))
@@ -344,6 +350,9 @@ fun RoleHomeScreen(
     }
     val networkViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         NetworkViewModel(repository = repositories?.network)
+    }
+    val registrarViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        RegistrarViewModel(repository = repositories?.enrollment, role = user.role)
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
@@ -476,6 +485,9 @@ fun RoleHomeScreen(
             }
             composable(AppDestination.Audit) {
                 AuditScreen(auditViewModel) { navController.popBackStack() }
+            }
+            composable(AppDestination.Registrar) {
+                RegistrarScreen(registrarViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Network) {
                 if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER")) {
