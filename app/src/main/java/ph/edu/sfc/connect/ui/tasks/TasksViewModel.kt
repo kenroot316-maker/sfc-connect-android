@@ -231,6 +231,16 @@ class TasksViewModel(
                 )
                 return
             }
+            val existingAnswer = item.answers.firstOrNull { it.questionId == questionId }
+            val manuallyGradable = existingAnswer != null && (
+                question.type.equals("LONG_TEXT", ignoreCase = true) ||
+                question.type.equals("FILE_UPLOAD", ignoreCase = true) ||
+                existingAnswer.awardedPoints == null
+            )
+            // Never rewrite automatic marks as manual overrides just because
+            // they are present in the queue response.
+            if (!manuallyGradable) continue
+
             val points = rawPoints.trim().toDoubleOrNull()
             if (points == null || !points.isFinite() || points < 0.0 || points > question.points) {
                 _uiState.value = current.copy(
