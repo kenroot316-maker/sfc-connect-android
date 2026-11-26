@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.domain.model.*
 import ph.edu.sfc.connect.domain.repository.EnrollmentRepository
+import ph.edu.sfc.connect.domain.repository.AcademicDataRepository
 
 data class RegistrarUiState(
     val loading: Boolean = false,
@@ -20,10 +21,11 @@ data class RegistrarUiState(
     val selectedLearner: LearnerProfile? = null,
     val sf1: Sf1Report? = null,
     val sectionIdInput: String = "",
-    val activeTab: String = "directory"
+    val activeTab: String = "directory",
+    val sections: List<ph.edu.sfc.connect.domain.model.AcademicSection> = emptyList()
 )
 
-class RegistrarViewModel(private val repository: EnrollmentRepository?, private val role: String) : ViewModel() {
+class RegistrarViewModel(private val repository: EnrollmentRepository?, private val academicRepository: AcademicDataRepository?, private val role: String) : ViewModel() {
     private val allowed = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
     private val _state = MutableStateFlow(RegistrarUiState())
     val state: StateFlow<RegistrarUiState> = _state.asStateFlow()
@@ -61,6 +63,13 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
     }
     fun closeLearner() { _state.value = _state.value.copy(selectedLearner = null, sf1 = null) }
     fun updateSectionId(value: String) { _state.value = _state.value.copy(sectionIdInput = value) }
+    fun loadSections() {
+        val source = academicRepository ?: return
+        viewModelScope.launch {
+            val result = source.sections(levelType = _state.value.levelType.ifBlank { null })
+            _state.value = _state.value.copy(sections = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message ?: _state.value.error)
+        }
+    }
     fun loadSf1(sectionId: String = _state.value.sectionIdInput) {
         val source = repository ?: return
         if (sectionId.isBlank()) { _state.value = _state.value.copy(error = "Enter a valid section ID to load the DepEd SF1 register."); return }
