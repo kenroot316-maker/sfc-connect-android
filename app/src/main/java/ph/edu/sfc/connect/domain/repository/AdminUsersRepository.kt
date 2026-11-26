@@ -8,7 +8,9 @@ interface AdminUsersRepository {
     suspend fun listUsers(
         query: String? = null,
         role: String? = null,
-        active: Boolean? = null
+        active: Boolean? = null,
+        take: Int = 300,
+        skip: Int = 0
     ): Result<List<AdminUser>>
 
     suspend fun listCampuses(): Result<List<AdminCampus>>
