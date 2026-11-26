@@ -24,13 +24,13 @@ class FaithFormationRepositoryImpl(
         request { token, campus -> api.overview(token, campus).checked { it.toDomain() } }
 
     override suspend fun loadEvents(): Result<List<FaithFormationEvent>> =
-        request { token, campus -> api.events(token, campus).checked { rows -> rows.map(FaithEventDto::toDomain) } }
+        request { token, campus -> api.events(token, campus).checked { rows -> rows.map { it.toDomain() } } }
 
     override suspend fun loadSacraments(): Result<List<FaithSacramentRecord>> =
-        request { token, campus -> api.sacraments(token, campus).checked { rows -> rows.map(FaithSacramentDto::toDomain) } }
+        request { token, campus -> api.sacraments(token, campus).checked { rows -> rows.map { it.toDomain() } } }
 
     override suspend fun loadServiceLogs(): Result<List<FaithServiceHourLog>> =
-        request { token, campus -> api.serviceLogs(token, campus).checked { rows -> rows.map(FaithServiceLogDto::toDomain) } }
+        request { token, campus -> api.serviceLogs(token, campus).checked { rows -> rows.map { it.toDomain() } } }
 
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         if (role !in allowedRoles) return Result.failure(FaithFailure.Forbidden)
