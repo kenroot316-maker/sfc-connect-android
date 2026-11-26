@@ -173,3 +173,34 @@ data class StudentTaskAnswerHistoryDto(
     val awardedPoints: Double? = null,
     val feedback: String? = null
 )
+
+/** Server-owned teaching load; only loads assigned to the authenticated caller are returned. */
+data class FacultyTaskLoadDto(
+    val id: String,
+    val subjectCode: String,
+    val subjectName: String,
+    val sectionName: String,
+    val gradeLevel: String? = null,
+    val levelType: String? = null,
+    val program: String? = null,
+    val termCode: String,
+    val termType: String? = null,
+    val isBasicEd: Boolean = true,
+    val taskCount: Int = 0
+)
+
+data class CreateFacultyTaskRequestDto(
+    val loadId: String,
+    val kind: String,
+    val title: String,
+    val instructions: String? = null,
+    val component: String,
+    val submissionMode: String,
+    val maxScore: Double = 100.0
+)
+
+data class FacultyTaskActionResultDto(
+    val id: String,
+    val status: String? = null,
+    val ok: Boolean? = null
+)
