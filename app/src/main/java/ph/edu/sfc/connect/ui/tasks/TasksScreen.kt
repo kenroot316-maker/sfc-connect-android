@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -910,7 +911,7 @@ private fun CreateFacultyTaskDialog(
 
     val load = loads.firstOrNull { it.id == selectedLoadId }
     val components = if (load?.isBasicEd == false) listOf("FINAL") else listOf("WW", "PT", "QA")
-    if (component !in components) component = components.first()
+    val effectiveComponent = component.takeIf { it in components } ?: components.first()
 
     AlertDialog(
         onDismissRequest = { if (!isCreating) onDismiss() },
@@ -977,7 +978,7 @@ private fun CreateFacultyTaskDialog(
                 )
                 TaskChoiceField(
                     label = "Grading component",
-                    value = component,
+                    value = effectiveComponent,
                     options = components.map { it to it },
                     enabled = !isCreating,
                     onSelected = { component = it }
@@ -1017,7 +1018,7 @@ private fun CreateFacultyTaskDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onCreate(selectedLoadId, kind, title, instructions, component, submissionMode, maxScore)
+                    onCreate(selectedLoadId, kind, title, instructions, effectiveComponent, submissionMode, maxScore)
                 },
                 enabled = !isCreating && selectedLoadId.isNotBlank() && title.isNotBlank()
             ) {
