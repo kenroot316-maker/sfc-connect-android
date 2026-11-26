@@ -81,6 +81,7 @@ import ph.edu.sfc.connect.data.repository.FinanceRepositoryImpl
 import ph.edu.sfc.connect.data.repository.FaithFormationRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AuditRepositoryImpl
 import ph.edu.sfc.connect.data.repository.NetworkRepositoryImpl
+import ph.edu.sfc.connect.data.repository.EnrollmentRepositoryImpl
 import ph.edu.sfc.connect.ui.home.RoleWorkspaceRepositories
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
@@ -268,6 +269,12 @@ private fun buildRoleWorkspaceRepositories(
             network = NetworkRepositoryImpl(
                 api = ApiClientFactory.createNetworkApi(baseUrl),
                 tokenStore = tokenStore,
+                role = user.role
+            ),
+            enrollment = EnrollmentRepositoryImpl(
+                api = ApiClientFactory.createEnrollmentApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
                 role = user.role
             )
         )

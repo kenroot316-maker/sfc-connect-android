@@ -21,6 +21,7 @@ import ph.edu.sfc.connect.data.remote.finance.FinanceApi
 import ph.edu.sfc.connect.data.remote.faith.FaithApi
 import ph.edu.sfc.connect.data.remote.audit.AuditApi
 import ph.edu.sfc.connect.data.remote.network.NetworkApi
+import ph.edu.sfc.connect.data.remote.enrollment.EnrollmentApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -143,6 +144,9 @@ object ApiClientFactory {
 
     fun createNetworkApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): NetworkApi =
         createValidatedRetrofit(baseUrl, httpClient).create(NetworkApi::class.java)
+
+    fun createEnrollmentApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): EnrollmentApi =
+        createValidatedRetrofit(baseUrl, httpClient.newBuilder().retryOnConnectionFailure(false).build()).create(EnrollmentApi::class.java)
 
     fun createMediaApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): MediaApi =
         createValidatedRetrofit(
