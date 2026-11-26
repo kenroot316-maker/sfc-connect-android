@@ -114,3 +114,18 @@ data class AdmissionApplicationDetail(
     val documents: List<AdmissionAdminDocument>,
     val events: List<AdmissionAdminEvent>
 )
+
+
+data class AdmissionDecisionOutcome(
+    val status: String,
+    val provisionedStudentId: String?,
+    val provisionedStudentName: String?
+)
+
+data class AdmissionDocumentStatusChange(
+    val requirementCode: String,
+    val status: String,
+    val previousStatus: String
+)
+
+data class AdmissionCampusCodeRotation(val admissionCode: String)
