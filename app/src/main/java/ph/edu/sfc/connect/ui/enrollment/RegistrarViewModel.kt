@@ -110,5 +110,25 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
         }
     }
 
+    fun reassignEnrollment(enrollmentId: String, sectionId: String) {
+        if (!canWrite) { _state.value = _state.value.copy(error = "Your role cannot reassign learners."); return }
+        if (sectionId.isBlank()) { _state.value = _state.value.copy(error = "Choose a destination section."); return }
+        val source = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(writeBusy = true, writeMessage = null, error = null)
+            val result = source.updateEnrollment(
+                enrollmentId,
+                sectionId = sectionId,
+                note = "Section reassignment through SFC Connect registrar workspace"
+            )
+            _state.value = _state.value.copy(
+                writeBusy = false,
+                writeMessage = result.getOrNull()?.let { "Learner reassigned to ${it.sectionName}." },
+                error = result.exceptionOrNull()?.message
+            )
+            if (result.isSuccess) refresh()
+        }
+    }
+
     fun canWriteRecords(): Boolean = canWrite
 }
