@@ -272,6 +272,34 @@ class TasksViewModel(
             )
         }
 
+        // Require marks for all manually graded answers and keep the total consistent.
+        if (queue.questions.isNotEmpty()) {
+            var rubricTotal = 0.0
+            for (question in queue.questions) {
+                val answer = item.answers.firstOrNull { it.questionId == question.id } ?: continue
+                val isManual = question.type.equals("LONG_TEXT", ignoreCase = true) ||
+                    question.type.equals("FILE_UPLOAD", ignoreCase = true) || answer.awardedPoints == null
+                val points = if (isManual) {
+                    val raw = questionScores[question.id]?.trim().orEmpty()
+                    if (raw.isBlank()) {
+                        _uiState.value = current.copy(gradeActionError = "Enter a mark for every answered question that requires manual grading.", gradeActionMessage = null)
+                        return
+                    }
+                    raw.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 && it <= question.points } ?: run {
+                        _uiState.value = current.copy(gradeActionError = "Enter a valid mark from 0 to " + question.points + " for each question.", gradeActionMessage = null)
+                        return
+                    }
+                } else answer.awardedPoints ?: 0.0
+                rubricTotal += points
+            }
+            rubricTotal = kotlin.math.round(rubricTotal * 100.0) / 100.0
+            val enteredTotal = scoreText.trim().toDoubleOrNull()
+            if (enteredTotal == null || !enteredTotal.isFinite() || kotlin.math.abs(enteredTotal - rubricTotal) > 0.01) {
+                _uiState.value = current.copy(gradeActionError = "Final score must equal the sum of question marks (" + rubricTotal + ").", gradeActionMessage = null)
+                return
+            }
+        }
+
         val score = scoreText.trim().toDoubleOrNull()
         if (score == null || !score.isFinite() || score < 0.0 || score > queue.task.maxScore) {
             _uiState.value = current.copy(
