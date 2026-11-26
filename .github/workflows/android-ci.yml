@@ -58,12 +58,10 @@ jobs:
         shell: cmd
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\check-dependency-network.ps1"
 
-      - name: Set up Gradle
-        id: setup_gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.13"
-          cache-disabled: false
+      - name: Install cached Gradle 8.13
+        id: install_gradle
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\install-gradle.ps1"
 
       - name: Verify Gradle configuration
         shell: cmd
@@ -87,6 +85,6 @@ jobs:
           retention-days: 7
 
       - name: Stop Gradle daemons
-        if: always() && steps.setup_gradle.outcome == 'success'
+        if: always() && steps.install_gradle.outcome == 'success'
         shell: cmd
         run: gradle --stop
