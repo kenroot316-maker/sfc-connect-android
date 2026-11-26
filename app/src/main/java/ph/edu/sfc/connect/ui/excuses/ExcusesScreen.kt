@@ -247,7 +247,6 @@ private fun ParentExcuseForm(
                 label = { Text("Absence date") },
                 trailingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = ExcuseGold) }
             )
-            Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 1.dp).clickable { }) {}
             OutlinedButton(
                 onClick = {
                     val parsed = runCatching { LocalDate.parse(date) }.getOrElse { LocalDate.now() }
