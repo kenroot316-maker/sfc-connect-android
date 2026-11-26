@@ -87,17 +87,17 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("directory" to "Directory", "enrollments" to "Enrollments", "candidates" to "Candidates").forEach { (key, label) ->
-                            FilterChip(selected = state.activeTab == key, onClick = { viewModel.selectTab(key) }, label = { Text(label) })
+                            FilterChip(selected = state.activeTab == key, onClick = { selectedCandidateIds = emptySet(); viewModel.selectTab(key) }, label = { Text(label) })
                         }
                     }
-                    OutlinedTextField(value = state.query, onValueChange = viewModel::updateQuery, modifier = Modifier.fillMaxWidth(), label = { Text("Search name or LRN") }, singleLine = true)
+                    OutlinedTextField(value = state.query, onValueChange = { value -> selectedCandidateIds = emptySet(); viewModel.updateQuery(value) }, modifier = Modifier.fillMaxWidth(), label = { Text("Search name or LRN") }, singleLine = true)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         var expanded by remember { mutableStateOf(false) }
                         Box(Modifier.weight(1f)) {
                             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(state.levelType.ifBlank { "All levels" }, color = RegistrarBrown) }
                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                 listOf("" to "All levels", "JHS" to "JHS", "SHS" to "SHS", "COLLEGE" to "COLLEGE").forEach { (value, label) ->
-                                    DropdownMenuItem(text = { Text(label) }, onClick = { viewModel.updateLevel(value); expanded = false })
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { selectedCandidateIds = emptySet(); viewModel.updateLevel(value); expanded = false })
                                 }
                             }
                         }
@@ -221,7 +221,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                     Box {
                         OutlinedButton(onClick = { expanded = true }) { Text(pendingStatus) }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            listOf("ENROLLED", "TRANSFERRED_OUT", "DROPPED", "GRADUATED").forEach { status ->
+                            listOf("TRANSFERRED_OUT", "DROPPED", "GRADUATED").forEach { status ->
                                 DropdownMenuItem(text = { Text(status) }, onClick = { pendingStatus = status; expanded = false })
                             }
                         }
@@ -229,7 +229,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                     Text("This action is recorded in the school audit log.", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.changeEnrollmentStatus(enrollment.id, pendingStatus); enrollmentToUpdate = null }, enabled = !state.writeBusy) { Text("Confirm change") } },
+            confirmButton = { TextButton(onClick = { viewModel.changeEnrollmentStatus(enrollment.id, pendingStatus); enrollmentToUpdate = null }, enabled = !state.writeBusy && pendingStatus != enrollment.status) { Text("Confirm change") } },
             dismissButton = { TextButton(onClick = { enrollmentToUpdate = null }) { Text("Cancel") } }
         )
     }
