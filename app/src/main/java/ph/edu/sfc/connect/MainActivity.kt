@@ -72,6 +72,7 @@ import ph.edu.sfc.connect.data.repository.ParentPortalRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ElectionsRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ElectionAdminRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AdmissionAdminRepositoryImpl
+import ph.edu.sfc.connect.data.repository.TasksRepositoryImpl
 import ph.edu.sfc.connect.ui.home.RoleWorkspaceRepositories
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
@@ -204,6 +205,12 @@ private fun buildRoleWorkspaceRepositories(
             ),
             admissionsAdmin = AdmissionAdminRepositoryImpl(
                 api = ApiClientFactory.createAdmissionsAdminApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            tasks = TasksRepositoryImpl(
+                api = ApiClientFactory.createTasksApi(baseUrl),
                 tokenStore = tokenStore,
                 campusId = user.campusId,
                 role = user.role
