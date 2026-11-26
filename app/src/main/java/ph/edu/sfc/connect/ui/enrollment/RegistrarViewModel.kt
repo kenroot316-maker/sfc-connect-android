@@ -1,0 +1,74 @@
+package ph.edu.sfc.connect.ui.enrollment
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import ph.edu.sfc.connect.domain.model.*
+import ph.edu.sfc.connect.domain.repository.EnrollmentRepository
+
+data class RegistrarUiState(
+    val loading: Boolean = false,
+    val error: String? = null,
+    val query: String = "",
+    val levelType: String = "",
+    val directory: List<LearnerDirectoryItem> = emptyList(),
+    val enrollments: List<EnrollmentRecord> = emptyList(),
+    val candidates: List<EnrollmentCandidate> = emptyList(),
+    val selectedLearner: LearnerProfile? = null,
+    val sf1: Sf1Report? = null,
+    val sectionIdInput: String = "",
+    val activeTab: String = "directory"
+)
+
+class RegistrarViewModel(private val repository: EnrollmentRepository?, private val role: String) : ViewModel() {
+    private val allowed = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
+    private val _state = MutableStateFlow(RegistrarUiState())
+    val state: StateFlow<RegistrarUiState> = _state.asStateFlow()
+
+    fun refresh() {
+        if (!allowed) { _state.value = _state.value.copy(error = "Your role cannot access registrar records."); return }
+        val source = repository ?: run { _state.value = _state.value.copy(error = "Registrar service is unavailable in this session."); return }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val query = _state.value.query.trim().ifBlank { null }
+            val level = _state.value.levelType.ifBlank { null }
+            val results = when (_state.value.activeTab) {
+                "enrollments" -> source.enrollments(query, level)
+                "candidates" -> source.candidates(query)
+                else -> source.directory(query, level)
+            }
+            _state.value = when (_state.value.activeTab) {
+                "enrollments" -> _state.value.copy(loading = false, enrollments = results.getOrDefault(emptyList()), error = results.exceptionOrNull()?.message)
+                "candidates" -> _state.value.copy(loading = false, candidates = results.getOrDefault(emptyList()), error = results.exceptionOrNull()?.message)
+                else -> _state.value.copy(loading = false, directory = results.getOrDefault(emptyList()), error = results.exceptionOrNull()?.message)
+            }
+        }
+    }
+
+    fun updateQuery(value: String) { _state.value = _state.value.copy(query = value) }
+    fun updateLevel(value: String) { _state.value = _state.value.copy(levelType = value) }
+    fun selectTab(value: String) { _state.value = _state.value.copy(activeTab = value); refresh() }
+    fun openLearner(id: String) {
+        val source = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = source.profile(id)
+            _state.value = _state.value.copy(loading = false, selectedLearner = result.getOrNull(), error = result.exceptionOrNull()?.message)
+        }
+    }
+    fun closeLearner() { _state.value = _state.value.copy(selectedLearner = null, sf1 = null) }
+    fun updateSectionId(value: String) { _state.value = _state.value.copy(sectionIdInput = value) }
+    fun loadSf1(sectionId: String = _state.value.sectionIdInput) {
+        val source = repository ?: return
+        if (sectionId.isBlank()) { _state.value = _state.value.copy(error = "Enter a valid section ID to load the DepEd SF1 register."); return }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = source.sf1(sectionId.trim())
+            _state.value = _state.value.copy(loading = false, sf1 = result.getOrNull(), error = result.exceptionOrNull()?.message)
+        }
+    }
+    fun closeSf1() { _state.value = _state.value.copy(sf1 = null) }
+}
