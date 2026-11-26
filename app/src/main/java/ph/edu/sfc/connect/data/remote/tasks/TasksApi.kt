@@ -22,6 +22,26 @@ interface TasksApi {
         @Header("x-tenant-id") campusId: String
     ): Response<FacultyTasksDto>
 
+    @GET("v1/tasks/loads")
+    suspend fun facultyTaskLoads(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String
+    ): Response<List<FacultyTaskLoadDto>>
+
+    @POST("v1/tasks")
+    suspend fun createFacultyTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Body body: CreateFacultyTaskRequestDto
+    ): Response<FacultyTaskActionResultDto>
+
+    @POST("v1/tasks/{id}/publish")
+    suspend fun publishFacultyTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<FacultyTaskActionResultDto>
+
     @GET("v1/student/tasks/{id}")
     suspend fun studentTaskDetail(
         @Header("Authorization") bearerToken: String,
