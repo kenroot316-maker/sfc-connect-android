@@ -143,7 +143,11 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
             _state.value = _state.value.copy(
                 writeBusy = false,
                 writeMessage = result.getOrNull()?.let {
-                    "Batch complete for ${it.sectionName}: ${it.createdCount} enrolled, ${it.skipped.size} skipped."
+                    val summary = "Batch complete for ${it.sectionName}: ${it.createdCount} enrolled, ${it.skipped.size} skipped."
+                    val reasons = it.skipped.take(3).joinToString("\n")
+                    val remaining = (it.skipped.size - 3).coerceAtLeast(0)
+                    summary + if (reasons.isNotBlank()) "\nSkipped details:\n" + reasons +
+                        if (remaining > 0) "\n…and $remaining more." else "" else ""
                 },
                 error = result.exceptionOrNull()?.message
             )
