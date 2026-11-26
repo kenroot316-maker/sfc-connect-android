@@ -175,7 +175,7 @@ class CommunicationViewModel(
 
         val cleanDate = date.trim()
         val cleanReason = reason.trim()
-        val cleanLevels = levels.map(String::trim).filter(String::isNotEmpty).distinct()
+        val cleanLevels = levels.map(String::trim).filter(String::isNotEmpty).distinct().takeIf { it.isNotEmpty() }
         val parsedDate = runCatching { LocalDate.parse(cleanDate) }.getOrNull()
         if (parsedDate == null) {
             _uiState.value = current.copy(
@@ -189,7 +189,7 @@ class CommunicationViewModel(
             )
             return
         }
-        if (cleanLevels.any { it.length > 60 }) {
+        if (cleanLevels.orEmpty().any { it.length > 60 }) {
             _uiState.value = current.copy(
                 publicationErrorMessage = "Each academic level label must be 60 characters or fewer."
             )
