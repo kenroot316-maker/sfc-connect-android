@@ -29,9 +29,8 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingCsv by remember { mutableStateOf<String?>(null) }
     val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        val content = pendingCsv
+        val content = viewModel.state.value.sf1CsvContent
         if (uri != null && content != null) {
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
@@ -41,18 +40,15 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                         output.use { it.write(content.toByteArray(Charsets.UTF_8)) }
                     }.isSuccess
                 }
-                pendingCsv = null
                 viewModel.finishSf1CsvExport(saved)
             }
         } else {
-            pendingCsv = null
             viewModel.finishSf1CsvExport(false)
         }
     }
     LaunchedEffect(state.sf1CsvContent) {
         val content = state.sf1CsvContent
         if (content != null) {
-            pendingCsv = content
             val report = state.sf1
             val baseName = report?.let { "SF1-${it.sectionName}-${it.academicYear}" } ?: "SFC-SF1-Register"
             val safeName = baseName.replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-').ifBlank { "SFC-SF1-Register" }
