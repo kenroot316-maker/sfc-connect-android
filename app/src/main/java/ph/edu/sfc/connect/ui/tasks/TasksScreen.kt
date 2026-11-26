@@ -125,6 +125,15 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
         }
     }
 
+    if (state.selectedFacultyBoardTaskId != null) {
+        FacultyTaskBoardScreen(
+            state = state,
+            onBack = viewModel::closeFacultyTaskBoard,
+            onRefresh = viewModel::refreshFacultyTaskBoard
+        )
+        return
+    }
+
     if (role == "STUDENT" && state.selectedStudentTaskId != null) {
         StudentTaskDetailScreen(
             state = state,
@@ -188,7 +197,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            if (role == "FACULTY") {
+            if (role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
                 state.facultyActionError?.let { message ->
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF8E8E4)), shape = RoundedCornerShape(13.dp)) {
                         Text(message, Modifier.padding(12.dp), color = Color(0xFF8F332B), fontSize = 12.sp, lineHeight = 18.sp)
@@ -243,6 +252,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                             items(feed.tasks, key = { it.id }) { task ->
                                 FacultyTaskCard(
                                     task = task,
+                                    onOpen = { viewModel.openFacultyTaskBoard(task.id) },
                                     isPublishing = state.publishingFacultyTaskId == task.id,
                                     onPublish = if (task.status.equals("DRAFT", ignoreCase = true)) {
                                         { taskAwaitingPublishConfirmation = task.id }
@@ -355,10 +365,12 @@ private fun StudentTaskCard(task: StudentTaskDto, onClick: () -> Unit) {
 @Composable
 private fun FacultyTaskCard(
     task: FacultyTaskDto,
+    onOpen: () -> Unit,
     isPublishing: Boolean = false,
     onPublish: (() -> Unit)? = null
 ) {
     Card(
+        onClick = onOpen,
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1061,6 +1073,115 @@ private fun TaskChoiceField(
                         onSelected(option.first)
                     }
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FacultyTaskBoardScreen(
+    state: TasksUiState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    val board = state.facultyTaskBoard
+    Surface(Modifier.fillMaxSize(), color = TaskPaper) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = onBack) { Text("‹  Task centre", color = TaskInk) }
+                OutlinedButton(onClick = onRefresh, enabled = !state.isFacultyBoardLoading) {
+                    Text("Refresh", color = TaskInk)
+                }
+            }
+            if (state.isFacultyBoardLoading) {
+                Column(
+                    Modifier.fillMaxWidth().padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator(color = TaskInk)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Loading class submissions…", color = TaskMuted, fontSize = 12.sp)
+                }
+            } else if (state.facultyBoardError != null) {
+                EmptyTasks(state.facultyBoardError)
+                OutlinedButton(onClick = onRefresh) { Text("Try again", color = TaskInk) }
+            } else if (board != null) {
+                Text("SUBMISSION BOARD", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(board.task.title, color = TaskInk, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                Text(
+                    "${board.scope.subjectCode} • ${board.scope.sectionName} • ${board.scope.termCode}",
+                    color = TaskMuted,
+                    fontSize = 12.sp
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    CountCard("Submitted", board.counts.submitted, Modifier.weight(1f))
+                    CountCard("Missing", board.counts.missing, Modifier.weight(1f))
+                    CountCard("Ungraded", board.counts.ungraded, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    CountCard("Graded", board.counts.graded, Modifier.weight(1f))
+                    CountCard("Late", board.counts.late, Modifier.weight(1f))
+                    CountCard("Excused", board.counts.excused, Modifier.weight(1f))
+                }
+                Text(
+                    "${board.rows.size} enrolled learners • ${board.task.maxScore ?: 0.0} points",
+                    color = TaskMuted,
+                    fontSize = 11.sp
+                )
+                if (board.rows.isEmpty()) {
+                    EmptyTasks("There are no enrolled learners in this class yet.")
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(board.rows, key = { it.studentId }) { row ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(13.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(row.name, color = TaskInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        StatusLabel(row.status)
+                                    }
+                                    Text(
+                                        listOfNotNull(row.lrn?.let { "LRN $it" }, row.submittedAt?.take(10)?.let { "Submitted $it" }).joinToString(" • ").ifBlank { "No submission recorded" },
+                                        color = TaskMuted,
+                                        fontSize = 11.sp
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(
+                                            when {
+                                                row.excused -> "Excused"
+                                                row.missing -> "Missing"
+                                                row.needsGrading -> "Needs grading"
+                                                row.score != null -> "Score: ${row.score} / ${board.task.maxScore ?: "—"}"
+                                                else -> row.status.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+                                            },
+                                            color = if (row.missing) Color(0xFF9C4B38) else TaskMuted,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        if (row.isLate) Text("Late", color = Color(0xFF9C4B38), fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
