@@ -138,7 +138,8 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { confirmBatchEnrollment = false }) { Text("Cancel") } }
         )
     }
-\n    candidateToEnroll?.let { candidate ->
+
+    candidateToEnroll?.let { candidate ->
         val section = state.sections.firstOrNull { it.id == state.sectionIdInput }
         AlertDialog(
             onDismissRequest = { candidateToEnroll = null },
@@ -169,7 +170,8 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { enrollmentToMove = null }) { Text("Cancel") } }
         )
     }
-\n    enrollmentToUpdate?.let { enrollment ->
+
+    enrollmentToUpdate?.let { enrollment ->
         AlertDialog(
             onDismissRequest = { enrollmentToUpdate = null },
             title = { Text("Change enrollment status") },
@@ -226,7 +228,10 @@ private fun RegistrarCard(title: String, subtitle: String, detail: String, onCli
 private fun EnrollmentCard(item: EnrollmentRecord, canWrite: Boolean, onChangeStatus: () -> Unit, onReassign: () -> Unit) {
     Column {
         RegistrarCard(item.learnerName, "LRN: ${item.lrn ?: "Not recorded"} • ${item.status}", "${item.levelType} / ${item.gradeLevel} • ${item.sectionName} • ${item.academicYear}")
-        if (canWrite) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            OutlinedButton(onClick = onChangeStatus, modifier = Modifier.weight(1f)) { Text("Change status") }\n            OutlinedButton(onClick = onReassign, modifier = Modifier.weight(1f)) { Text("Move section") }\n        }
+        if (canWrite) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onChangeStatus, modifier = Modifier.weight(1f)) { Text("Change status") }
+            OutlinedButton(onClick = onReassign, modifier = Modifier.weight(1f)) { Text("Move section") }
+        }
     }
 }
 
