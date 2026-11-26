@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
         } else {
             null
         }
-        val admissionsRepository = if (qaApiEnabled) {
+        val admissionsRepository = if (apiEnabled) {
             ApplicantAdmissionsRepositoryImpl(
                 api = ApiClientFactory.createAdmissionsApi(apiBaseUrl),
                 credentialStore = ApplicantCredentialStore(applicationContext)
