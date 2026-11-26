@@ -19,10 +19,10 @@ The portal controller separately exposes student/parent self-service payment cre
 - Android now declares authenticated read-only GET contracts for `/v1/finance/overview`, `/students/:studentId/statement`, `/reports/collections`, and `/reports/aging`.
 - `FinanceRepositoryImpl` maps the web response models, obtains the encrypted session token, passes campus context, and locally limits finance reports to ACCOUNTING, SUPER_ADMIN and CAMPUS_ADMIN. Student statements are allowed for STUDENT/PARENT, with the server's own-student/linked-guardian authorization remaining authoritative.
 - A Finance Office Compose screen is wired into role navigation for ACCOUNTING, SUPER_ADMIN and CAMPUS_ADMIN. It shows daily/monthly collections, receivables and pending confirmations with loading, retry and empty states.
-- The current UI exposes the overview only; statement, collections and aging repository operations do not yet have dedicated screens.
+- Finance UI now has Overview, Collections and Receivables tabs. Collections displays confirmed receipt rows and totals; Receivables displays aging buckets and outstanding assessments. Statement data is available at repository level but still needs a dedicated student/guardian screen.
 - Payment recording, confirmation, refund, void, fee-item changes and assessment creation remain intentionally unavailable in the first mobile slice.
 
-**Parity:** Finance overview is wired to the live API contract, subject to CI and physical-device verification. Statement/report data operations are implemented at repository level but still need screens and tests. No payment mutation or live test transaction has been performed.
+**Parity:** Finance overview, collections and aging reports are wired to the live API contract, subject to CI and physical-device verification. Student statement data is implemented at repository level but still needs a dedicated screen and access-flow tests. Finance ViewModel unavailable-service and tab-state tests have been added. No payment mutation or live test transaction has been performed.
 
 ## 2. Faith Formation
 
