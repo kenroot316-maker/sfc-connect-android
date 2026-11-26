@@ -58,6 +58,7 @@ private val GradeBorder = Color(0xFFE8DED2)
 @Composable
 fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentSheet = state.sheet
     var showSaveDialog by remember { mutableStateOf(false) }
     var showFinalizeDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -88,20 +89,19 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                     CircularProgressIndicator(color = GradeGold)
                 }
             } else {
-                val sheet = state.sheet
-                if (sheet == null) {
+                if (currentSheet == null) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         Text("Select a class to open its grade sheet.", color = GradeMuted, fontSize = 13.sp)
                     }
                 } else {
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        val scope = sheet.scope
+                        val scope = currentSheet.scope
                         Text(
                             (scope?.subjectCode ?: "Subject") + " • " + (scope?.sectionName ?: "Class") + " • " + (scope?.termCode ?: "Term"),
                             color = GradeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                         )
                         if (scope?.isBasicEd == true) {
-                            val weights = sheet.weights
+                            val weights = currentSheet.weights
                             Text(
                                 "JHS / SHS • WW " + (weights?.WW ?: 0) + "%  •  PT " + (weights?.PT ?: 0) + "%  •  QA " + (weights?.QA ?: 0) + "%",
                                 color = GradeMuted, fontSize = 11.sp
@@ -109,20 +109,20 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                         } else {
                             Text("COLLEGE • FINAL grade component", color = GradeMuted, fontSize = 11.sp)
                         }
-                        val summary = sheet.summary
+                        val summary = currentSheet.summary
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            SummaryTile("Students", summary?.total ?: sheet.rows.size, Modifier.weight(1f))
+                            SummaryTile("Students", summary?.total ?: currentSheet.rows.size, Modifier.weight(1f))
                             SummaryTile("Complete", summary?.complete ?: 0, Modifier.weight(1f))
                             SummaryTile("Passing", summary?.passing ?: 0, Modifier.weight(1f))
                             SummaryTile("Average", summary?.average?.toString() ?: "—", Modifier.weight(1f))
                         }
-                        if (sheet.locked) {
-                            Notice("LOCKED" + (sheet.lockedByName?.let { " by " + it } ?: "") + " • Score editing is disabled.", false)
-                        } else if (sheet.reviewState != null) {
+                        if (currentSheet.locked) {
+                            Notice("LOCKED" + (currentSheet.lockedByName?.let { " by " + it } ?: "") + " • Score editing is disabled.", false)
+                        } else if (currentSheet.reviewState != null) {
                             Text("Record status: " + sheet.reviewState, color = GradeMuted, fontSize = 11.sp)
                         }
                     }
-                    if (sheet.rows.isEmpty()) {
+                    if (currentSheet.rows.isEmpty()) {
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                             Text("No enrolled learners were returned for this class.", color = GradeMuted, fontSize = 13.sp)
                         }
@@ -131,11 +131,11 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                             Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(sheet.rows, key = { it.enrollmentId }) { row ->
+                            items(currentSheet.rows, key = { it.enrollmentId }) { row ->
                                 GradeLearnerCard(
                                     row = row,
-                                    components = if (sheet.scope?.isBasicEd == true) listOf("WW", "PT", "QA") else listOf("FINAL"),
-                                    canEdit = viewModel.canWrite && !sheet.locked,
+                                    components = if (currentSheet.scope?.isBasicEd == true) listOf("WW", "PT", "QA") else listOf("FINAL"),
+                                    canEdit = viewModel.canWrite && !currentSheet.locked,
                                     scoreInputs = state.scoreInputs,
                                     onScoreChange = viewModel::updateScore
                                 )
@@ -145,11 +145,11 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                 }
             }
 
-            if (state.sheet != null) {
+            if (currentSheet != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
-                        enabled = viewModel.canWrite && !state.sheet.locked && !state.isLoading && !state.isSaving && !state.isFinalizing,
+                        enabled = viewModel.canWrite && !currentSheet.locked && !state.isLoading && !state.isSaving && !state.isFinalizing,
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(13.dp)
                     ) { Text(if (state.isSaving) "Saving…" else "Save scores", color = GradeInk) }
