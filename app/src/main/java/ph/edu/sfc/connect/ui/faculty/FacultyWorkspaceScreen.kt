@@ -29,10 +29,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.DateFormat
 import java.util.Date
 
-private val FacultyBrown = Color(0xFF4A3024)
-private val FacultyBrownLight = Color(0xFF6B4938)
-private val FacultyIvory = Color(0xFFF7F2E9)
-private val FacultyGold = Color(0xFFC6A15B)
+private val FacultyBrown = Color(0xFF3F2A20)
+private val FacultyBrownLight = Color(0xFF735541)
+private val FacultyIvory = Color(0xFFF8F5EF)
+private val FacultyGold = Color(0xFFB68D4E)
 
 @Composable
 fun FacultyWorkspaceScreen(viewModel: FacultyWorkspaceViewModel, onBack: () -> Unit) {
