@@ -145,12 +145,9 @@ class AttendanceSessionsViewModel(
             _state.value = _state.value.copy(loading = true, error = null)
             repository.listSessions(date).fold(
                 onSuccess = { result ->
-                    val currentBoardId = _state.value.board?.session?.id
-                    val matching = result.sessions.firstOrNull { it.id == currentBoardId }
                     _state.value = _state.value.copy(
                         loading = false,
                         sessions = result.sessions,
-                        board = if (matching == null) _state.value.board else _state.value.board,
                         error = null
                     )
                 },
@@ -311,7 +308,18 @@ class AttendanceSessionsViewModel(
 
     fun refreshBoard() {
         val id = _state.value.board?.session?.id ?: return
-        openBoard(id)
+        val repository = attendanceRepository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true)
+            repository.sessionBoard(id).fold(
+                onSuccess = { board ->
+                    _state.value = _state.value.copy(loading = false, board = board)
+                },
+                onFailure = { error ->
+                    _state.value = _state.value.copy(loading = false, error = error.message ?: "Unable to refresh the session board.")
+                }
+            )
+        }
     }
 }
 
