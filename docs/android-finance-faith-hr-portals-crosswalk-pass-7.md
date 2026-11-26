@@ -141,3 +141,14 @@ The parent portal's child IDs remain server-checked against the guardian relatio
 - Added the service catalog entry only for the authorized roles.
 - This slice is read-only. Event creation/editing, attendance marking, sacrament CRUD, service-hour submission/review, and report export remain future work.
 - The fresh CI run currently in progress was started before this Faith Formation change; a new run against the latest branch head is required to verify it.
+
+
+## Governance audit mobile pass
+
+- Added the authenticated read-only `GET /v1/audit` API contract and DTO mapping.
+- Added a repository that sends the session bearer token, active campus context, and server-supported filters.
+- Added role-gated access for SUPER_ADMIN, CAMPUS_ADMIN, HR_OFFICER, and PRINCIPAL.
+- Added a searchable activity feed with actor/action/entity query, entity and action filters, optional campus filter, newest-first display, metadata, and a 200-row interactive limit.
+- Campus administrators and principals remain scoped by server-side campus visibility; network roles retain server-side network visibility. The app does not attempt to broaden server permissions.
+- Added view-model tests for unavailable repository handling and filter retention.
+- CSV export and audit-detail diff presentation remain future work. No audit mutations are exposed.
