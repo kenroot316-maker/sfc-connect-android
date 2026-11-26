@@ -177,6 +177,18 @@ class TasksViewModel(
         val repo = repository ?: return
         val taskId = _uiState.value.selectedStudentTaskId ?: return
         if (role != "STUDENT" || _uiState.value.isStartingTask) return
+        val detail = _uiState.value.studentTaskDetail ?: return
+        val mode = detail.task.submissionMode.orEmpty()
+        if (mode.equals("FILE", ignoreCase = true) ||
+            mode.equals("PAPER", ignoreCase = true) ||
+            mode.equals("NONE", ignoreCase = true) ||
+            detail.questions.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) }
+        ) {
+            _uiState.value = _uiState.value.copy(
+                detailErrorMessage = "This task requires a file or non-digital submission. Use the I-LEARN web portal or follow your teacher's paper instructions."
+            )
+            return
+        }
         _uiState.value = _uiState.value.copy(isStartingTask = true, detailErrorMessage = null)
         viewModelScope.launch {
             repo.startStudentTask(taskId).fold(
@@ -316,7 +328,7 @@ class TasksViewModel(
                     numericAnswer = answer.numericAnswer
                 )
             },
-            textResponse = state.textResponse.takeIf { it.isNotBlank() },
+            textResponse = state.textResponse,
             attachmentIds = state.attachmentIds
         )
 
