@@ -18,7 +18,9 @@ data class ElectionsState(
     val elections: List<ElectionSummary> = emptyList(), val ballot: ElectionBallot? = null,
     val selections: Map<String, List<String>> = emptyMap(), val receipt: ElectionReceipt? = null,
     val receipts: List<ElectionReceipt> = emptyList(),
-    val verified: VerifiedElectionBallot? = null, val receiptInput: String = ""
+    val verified: VerifiedElectionBallot? = null,
+    val verifiedElectionId: String? = null,
+    val receiptInput: String = ""
 )
 
 class ElectionsViewModel(
@@ -131,7 +133,28 @@ class ElectionsViewModel(
         }
     }
 
-    fun setReceipt(value: String) { _state.value = _state.value.copy(receiptInput = value, verified = null) }
+    fun setReceipt(value: String) {
+        _state.value = _state.value.copy(
+            receiptInput = value,
+            verified = null,
+            verifiedElectionId = null
+        )
+    }
+
+    fun verifySavedReceipt(receipt: ElectionReceipt) {
+        if (_state.value.loading) return
+        val repo = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = repo.verify(receipt.electionId, receipt.code)
+            _state.value = _state.value.copy(
+                loading = false,
+                verified = result.getOrNull(),
+                verifiedElectionId = if (result.isSuccess) receipt.electionId else null,
+                error = result.exceptionOrNull()?.message
+            )
+        }
+    }
 
     fun verifyReceipt() {
         if (_state.value.loading) return
@@ -142,12 +165,16 @@ class ElectionsViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             val result = repo.verify(ballot.id, receipt)
-            _state.value = _state.value.copy(loading = false, verified = result.getOrNull(),
-                error = result.exceptionOrNull()?.message)
+            _state.value = _state.value.copy(
+                loading = false,
+                verified = result.getOrNull(),
+                verifiedElectionId = if (result.isSuccess) ballot.id else null,
+                error = result.exceptionOrNull()?.message
+            )
         }
     }
 
-    fun back() { _state.value = _state.value.copy(ballot = null, selections = emptyMap(), verified = null, receiptInput = "", error = null) }
+    fun back() { _state.value = _state.value.copy(ballot = null, selections = emptyMap(), verified = null, verifiedElectionId = null, receiptInput = "", error = null) }
     fun clear() {
         runCatching { receiptStore?.clear() }
         _state.value = ElectionsState(configured = repository != null && allowed)
