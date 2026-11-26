@@ -326,7 +326,7 @@ fun RoleHomeScreen(
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFFFFFEFC), tonalElevation = 1.dp, contentColor = SfcBrown, indicatorColor = SfcGold.copy(alpha = 0.18f)) {
+            NavigationBar(containerColor = Color(0xFFFFFEFC), tonalElevation = 1.dp, contentColor = SfcBrown) {
                 primaryTabs.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab.route,
