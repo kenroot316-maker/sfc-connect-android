@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskBoardDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskGradingQueueDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAnswerInputDto
@@ -38,6 +39,10 @@ data class TasksUiState(
     val facultyTaskBoard: FacultyTaskBoardDto? = null,
     val isFacultyBoardLoading: Boolean = false,
     val facultyBoardError: String? = null,
+    val selectedGradingTaskId: String? = null,
+    val facultyGradingQueue: FacultyTaskGradingQueueDto? = null,
+    val isGradingQueueLoading: Boolean = false,
+    val gradingQueueError: String? = null,
     val facultyLoads: List<FacultyTaskLoadDto> = emptyList(),
     val isLoadingFacultyLoads: Boolean = false,
     val isCreatingFacultyTask: Boolean = false,
@@ -152,6 +157,47 @@ class TasksViewModel(
                 }
             )
         }
+    }
+
+    fun openFacultyGradingQueue(taskId: String) {
+        if (!canManageOwnTeachingLoad) return
+        _uiState.value = _uiState.value.copy(
+            selectedGradingTaskId = taskId,
+            facultyGradingQueue = null,
+            isGradingQueueLoading = true,
+            gradingQueueError = null
+        )
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.loadFacultyTaskGradingQueue(taskId).fold(
+                onSuccess = { queue ->
+                    _uiState.value = _uiState.value.copy(
+                        facultyGradingQueue = queue,
+                        isGradingQueueLoading = false,
+                        gradingQueueError = null
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isGradingQueueLoading = false,
+                        gradingQueueError = error.message ?: "Unable to load the grading queue."
+                    )
+                }
+            )
+        }
+    }
+
+    fun closeFacultyGradingQueue() {
+        _uiState.value = _uiState.value.copy(
+            selectedGradingTaskId = null,
+            facultyGradingQueue = null,
+            isGradingQueueLoading = false,
+            gradingQueueError = null
+        )
+    }
+
+    fun refreshFacultyGradingQueue() {
+        _uiState.value.selectedGradingTaskId?.let(::openFacultyGradingQueue)
     }
 
     fun closeFacultyTaskBoard() {
