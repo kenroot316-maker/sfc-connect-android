@@ -17,19 +17,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.FactCheck
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.HowToVote
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.HowToVote
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -86,10 +86,10 @@ import ph.edu.sfc.connect.ui.parent.ParentWorkspaceViewModel
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceScreen
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceViewModel
 
-private val SfcBrown = Color(0xFF4A3024)
-private val SfcBrownLight = Color(0xFF6B4938)
-private val SfcIvory = Color(0xFFF7F2E9)
-private val SfcGold = Color(0xFFC6A15B)
+private val SfcBrown = Color(0xFF3F2A20)
+private val SfcBrownLight = Color(0xFF735541)
+private val SfcIvory = Color(0xFFF8F5EF)
+private val SfcGold = Color(0xFFB68D4E)
 private val SfcMuted = Color(0xFF8A776B)
 
 private object AppDestination {
@@ -120,10 +120,10 @@ private data class PrimaryTab(
 )
 
 private val primaryTabs = listOf(
-    PrimaryTab(AppDestination.Home, "Home", Icons.Filled.Home),
-    PrimaryTab(AppDestination.Services, "Services", Icons.Filled.Apps),
-    PrimaryTab(AppDestination.Inbox, "Inbox", Icons.Filled.Notifications),
-    PrimaryTab(AppDestination.Profile, "Profile", Icons.Filled.Person)
+    PrimaryTab(AppDestination.Home, "Home", Icons.Outlined.Home),
+    PrimaryTab(AppDestination.Services, "Services", Icons.Outlined.Apps),
+    PrimaryTab(AppDestination.Inbox, "Inbox", Icons.Outlined.Notifications),
+    PrimaryTab(AppDestination.Profile, "Profile", Icons.Outlined.Person)
 )
 
 private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
@@ -131,31 +131,31 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
     return buildList {
         when (destination) {
             HomeDestination.STUDENT -> add(
-                ServiceItem("My learning hub", "Classes, grades and attendance", AppDestination.Student, Icons.Filled.MenuBook)
+                ServiceItem("My learning hub", "Classes, grades and attendance", AppDestination.Student, Icons.Outlined.MenuBook)
             )
             HomeDestination.FACULTY -> add(
-                ServiceItem("Teaching workspace", "Assigned classes and academic load", AppDestination.Faculty, Icons.Filled.School)
+                ServiceItem("Teaching workspace", "Assigned classes and academic load", AppDestination.Faculty, Icons.Outlined.School)
             )
             HomeDestination.PARENT -> add(
-                ServiceItem("Family workspace", "Linked learners and school updates", AppDestination.Parent, Icons.Filled.Groups)
+                ServiceItem("Family workspace", "Linked learners and school updates", AppDestination.Parent, Icons.Outlined.Groups)
             )
             HomeDestination.ADMINISTRATION -> Unit
             HomeDestination.ACCESS_PENDING -> Unit
         }
 
         if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY, HomeDestination.PARENT)) {
-            add(ServiceItem("Elections & voting", "View eligible elections and ballots", AppDestination.Elections, Icons.Filled.HowToVote))
+            add(ServiceItem("Elections & voting", "View eligible elections and ballots", AppDestination.Elections, Icons.Outlined.HowToVote))
         }
         if (canReadAcademicCatalogueRole(user.role)) {
-            add(ServiceItem("Academic information", "Academic years, sections and subjects", AppDestination.Academics, Icons.Filled.MenuBook))
+            add(ServiceItem("Academic information", "Academic years, sections and subjects", AppDestination.Academics, Icons.Outlined.MenuBook))
         }
         if (canReadAdmissionsRole(user.role)) {
-            add(ServiceItem("Admissions desk", "Review applications assigned to your role", AppDestination.AdmissionsAdmin, Icons.Filled.FactCheck))
+            add(ServiceItem("Admissions desk", "Review applications assigned to your role", AppDestination.AdmissionsAdmin, Icons.Outlined.FactCheck))
         }
         if (destination == HomeDestination.ADMINISTRATION) {
-            add(ServiceItem("Election commission", "Election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Filled.AdminPanelSettings))
+            add(ServiceItem("Election commission", "Election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
-        add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Filled.Campaign))
+        add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
 }
 
@@ -243,39 +243,36 @@ fun RoleHomeScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            modifier = Modifier.size(38.dp),
-                            shape = CircleShape,
-                            color = SfcBrown
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("SF", color = SfcIvory, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.MenuBook,
+                            contentDescription = "Saint Francis College",
+                            tint = SfcGold,
+                            modifier = Modifier.size(32.dp)
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("SFC Connect", color = SfcBrown, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("SAINT FRANCIS COLLEGE", color = SfcMuted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+                            Text("SFC Connect", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("SAINT FRANCIS COLLEGE", color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, letterSpacing = 1.3.sp)
                         }
                     }
                 },
                 actions = {
                     if (user.isOfflineSession) {
                         Icon(
-                            Icons.Filled.WifiOff,
+                            Icons.Outlined.WifiOff,
                             contentDescription = "Offline mode",
-                            tint = SfcBrown,
+                            tint = SfcGold,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SfcIvory,
-                    titleContentColor = SfcBrown
+                    containerColor = SfcBrown,
+                    titleContentColor = Color.White
                 )
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White, tonalElevation = 5.dp) {
+            NavigationBar(containerColor = Color(0xFFFFFEFC), tonalElevation = 1.dp, contentColor = SfcBrown, indicatorColor = SfcGold.copy(alpha = 0.18f)) {
                 primaryTabs.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab.route,
@@ -469,7 +466,7 @@ private fun HomeDashboard(
                     horizontalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     Surface(color = Color(0xFFF1E8D8), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Filled.Campaign, contentDescription = null, tint = SfcBrown, modifier = Modifier.padding(11.dp).size(22.dp))
+                        Icon(Icons.Outlined.Campaign, contentDescription = null, tint = SfcBrown, modifier = Modifier.padding(11.dp).size(22.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("School announcements & inbox", color = SfcBrown, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -600,7 +597,7 @@ private fun AccountScreen(
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(color = Color(0xFFF1E8D8), shape = CircleShape, modifier = Modifier.size(58.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = SfcBrown, modifier = Modifier.size(36.dp))
+                            Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = SfcBrown, modifier = Modifier.size(36.dp))
                         }
                     }
                     Text(user.displayName?.takeIf { it.isNotBlank() } ?: "SFC Connect account", color = SfcBrown, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -648,7 +645,7 @@ private fun OfflineModeCard() {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.WifiOff, contentDescription = null, tint = SfcBrown)
+            Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = SfcBrown)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Offline viewing mode", color = SfcBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Showing saved information only. Sign-in and school transactions require a live connection.", color = SfcBrownLight, fontSize = 11.sp, lineHeight = 15.sp)
