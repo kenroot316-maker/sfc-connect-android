@@ -74,6 +74,7 @@ import ph.edu.sfc.connect.data.repository.ElectionAdminRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AdmissionAdminRepositoryImpl
 import ph.edu.sfc.connect.data.repository.TasksRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AttendanceRepositoryImpl
+import ph.edu.sfc.connect.data.repository.GradingRepositoryImpl
 import ph.edu.sfc.connect.ui.home.RoleWorkspaceRepositories
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
@@ -218,6 +219,12 @@ private fun buildRoleWorkspaceRepositories(
             ),
             attendance = AttendanceRepositoryImpl(
                 api = ApiClientFactory.createAttendanceApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            grading = GradingRepositoryImpl(
+                api = ApiClientFactory.createGradingApi(baseUrl),
                 tokenStore = tokenStore,
                 campusId = user.campusId,
                 role = user.role
