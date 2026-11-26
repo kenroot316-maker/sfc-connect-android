@@ -1,0 +1,145 @@
+package ph.edu.sfc.connect.ui.enrollment
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ph.edu.sfc.connect.domain.model.*
+
+private val RegistrarBrown = Color(0xFF3F2A20)
+private val RegistrarIvory = Color(0xFFF8F5EF)
+private val RegistrarGold = Color(0xFFB68D4E)
+
+@Composable
+fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Surface(Modifier.fillMaxSize(), color = RegistrarIvory) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("SIS • REGISTRAR", color = RegistrarBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        when { state.sf1 != null -> "DepEd SF1 register"; state.selectedLearner != null -> "Learner profile"; else -> "Learner records" },
+                        color = RegistrarBrown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
+                    )
+                    Text("Campus-scoped learner and enrollment records", color = RegistrarBrown.copy(alpha = .72f), style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(onClick = { when { state.sf1 != null -> viewModel.closeSf1(); state.selectedLearner != null -> viewModel.closeLearner(); else -> onBack() } }) {
+                    Text(if (state.sf1 != null || state.selectedLearner != null) "List" else "Back", color = RegistrarBrown)
+                }
+            }
+            when {
+                state.sf1 != null -> Sf1Content(state.sf1!!)
+                state.selectedLearner != null -> LearnerProfileContent(state.selectedLearner!!, viewModel)
+                else -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("directory" to "Directory", "enrollments" to "Enrollments", "candidates" to "Candidates").forEach { (key, label) ->
+                            FilterChip(selected = state.activeTab == key, onClick = { viewModel.selectTab(key) }, label = { Text(label) })
+                        }
+                    }
+                    OutlinedTextField(value = state.query, onValueChange = viewModel::updateQuery, modifier = Modifier.fillMaxWidth(), label = { Text("Search name or LRN") }, singleLine = true)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        var expanded by remember { mutableStateOf(false) }
+                        Box(Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(state.levelType.ifBlank { "All levels" }, color = RegistrarBrown) }
+                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                listOf("" to "All levels", "JHS" to "JHS", "SHS" to "SHS", "COLLEGE" to "COLLEGE").forEach { (value, label) ->
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { viewModel.updateLevel(value); expanded = false })
+                                }
+                            }
+                        }
+                        Button(onClick = viewModel::refresh, colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown)) { Text("Search") }
+                    }
+                    if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = RegistrarGold)
+                    when (state.activeTab) {
+                        "enrollments" -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.enrollments, key = { it.id }) { EnrollmentCard(it) }
+                            if (state.enrollments.isEmpty() && !state.loading) item { EmptyRegistrar("No enrollment records returned for these filters.") }
+                        }
+                        "candidates" -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.candidates, key = { it.id }) { candidate ->
+                                RegistrarCard(candidate.name, "LRN: ${candidate.lrn ?: "Not recorded"} • ${candidate.sex ?: "Sex not recorded"}", "No enrollment for the selected academic year")
+                            }
+                            if (state.candidates.isEmpty() && !state.loading) item { EmptyRegistrar("No unenrolled learner candidates found.") }
+                        }
+                        else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.directory, key = { it.id }) { learner ->
+                                RegistrarCard(learner.displayName, "LRN: ${learner.lrn ?: "Not recorded"} • ${learner.levelType ?: "No level"} / ${learner.gradeLevel ?: "No grade"}", "${learner.sectionName ?: "No current section"} • ${learner.academicYearCode ?: "No academic year"} • ${learner.status}") { viewModel.openLearner(learner.id) }
+                            }
+                            if (state.directory.isEmpty() && !state.loading) item { EmptyRegistrar("No learners found for these filters.") }
+                        }
+                    }
+                }
+            }
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+private fun RegistrarCard(title: String, subtitle: String, detail: String, onClick: (() -> Unit)? = null) {
+    Card(Modifier.fillMaxWidth(), onClick = onClick ?: {}, enabled = onClick != null, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = RegistrarBrown, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = RegistrarBrown.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
+            Text(detail, color = RegistrarBrown.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun EnrollmentCard(item: EnrollmentRecord) {
+    RegistrarCard(item.learnerName, "LRN: ${item.lrn ?: "Not recorded"} • ${item.status}", "${item.levelType} / ${item.gradeLevel} • ${item.sectionName} • ${item.academicYear}")
+}
+
+@Composable
+private fun LearnerProfileContent(profile: LearnerProfile, viewModel: RegistrarViewModel) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item { ProfileCard("IDENTITY", listOf("Name: ${profile.displayName}", "LRN: ${profile.lrn ?: "Not recorded"}", "Status: ${profile.status}", "Sex: ${profile.sex ?: "Not recorded"}", "Birth date: ${profile.birthDate ?: "Not recorded"}", "Campus: ${profile.campusName ?: "Current campus"}", "Email: ${profile.email ?: "Not recorded"}", "Phone: ${profile.phone ?: "Not recorded"}", "Address: ${profile.address ?: "Not recorded"}")) }
+        item { ProfileCard("CURRENT ENROLLMENT", listOf(profile.current ?: "No current enrollment")) }
+        item { ProfileCard("GUARDIANS", profile.guardians.map { "${it.name} • ${it.relationship ?: "Relationship not recorded"} • ${it.phone ?: "No phone"}" }.ifEmpty { listOf("No guardian links recorded") }) }
+        item { Text("ENROLLMENT HISTORY", color = RegistrarBrown, fontWeight = FontWeight.Bold) }
+        items(profile.history) { row -> ProfileCard(row.year, listOf("${row.level} • ${row.section}", "Status: ${row.status}", "Adviser: ${row.adviser ?: "Not assigned"}")) }
+        item { ProfileCard("ATTENDANCE SNAPSHOT", listOf(profile.attendance ?: "No attendance payload available")) }
+        item { ProfileCard("GRADE SNAPSHOT", listOf(profile.grades ?: "No grades payload available")) }
+        item { ProfileCard("FINANCE SNAPSHOT", listOf(profile.finance ?: "No finance payload available")) }
+        item {
+            Text("DepEd SF1 is loaded by section ID. The register includes personal and guardian information; use only for authorized school reporting.", color = RegistrarBrown.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = viewModel.state.value.sectionIdInput, onValueChange = viewModel::updateSectionId, modifier = Modifier.fillMaxWidth(), label = { Text("Section ID for SF1") }, singleLine = true)
+            Button(onClick = viewModel::loadSf1, colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown)) { Text("Load SF1 register") }
+        }
+    }
+}
+
+@Composable
+private fun Sf1Content(report: Sf1Report) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { ProfileCard("SCHOOL REGISTER", listOf(report.schoolName, "${report.levelType} • ${report.gradeLevel} • ${report.sectionName}", "Academic year: ${report.academicYear}", "Adviser: ${report.adviserName ?: "Not assigned"}", "Capacity: ${report.capacity}", "Summary: ${report.male} male • ${report.female} female • ${report.total} total")) }
+        items(report.rows, key = { it.number }) { row ->
+            RegistrarCard("${row.number}. ${row.name}", "LRN: ${row.lrn ?: "Not recorded"} • ${row.sex ?: "Not recorded"} • Age: ${row.age ?: "—"}", "Birth: ${row.birthDate ?: "—"} • Guardian: ${row.guardian ?: "—"} • Contact: ${row.guardianContact ?: "—"}")
+        }
+    }
+}
+
+@Composable
+private fun ProfileCard(title: String, lines: List<String>) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = RegistrarBrown, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            lines.forEach { Text(it, color = RegistrarBrown.copy(alpha = .88f), style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+private fun EmptyRegistrar(message: String) {
+    Text(message, Modifier.fillMaxWidth().padding(16.dp), color = RegistrarBrown.copy(alpha = .75f))
+}
