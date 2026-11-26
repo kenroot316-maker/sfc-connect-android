@@ -163,7 +163,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (role == "FACULTY") {
+                if (role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
                     Button(
                         onClick = {
                             viewModel.clearFacultyActionMessages()
