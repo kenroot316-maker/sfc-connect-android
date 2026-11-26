@@ -21,7 +21,10 @@ permissions:
 
 concurrency:
   group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not kill an active Android build when another audit commit is pushed.
+  # The latest pending run may still replace an older pending run, but the
+  # current Gradle/test/APK job is allowed to finish.
+  cancel-in-progress: false
 
 jobs:
   verify:
