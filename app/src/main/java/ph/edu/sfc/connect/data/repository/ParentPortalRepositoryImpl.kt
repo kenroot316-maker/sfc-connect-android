@@ -30,7 +30,8 @@ class ParentPortalRepositoryImpl(
                 val f = dto.finance ?: throw ParentPortalFailure.InvalidResponse
                 val profile = StudentPortalData(s.firstName, s.lastName, s.lrn, s.campus?.name,
                     s.enrollment?.section?.name, s.enrollment?.section?.gradeLevel,
-                    s.enrollment?.section?.levelType, s.enrollment?.academicYear?.code)
+                    s.enrollment?.section?.levelType, s.enrollment?.academicYear?.code,
+                    studentId = s.id.takeIf(String::isNotBlank))
                 val grades = StudentGradesData((dto.grades?.terms ?: emptyList()).map { term ->
                     StudentGradeTerm(term.id, term.code, term.type, term.academicYearCode,
                         term.subjects.map { StudentGradeSubject(it.code, it.name, it.units, it.final) }, term.gwa)
