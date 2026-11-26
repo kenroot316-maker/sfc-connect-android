@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Apps
@@ -97,6 +98,8 @@ import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
 import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
+import ph.edu.sfc.connect.ui.admin.governance.AdminGovernanceScreen
+import ph.edu.sfc.connect.ui.admin.governance.AdminGovernanceViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -120,6 +123,7 @@ private object AppDestination {
     const val Attendance = "attendance"
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
+    const val Governance = "governance"
 }
 
 private data class ServiceItem(
@@ -202,6 +206,14 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
             // assigned election without granting campus-wide management rights.
             add(ServiceItem("Assigned election duties", "Manage elections where the commission appointed your account", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
+        if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER", "CAMPUS_ADMIN", "PRINCIPAL")) {
+            add(ServiceItem(
+                "Governance & oversight",
+                "Network metrics, campus configuration and audit trail",
+                AppDestination.Governance,
+                Icons.Outlined.AccountTree
+            ))
+        }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
 }
@@ -231,6 +243,13 @@ fun RoleHomeScreen(
             repository = repositories?.communication,
             offlineStore = offlineStore,
             cacheNamespace = "account:${user.userId}:communication"
+        )
+    }
+    val governanceViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        AdminGovernanceViewModel(
+            repository = repositories?.governance,
+            role = user.role,
+            ownCampusId = user.campusId
         )
     }
     val electionAdminViewModel = remember(user.userId, user.role, user.isOfflineSession) {
@@ -432,6 +451,14 @@ fun RoleHomeScreen(
             composable(AppDestination.Excuses) {
                 ExcusesScreen(
                     viewModel = excusesViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(AppDestination.Governance) {
+                AdminGovernanceScreen(
+                    viewModel = governanceViewModel,
+                    role = user.role,
+                    ownCampusId = user.campusId,
                     onBack = { navController.popBackStack() }
                 )
             }
