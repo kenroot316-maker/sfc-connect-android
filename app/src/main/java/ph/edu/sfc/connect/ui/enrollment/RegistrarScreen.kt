@@ -25,6 +25,8 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     var enrollmentToUpdate by remember { mutableStateOf<EnrollmentRecord?>(null) }
     var enrollmentToMove by remember { mutableStateOf<EnrollmentRecord?>(null) }
     var pendingStatus by remember { mutableStateOf("DROPPED") }
+    var selectedCandidateIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmBatchEnrollment by remember { mutableStateOf(false) }
     LaunchedEffect(viewModel) { viewModel.refresh(); viewModel.loadSections() }
     Surface(Modifier.fillMaxSize(), color = RegistrarIvory) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -71,14 +73,36 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                         }
                         "candidates" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SectionPicker(state.sections, state.sectionIdInput, viewModel::updateSectionId)
-                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.candidates, key = { it.id }) { candidate ->
-                                Column {
-                                    RegistrarCard(candidate.name, "LRN: ${candidate.lrn ?: "Not recorded"} • ${candidate.sex ?: "Sex not recorded"}", "No enrollment for the selected academic year")
-                                    if (viewModel.canWriteRecords()) OutlinedButton(onClick = { candidateToEnroll = candidate }, enabled = state.sectionIdInput.isNotBlank() && !state.writeBusy, modifier = Modifier.fillMaxWidth()) { Text("Enroll in selected section") }
+                            if (viewModel.canWriteRecords()) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${selectedCandidateIds.size} selected", color = RegistrarBrown, style = MaterialTheme.typography.bodySmall)
+                                    Button(
+                                        onClick = { confirmBatchEnrollment = true },
+                                        enabled = selectedCandidateIds.isNotEmpty() && state.sectionIdInput.isNotBlank() && !state.writeBusy,
+                                        colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown)
+                                    ) { Text("Enroll selected") }
                                 }
                             }
-                            if (state.candidates.isEmpty() && !state.loading) item { EmptyRegistrar("No unenrolled learner candidates found.") }
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(state.candidates, key = { it.id }) { candidate ->
+                                    Column {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (viewModel.canWriteRecords()) {
+                                                Checkbox(
+                                                    checked = candidate.id in selectedCandidateIds,
+                                                    onCheckedChange = { checked ->
+                                                        selectedCandidateIds = if (checked) selectedCandidateIds + candidate.id else selectedCandidateIds - candidate.id
+                                                    }
+                                                )
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                RegistrarCard(candidate.name, "LRN: ${candidate.lrn ?: "Not recorded"} • ${candidate.sex ?: "Sex not recorded"}", "No enrollment for the selected academic year")
+                                                if (viewModel.canWriteRecords()) OutlinedButton(onClick = { candidateToEnroll = candidate }, enabled = state.sectionIdInput.isNotBlank() && !state.writeBusy, modifier = Modifier.fillMaxWidth()) { Text("Enroll individually") }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (state.candidates.isEmpty() && !state.loading) item { EmptyRegistrar("No unenrolled learner candidates found.") }
                             }
                         }
                         else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -95,7 +119,26 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
     }
-    candidateToEnroll?.let { candidate ->
+    if (confirmBatchEnrollment) {
+        val section = state.sections.firstOrNull { it.id == state.sectionIdInput }
+        AlertDialog(
+            onDismissRequest = { confirmBatchEnrollment = false },
+            title = { Text("Confirm batch enrollment") },
+            text = { Text("Enroll ${selectedCandidateIds.size} selected learners into ${section?.name ?: "the selected section"}? The server will skip duplicates and learners who exceed section capacity. No capacity override will be applied.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.batchEnrollCandidates(selectedCandidateIds.toList(), state.sectionIdInput)
+                        selectedCandidateIds = emptySet()
+                        confirmBatchEnrollment = false
+                    },
+                    enabled = !state.writeBusy
+                ) { Text("Enroll selected") }
+            },
+            dismissButton = { TextButton(onClick = { confirmBatchEnrollment = false }) { Text("Cancel") } }
+        )
+    }
+\n    candidateToEnroll?.let { candidate ->
         val section = state.sections.firstOrNull { it.id == state.sectionIdInput }
         AlertDialog(
             onDismissRequest = { candidateToEnroll = null },
