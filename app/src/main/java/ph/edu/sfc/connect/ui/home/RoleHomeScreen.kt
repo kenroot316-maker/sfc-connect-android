@@ -439,7 +439,10 @@ fun RoleHomeScreen(
                     onBack = { navController.popBackStack() }
                 )
             }
-            composable(AppDestination.Finance) {\n                FinanceScreen(financeViewModel) { navController.popBackStack() }\n            }\n            composable(AppDestination.Excuses) {
+            composable(AppDestination.Finance) {
+                FinanceScreen(financeViewModel) { navController.popBackStack() }
+            }
+            composable(AppDestination.Excuses) {
                 ExcusesScreen(
                     viewModel = excusesViewModel,
                     onBack = { navController.popBackStack() }
