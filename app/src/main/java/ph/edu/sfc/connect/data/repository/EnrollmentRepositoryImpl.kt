@@ -67,6 +67,11 @@ class EnrollmentRepositoryImpl(
         api.sf1(bearer, campus, sectionId).checked { it.toDomain() }
     }
 
+    override suspend fun sf1Csv(sectionId: String): Result<String> = request { bearer, campus ->
+        if (sectionId.isBlank()) return@request Result.failure(EnrollmentFailure.InvalidRequest)
+        api.sf1Csv(bearer, campus, sectionId).checked { body -> body.string() }
+    }
+
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         if (!allowed) return Result.failure(EnrollmentFailure.Forbidden)
         val campus = campusId?.takeIf(String::isNotBlank)
