@@ -107,10 +107,15 @@ The current Android integration notes explicitly record:
 - Preserve production records. Use isolated QA fixtures for mutation testing.
 - Do not claim feature parity, build success, or production verification without reproducible evidence.
 
-## Initial blockers / verification
+## Latest verification update — 2026-11-26, inspection pass 3
 
-- Android PR #7 is open and its inspected GitHub Actions run `45770024648` did not complete the Gradle install/build/test/artifact stages successfully. No new APK from that run is verified.
-- Controlled device login and role-workflow testing are still outstanding according to the PR description.
-- The complete live route/API/permission inventory and per-feature Android mapping remain to be performed.
+- The current source does wire sign-in for both configured product flavors: QA uses `https://i-learn-qa-api.vercel.app/` and Live uses `https://i-learn-api.vercel.app/`. `MainActivity.kt` creates the auth repository from the selected `BuildConfig.API_BASE_URL`; `SignInViewModel` enables sign-in when that repository exists. This corrects older documentation that described sign-in as disabled.
+- Authentication source path inspected: `POST /v1/auth/login`, `GET /v1/auth/me`; the access token is encrypted using AES-GCM with an Android Keystore key. Local sign-out clears local credentials; no remote logout endpoint was found in the inspected interface.
+- Role dashboard inspection confirms only a limited set of workspaces and services are currently exposed. Dedicated Accounting, HR Officer, Faith Formation Coordinator, finance-office, HR, faith-formation, full registrar/SIS and superadmin/campus administration workspaces are not demonstrated in the inspected navigation. See `docs/android-session-role-dashboard-pass-3.md`.
+- Current GitHub Actions run `45780399767` (run #410) is in progress on the self-hosted runner. At the latest inspection, Gradle 8.13 installation was still running; Gradle configuration verification, unit tests, APK assembly and artifact uploads had not yet run. No new APK/build success is verified.
+- Controlled handset login and role-workflow testing remain outstanding. The complete live route/API/permission inventory and per-feature Android mapping remain to be performed.
 
 **This document is a working baseline, not a declaration that the audit is complete.**
+
+
+See [`docs/android-session-role-dashboard-pass-3.md`](android-session-role-dashboard-pass-3.md) for the detailed pass-3 evidence and remaining role-dashboard gaps.
