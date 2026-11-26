@@ -324,6 +324,16 @@ class TasksViewModel(
                 return
             }
         }
+        if (targetQuestionId == null && current.attachmentIds.size >= 20) {
+            setTaskAttachmentError("A task submission can contain up to 20 images.")
+            return
+        }
+        if (targetQuestionId != null &&
+            (current.answerDrafts[targetQuestionId]?.fileAssetIds?.size ?: 0) >= 10
+        ) {
+            setTaskAttachmentError("A file question can contain up to 10 images.")
+            return
+        }
         if (uploader == null) {
             setTaskAttachmentError("Secure image upload is not connected in this build.")
             return
@@ -367,6 +377,26 @@ class TasksViewModel(
                 }
             )
         }
+    }
+
+    fun removeStudentTaskImage(targetQuestionId: String?, assetId: String) {
+        val current = _uiState.value
+        if (current.isAutosaving || current.isSubmittingTask || current.isUploadingAttachment) return
+        val updated = if (targetQuestionId == null) {
+            current.copy(attachmentIds = current.attachmentIds - assetId)
+        } else {
+            val draft = current.answerDrafts[targetQuestionId] ?: return
+            current.copy(
+                answerDrafts = current.answerDrafts + (
+                    targetQuestionId to draft.copy(fileAssetIds = draft.fileAssetIds - assetId)
+                )
+            )
+        }
+        _uiState.value = updated.copy(
+            editRevision = updated.editRevision + 1,
+            taskStatusMessage = "Image removed. Your task progress will be saved."
+        )
+        scheduleAutosave()
     }
 
     fun saveStudentTaskProgress() {
