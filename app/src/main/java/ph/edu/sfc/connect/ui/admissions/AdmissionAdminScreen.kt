@@ -111,17 +111,25 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                     }
                 }
             }
-            state.errorMessage?.let { Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF4E2), shape = RoundedCornerShape(10.dp)) { Text(it, Modifier.padding(12.dp), color = Brown, fontSize = 12.sp) } }
-            if (state.isLoading || state.isDetailLoading) CircularProgressIndicator(color = Gold)
-            if (!state.isConfigured) {
-                Text("Read-only preview only. No application data is connected, and no admissions decisions can be made from this screen.", color = BrownLight, fontSize = 11.sp, lineHeight = 16.sp)
-            }
+            state.mutationMessage?.let { NoticeCard(it, success = true) }
+            state.errorMessage?.let { NoticeCard(it, success = false) }
+            if (state.isLoading || state.isDetailLoading || state.isMutationBusy) CircularProgressIndicator(color = Gold)
         }
     }
+
+    AdmissionRequirementsDialog(
+        windowId = requirementsWindowId,
+        requirements = state.requirements,
+        canWrite = viewModel.canWriteActions(),
+        busy = state.isMutationBusy,
+        loading = state.isDetailLoading,
+        viewModel = viewModel,
+        onDismiss = { requirementsWindowId = null }
+    )
 }
 
 @Composable
-private fun AdmissionWindowCard(window: AdmissionWindowAdmin) {
+private fun AdmissionWindowCard(window: AdmissionWindowAdmin, canWrite: Boolean, onManageRequirements: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(13.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(window.name, color = Brown, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -129,6 +137,7 @@ private fun AdmissionWindowCard(window: AdmissionWindowAdmin) {
             Text("${window.opensAt} — ${window.closesAt}", color = BrownLight, fontSize = 10.sp)
             Text("Levels: ${window.levelTypes.joinToString()} • Submissions: ${window.submissions}/${window.submissionCap?.toString() ?: "Uncapped"}", color = BrownLight, fontSize = 11.sp)
             window.campusCode?.let { Text("Applicant code: $it", color = Brown, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            if (canWrite) OutlinedButton(onClick = onManageRequirements, modifier = Modifier.fillMaxWidth()) { Text("Manage document checklist", color = Brown) }
         }
     }
 }
