@@ -2,6 +2,8 @@ package ph.edu.sfc.connect.domain.repository
 
 import ph.edu.sfc.connect.domain.model.FaithFormationEvent
 import ph.edu.sfc.connect.domain.model.FaithFormationOverview
+import ph.edu.sfc.connect.domain.model.FaithSacramentRecord
+import ph.edu.sfc.connect.domain.model.FaithServiceHourLog
 
 interface FaithFormationRepository {
     suspend fun loadOverview(): Result<FaithFormationOverview>
