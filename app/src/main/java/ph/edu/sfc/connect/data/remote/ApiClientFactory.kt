@@ -1,6 +1,8 @@
 package ph.edu.sfc.connect.data.remote
 
 import okhttp3.OkHttpClient
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import ph.edu.sfc.connect.data.remote.auth.AuthApi
 import ph.edu.sfc.connect.data.remote.academic.AcademicApi
 import ph.edu.sfc.connect.data.remote.student.StudentPortalApi
@@ -10,6 +12,11 @@ import ph.edu.sfc.connect.data.remote.elections.ElectionAdminApi
 import ph.edu.sfc.connect.data.remote.communication.CommunicationApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsAdminApi
+import ph.edu.sfc.connect.data.remote.tasks.TasksApi
+import ph.edu.sfc.connect.data.remote.attendance.AttendanceApi
+import ph.edu.sfc.connect.data.remote.grading.GradingApi
+import ph.edu.sfc.connect.data.remote.excuses.ExcusesApi
+import ph.edu.sfc.connect.data.remote.media.MediaApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -102,7 +109,37 @@ object ApiClientFactory {
     fun createElectionAdminApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ElectionAdminApi =
         createValidatedRetrofit(baseUrl, httpClient).create(ElectionAdminApi::class.java)
 
-    private fun createValidatedRetrofit(baseUrl: String, httpClient: OkHttpClient): Retrofit {
+    fun createTasksApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): TasksApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(TasksApi::class.java)
+
+    fun createAttendanceApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AttendanceApi =
+        createValidatedRetrofit(baseUrl, httpClient.newBuilder().retryOnConnectionFailure(false).build()).create(AttendanceApi::class.java)
+
+    fun createGradingApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): GradingApi =
+        createValidatedRetrofit(
+            baseUrl,
+            httpClient.newBuilder().retryOnConnectionFailure(false).build(),
+            GsonBuilder().serializeNulls().create()
+        ).create(GradingApi::class.java)
+
+    fun createExcusesApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ExcusesApi =
+        createValidatedRetrofit(
+            baseUrl,
+            httpClient.newBuilder().retryOnConnectionFailure(false).build()
+        ).create(ExcusesApi::class.java)
+
+    fun createMediaApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): MediaApi =
+        createValidatedRetrofit(
+            baseUrl,
+            // Uploads create a MediaAsset row; do not replay a POST after an uncertain connection.
+            httpClient.newBuilder().retryOnConnectionFailure(false).build()
+        ).create(MediaApi::class.java)
+
+    private fun createValidatedRetrofit(
+        baseUrl: String,
+        httpClient: OkHttpClient,
+        gson: Gson = Gson()
+    ): Retrofit {
         val uri = URI(baseUrl)
         require(uri.scheme?.equals("https", ignoreCase = true) == true) { "The API must use HTTPS." }
         require(!uri.host.isNullOrBlank()) { "A valid API host is required." }
@@ -112,7 +149,7 @@ object ApiClientFactory {
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(httpClient)
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
     }
 

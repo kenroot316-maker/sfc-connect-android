@@ -32,17 +32,19 @@ SFC Connect is the native Android companion app for Saint Francis College, Guihu
 
 Offline snapshots are displayed as read-only and marked as cached. Sign-out clears the local session and cache for that account. Data that has not been synced on the device remains unavailable offline. Elections, voting, admissions administration, and other sensitive transactions still require a live authorized API connection.
 
-## QA safety boundary
+## API environments
 
-- Debug builds are pinned to the isolated SFC Connect QA API: `https://i-learn-qa-api.vercel.app/`.
-- Release builds intentionally have an empty API base URL and are not connected to production.
-- QA-only test records and mock payment behavior must remain isolated from production.
-- Do not point development builds at production unless a separate, explicitly approved safety plan is in place.
+- **QA build (`qaDebug`)**: `https://i-learn-qa-api.vercel.app/`; package ID `ph.edu.sfc.connect.qa`; display name **SFC Connect QA**. Its database is isolated from the school system.
+- **Live build (`liveDebug`)**: `https://i-learn-api.vercel.app/`; package ID `ph.edu.sfc.connect`; display name **SFC Connect**. It uses the existing I-LEARN production API and the user's real school account.
+- **Live release (`liveRelease`)**: same production API, with release minification enabled. The current phone-testing artifact is the live debug build, not a Play Store-signed release.
+- The app talks to the API over HTTPS; it never connects directly to Neon/PostgreSQL.
+- Production requests are made only in response to the signed-in user using the app. Automated unit tests and QA checks must never submit votes, payments, grade changes, admission decisions, enrollment changes, or other school transactions to production.
+- Never add database credentials, API secrets, signing keys, or production tokens to source control.
 
 ## Build and CI
 
 - Android CI runs on the Windows self-hosted runner labeled `sfc-android`.
-- CI runs unit tests, assembles the debug APK, and uploads the artifact.
+- CI runs QA and Live variant unit tests, assembles both installable debug APKs, and uploads them as separate artifacts.
 - Open the project in a compatible Android Studio release and allow Gradle sync.
 
 ## Security

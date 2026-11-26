@@ -52,3 +52,31 @@ data class StudentAttendanceRecordDto(
     val id: String = "", val date: String = "", val subjectCode: String? = null,
     val subjectName: String? = null, val status: String = "", val note: String? = null
 )
+
+data class StudentFinanceDto(
+    val assessmentTotal: Double = 0.0,
+    val paid: Double = 0.0,
+    val balance: Double = 0.0,
+    val assessments: List<StudentAssessmentDto> = emptyList(),
+    val payments: List<StudentPaymentDto> = emptyList()
+)
+data class StudentAssessmentDto(
+    val id: String = "",
+    val academicYear: StudentFinanceAcademicYearDto? = null,
+    val total: Double = 0.0,
+    val paid: Double = 0.0,
+    val balance: Double = 0.0,
+    val items: List<StudentAssessmentItemDto> = emptyList()
+)
+data class StudentFinanceAcademicYearDto(val id: String = "", val code: String = "")
+data class StudentAssessmentItemDto(val id: String = "", val name: String = "", val amount: Double = 0.0)
+data class StudentPaymentDto(
+    val id: String = "",
+    val orNumber: String = "",
+    val amount: Double = 0.0,
+    val method: String = "",
+    val status: String = "",
+    val reference: String? = null,
+    val note: String? = null,
+    val paidAt: String = ""
+)

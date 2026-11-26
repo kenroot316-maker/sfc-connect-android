@@ -32,10 +32,10 @@ import java.util.Date
 import ph.edu.sfc.connect.domain.model.Announcement
 import ph.edu.sfc.connect.domain.model.NotificationItem
 
-private val Brown = Color(0xFF4A3024)
-private val BrownLight = Color(0xFF6B4938)
-private val Ivory = Color(0xFFF7F2E9)
-private val Gold = Color(0xFFC6A15B)
+private val Brown = Color(0xFF3F2A20)
+private val BrownLight = Color(0xFF735541)
+private val Ivory = Color(0xFFF8F5EF)
+private val Gold = Color(0xFFB68D4E)
 
 @Composable
 fun CommunicationScreen(

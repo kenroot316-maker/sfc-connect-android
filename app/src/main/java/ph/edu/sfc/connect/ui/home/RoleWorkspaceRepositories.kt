@@ -7,9 +7,14 @@ import ph.edu.sfc.connect.domain.repository.ElectionsRepository
 import ph.edu.sfc.connect.domain.repository.ParentPortalRepository
 import ph.edu.sfc.connect.domain.repository.SchoolDataRepository
 import ph.edu.sfc.connect.domain.repository.StudentPortalRepository
+import ph.edu.sfc.connect.domain.repository.TasksRepository
+import ph.edu.sfc.connect.domain.repository.AttendanceRepository
+import ph.edu.sfc.connect.domain.repository.GradingRepository
+import ph.edu.sfc.connect.domain.repository.ExcusesRepository
+import ph.edu.sfc.connect.domain.repository.MediaRepository
 
 /**
- * Authenticated, role-scoped adapters created from the current QA API session.
+ * Authenticated, role-scoped adapters created from the selected QA or Live API session.
  * Each repository still sends the bearer token and campus context to I-LEARN;
  * server-side RBAC and tenant checks remain authoritative.
  */
@@ -20,5 +25,10 @@ data class RoleWorkspaceRepositories(
     val parent: ParentPortalRepository? = null,
     val elections: ElectionsRepository? = null,
     val electionAdmin: ElectionAdminRepository? = null,
-    val admissionsAdmin: AdmissionAdminRepository? = null
+    val admissionsAdmin: AdmissionAdminRepository? = null,
+    val tasks: TasksRepository? = null,
+    val attendance: AttendanceRepository? = null,
+    val grading: GradingRepository? = null,
+    val excuses: ExcusesRepository? = null,
+    val media: MediaRepository? = null
 )

@@ -14,4 +14,6 @@ interface StudentPortalApi {
     suspend fun grades(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String): Response<StudentGradesDto>
     @GET("v1/portal/me/attendance")
     suspend fun attendance(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String): Response<StudentAttendanceDto>
+    @GET("v1/portal/me/finance")
+    suspend fun finance(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String): Response<StudentFinanceDto>
 }

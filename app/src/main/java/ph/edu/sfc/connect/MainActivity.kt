@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -64,6 +72,11 @@ import ph.edu.sfc.connect.data.repository.ParentPortalRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ElectionsRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ElectionAdminRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AdmissionAdminRepositoryImpl
+import ph.edu.sfc.connect.data.repository.TasksRepositoryImpl
+import ph.edu.sfc.connect.data.repository.AttendanceRepositoryImpl
+import ph.edu.sfc.connect.data.repository.GradingRepositoryImpl
+import ph.edu.sfc.connect.data.repository.ExcusesRepositoryImpl
+import ph.edu.sfc.connect.data.repository.MediaRepositoryImpl
 import ph.edu.sfc.connect.ui.home.RoleWorkspaceRepositories
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
@@ -72,10 +85,10 @@ import ph.edu.sfc.connect.ui.session.SessionViewModel
 
 const val APP_NAME = "SFC Connect"
 
-private val SfcBrown = Color(0xFF4A3024)
-private val SfcBrownLight = Color(0xFF6B4938)
-private val SfcIvory = Color(0xFFF7F2E9)
-private val SfcGold = Color(0xFFC6A15B)
+private val SfcBrown = Color(0xFF3F2A20)
+private val SfcBrownLight = Color(0xFF735541)
+private val SfcIvory = Color(0xFFF8F5EF)
+private val SfcGold = Color(0xFFB68D4E)
 
 private object AppRoute {
     const val Welcome = "welcome"
@@ -90,25 +103,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The debug APK is pinned to the separate SFC Connect QA API.
-        // Release builds deliberately receive an empty API URL and stay disconnected.
-        val qaApiBaseUrl = BuildConfig.API_BASE_URL
-        val qaApiEnabled = BuildConfig.DEBUG && qaApiBaseUrl.isNotBlank()
+        // The selected product flavor is the only API environment this APK can reach.
+        // QA uses an isolated database; Live connects to the verified I-LEARN school API.
+        val apiBaseUrl = BuildConfig.API_BASE_URL
+        val apiEnabled = apiBaseUrl.isNotBlank()
         val sessionTokenStore = KeystoreTokenStore(applicationContext)
         val offlineStore = EncryptedOfflineStore(applicationContext)
         val offlineSessionStore = OfflineSessionStore(offlineStore)
-        val authRepository = if (qaApiEnabled) {
+        val authRepository = if (apiEnabled) {
             AuthRepositoryImpl(
-                api = ApiClientFactory.createAuthApi(qaApiBaseUrl),
+                api = ApiClientFactory.createAuthApi(apiBaseUrl),
                 tokenStore = sessionTokenStore,
                 offlineSessionStore = offlineSessionStore
             )
         } else {
             null
         }
-        val admissionsRepository = if (qaApiEnabled) {
+        val admissionsRepository = if (apiEnabled) {
             ApplicantAdmissionsRepositoryImpl(
-                api = ApiClientFactory.createAdmissionsApi(qaApiBaseUrl),
+                api = ApiClientFactory.createAdmissionsApi(apiBaseUrl),
                 credentialStore = ApplicantCredentialStore(applicationContext)
             )
         } else {
@@ -144,7 +157,7 @@ class MainActivity : ComponentActivity() {
                     onRetry = sessionViewModel::retryRestore,
                     onSignOut = sessionViewModel::signOut,
                     onAuthenticated = sessionViewModel::acceptAuthenticatedUser,
-                    apiBaseUrl = qaApiBaseUrl,
+                    apiBaseUrl = apiBaseUrl,
                     sessionTokenStore = sessionTokenStore
                 )
             }
@@ -199,6 +212,36 @@ private fun buildRoleWorkspaceRepositories(
                 tokenStore = tokenStore,
                 campusId = user.campusId,
                 role = user.role
+            ),
+            tasks = TasksRepositoryImpl(
+                api = ApiClientFactory.createTasksApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            attendance = AttendanceRepositoryImpl(
+                api = ApiClientFactory.createAttendanceApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            grading = GradingRepositoryImpl(
+                api = ApiClientFactory.createGradingApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            excuses = ExcusesRepositoryImpl(
+                api = ApiClientFactory.createExcusesApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            media = MediaRepositoryImpl(
+                api = ApiClientFactory.createMediaApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
             )
         )
     }.getOrNull()
@@ -209,15 +252,66 @@ private fun SfcConnectTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = SfcBrown,
-            onPrimary = SfcIvory,
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFEDE3D6),
+            onPrimaryContainer = Color(0xFF38241B),
             secondary = SfcGold,
-            onSecondary = SfcBrown,
+            onSecondary = Color(0xFF2C1C14),
+            secondaryContainer = Color(0xFFF1E5CF),
+            onSecondaryContainer = Color(0xFF3F2A20),
             background = SfcIvory,
             onBackground = SfcBrown,
-            surface = Color.White,
+            surface = Color(0xFFFFFEFC),
             onSurface = SfcBrown,
-            primaryContainer = SfcBrownLight,
-            onPrimaryContainer = Color.White
+            surfaceVariant = Color(0xFFF0EAE2),
+            onSurfaceVariant = Color(0xFF69574B),
+            outline = Color(0xFFD8CBBE),
+            error = Color(0xFF9E3B32),
+            onError = Color.White
+        ),
+        typography = Typography(
+            displayLarge = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 36.sp,
+                lineHeight = 42.sp,
+                letterSpacing = (-0.7).sp
+            ),
+            headlineLarge = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 30.sp,
+                lineHeight = 36.sp,
+                letterSpacing = (-0.35).sp
+            ),
+            headlineMedium = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp,
+                lineHeight = 30.sp
+            ),
+            titleLarge = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+                lineHeight = 24.sp
+            ),
+            bodyLarge = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 16.sp,
+                lineHeight = 24.sp
+            ),
+            bodyMedium = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 14.sp,
+                lineHeight = 21.sp
+            ),
+            labelLarge = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
         ),
         content = content
     )
@@ -341,6 +435,13 @@ private fun WelcomeScreen(onContinue: () -> Unit, onAdmissions: () -> Unit) {
                     .background(SfcGold, RoundedCornerShape(50))
             )
             Spacer(Modifier.height(28.dp))
+            Icon(
+                imageVector = Icons.Outlined.MenuBook,
+                contentDescription = "Saint Francis College",
+                tint = SfcGold,
+                modifier = Modifier.width(70.dp).height(58.dp)
+            )
+            Spacer(Modifier.height(18.dp))
             Text(
                 "SAINT FRANCIS COLLEGE",
                 color = SfcBrownLight,
@@ -419,6 +520,7 @@ private fun SignInFoundationScreen(
                 onValueChange = { email = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("School email") },
+                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = SfcBrownLight) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -430,6 +532,7 @@ private fun SignInFoundationScreen(
                 onValueChange = { password = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Password") },
+                leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = SfcBrownLight) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
@@ -439,7 +542,11 @@ private fun SignInFoundationScreen(
             Spacer(Modifier.height(18.dp))
             Text(
                 uiState.errorMessage ?: if (viewModel.isSignInConfigured) {
-                    "Connected to the isolated SFC Connect QA environment. Use a QA test account; actions here affect test records only."
+                    if (BuildConfig.FLAVOR == "live") {
+                        "Connected to the live Saint Francis College I-LEARN service. Your school account and server-assigned permissions control what you can access."
+                    } else {
+                        "Connected to the isolated SFC Connect QA environment. Use a QA test account; actions here affect test records only."
+                    }
                 } else {
                     "Secure connection setup is in progress. Sign-in will remain disabled until an approved non-production API is connected and tested."
                 },
