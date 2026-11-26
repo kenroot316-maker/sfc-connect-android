@@ -1,6 +1,7 @@
 package ph.edu.sfc.connect.data.remote.communication
 
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -47,4 +48,18 @@ interface CommunicationApi {
         @Header("x-tenant-id") campusId: String?,
         @Query("limit") limit: Int = 50
     ): Response<List<AnnouncementDto>>
+
+    @POST("v1/announcements")
+    suspend fun createAnnouncement(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String?,
+        @Body body: CreateAnnouncementRequestDto
+    ): Response<AnnouncementDto>
+
+    @POST("v1/announcements/suspension")
+    suspend fun createSuspensionAnnouncement(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String?,
+        @Body body: CreateSuspensionAnnouncementRequestDto
+    ): Response<AnnouncementDto>
 }
