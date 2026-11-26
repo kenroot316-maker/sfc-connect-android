@@ -56,11 +56,12 @@ fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
             Text(state.ballot?.title ?: "Voting centre", color = ElectionBrown, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             if (state.loading) CircularProgressIndicator(color = ElectionBrown)
             state.error?.let { Text(it, color = ElectionMuted, fontSize = 13.sp) }
-            state.receipt?.let { receipt ->
+            state.receipts.forEach { receipt ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Your ballot was submitted", color = ElectionBrown, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Receipt code — save it somewhere private. It is shown only once.", color = ElectionMuted)
+                        Text("Election reference: ${receipt.electionId}", color = ElectionMuted, fontSize = 11.sp)
+                        Text("Private receipt code — save it somewhere secure. It is shown only once by the school server.", color = ElectionMuted)
                         Text(receipt.code, color = ElectionBrown, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         OutlinedButton(onClick = { clipboard.setText(AnnotatedString(receipt.code)) }, modifier = Modifier.fillMaxWidth()) { Text("Copy receipt code") }
                         Text("Ballot #${receipt.sequence} • ${receipt.castDay}", color = ElectionMuted)
@@ -114,12 +115,12 @@ fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
                         }
                     }
                 }
-                if (ballot.open && !ballot.hasVoted && state.receipt == null) {
+                if (ballot.open && !ballot.hasVoted) {
                     Text("Review your choices before submitting. A submitted ballot cannot be changed.", color = ElectionMuted, fontSize = 12.sp)
                     Button(
                         onClick = { showVoteConfirmation = true },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.loading && ballot.open && !ballot.hasVoted && state.receipt == null
+                        enabled = !state.loading && ballot.open && !ballot.hasVoted
                     ) {
                         Text("Review and submit")
                     }
