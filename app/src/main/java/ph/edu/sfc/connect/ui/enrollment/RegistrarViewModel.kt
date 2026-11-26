@@ -58,7 +58,7 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
     }
 
     fun updateQuery(value: String) { _state.value = _state.value.copy(query = value) }
-    fun updateLevel(value: String) { _state.value = _state.value.copy(levelType = value) }
+    fun updateLevel(value: String) { _state.value = _state.value.copy(levelType = value, sectionIdInput = ""); loadSections() }
     fun selectTab(value: String) { _state.value = _state.value.copy(activeTab = value); refresh() }
     fun openLearner(id: String) {
         val source = repository ?: return
