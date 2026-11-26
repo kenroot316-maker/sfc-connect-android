@@ -85,7 +85,7 @@ const val APP_NAME = "SFC Connect"
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
-private val SfcIvory = Color(0xFFF7F2E9)
+private val SfcIvory = Color(0xFFF8F5EF)
 private val SfcGold = Color(0xFFB68D4E)
 
 private object AppRoute {
