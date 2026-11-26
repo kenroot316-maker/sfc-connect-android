@@ -266,3 +266,60 @@ data class FacultyTaskBoardRowDto(
     val hasOverride: Boolean = false,
     val extendedDueAt: String? = null
 )
+
+
+/** Authorized teacher/oversight grading queue projection. */
+data class FacultyTaskGradingQueueDto(
+    val task: FacultyTaskGradingTaskDto,
+    val questions: List<FacultyTaskGradingQuestionDto> = emptyList(),
+    val queued: Int = 0,
+    val items: List<FacultyTaskGradingItemDto> = emptyList()
+)
+data class FacultyTaskGradingTaskDto(
+    val id: String,
+    val title: String,
+    val maxScore: Double,
+    val kind: String? = null
+)
+data class FacultyTaskGradingQuestionDto(
+    val id: String,
+    val order: Int = 0,
+    val type: String,
+    val prompt: String,
+    val points: Double = 0.0,
+    val required: Boolean = false,
+    val tolerance: Double? = null,
+    val options: List<FacultyTaskGradingOptionDto> = emptyList()
+)
+data class FacultyTaskGradingOptionDto(
+    val id: String,
+    val label: String,
+    val isCorrect: Boolean = false,
+    val order: Int = 0
+)
+data class FacultyTaskGradingItemDto(
+    val submissionId: String,
+    val studentId: String,
+    val name: String,
+    val lrn: String? = null,
+    val status: String,
+    val attempt: Int = 1,
+    val isLate: Boolean = false,
+    val penaltyApplied: Int? = null,
+    val submittedAt: String? = null,
+    val score: Double? = null,
+    val autoScore: Double = 0.0,
+    val manualPoints: Double = 0.0,
+    val textResponse: String? = null,
+    val attachmentIds: List<String> = emptyList(),
+    val answers: List<FacultyTaskGradingAnswerDto> = emptyList()
+)
+data class FacultyTaskGradingAnswerDto(
+    val questionId: String,
+    val selectedOptionIds: List<String> = emptyList(),
+    val textAnswer: String? = null,
+    val numericAnswer: Double? = null,
+    val fileAssetIds: List<String> = emptyList(),
+    val awardedPoints: Double? = null,
+    val feedback: String? = null
+)
