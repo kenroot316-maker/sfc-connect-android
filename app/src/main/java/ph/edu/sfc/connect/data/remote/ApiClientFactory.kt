@@ -16,6 +16,7 @@ import ph.edu.sfc.connect.data.remote.tasks.TasksApi
 import ph.edu.sfc.connect.data.remote.attendance.AttendanceApi
 import ph.edu.sfc.connect.data.remote.grading.GradingApi
 import ph.edu.sfc.connect.data.remote.excuses.ExcusesApi
+import ph.edu.sfc.connect.data.remote.media.MediaApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -126,6 +127,13 @@ object ApiClientFactory {
             baseUrl,
             httpClient.newBuilder().retryOnConnectionFailure(false).build()
         ).create(ExcusesApi::class.java)
+
+    fun createMediaApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): MediaApi =
+        createValidatedRetrofit(
+            baseUrl,
+            // Uploads create a MediaAsset row; do not replay a POST after an uncertain connection.
+            httpClient.newBuilder().retryOnConnectionFailure(false).build()
+        ).create(MediaApi::class.java)
 
     private fun createValidatedRetrofit(
         baseUrl: String,
