@@ -223,6 +223,7 @@ class TasksViewModel(
             isStartingTask = false,
             isAutosaving = false,
             isSubmittingTask = false,
+            isUploadingAttachment = false,
             detailErrorMessage = null,
             taskStatusMessage = null,
             textResponse = "",
@@ -234,7 +235,7 @@ class TasksViewModel(
     fun startStudentTask() {
         val repo = repository ?: return
         val taskId = _uiState.value.selectedStudentTaskId ?: return
-        if (role != "STUDENT" || _uiState.value.isStartingTask) return
+        if (role != "STUDENT" || _uiState.value.isStartingTask || _uiState.value.isUploadingAttachment) return
         val detail = _uiState.value.studentTaskDetail ?: return
         val mode = detail.task.submissionMode.orEmpty()
         if (mode.equals("PAPER", ignoreCase = true) || mode.equals("NONE", ignoreCase = true)) {
@@ -429,7 +430,7 @@ class TasksViewModel(
         val current = _uiState.value
         val taskId = current.selectedStudentTaskId ?: return
         val detail = current.studentTaskDetail ?: return
-        if (role != "STUDENT" || current.isSubmittingTask || current.isAutosaving) return
+        if (role != "STUDENT" || current.isSubmittingTask || current.isAutosaving || current.isUploadingAttachment) return
         if (detail.submission?.status?.uppercase() != "IN_PROGRESS") {
             _uiState.value = current.copy(detailErrorMessage = "Start this task before submitting your work.")
             return
@@ -483,11 +484,6 @@ class TasksViewModel(
                 }
             )
         }
-    }
-
-    private fun requiresFileUpload(detail: StudentTaskDetailDto): Boolean {
-        return detail.task.submissionMode.equals("FILE", ignoreCase = true) ||
-            detail.questions.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) }
     }
 
     private fun workRequest(state: TasksUiState): StudentTaskWorkRequestDto =
