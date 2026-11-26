@@ -69,6 +69,7 @@ import androidx.navigation.compose.rememberNavController
 import ph.edu.sfc.connect.data.repository.canReadAcademicCatalogueRole
 import ph.edu.sfc.connect.data.repository.canReadAdmissionsRole
 import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
+import ph.edu.sfc.connect.data.security.ElectionReceiptStore
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.domain.model.HomeDestination
 import ph.edu.sfc.connect.domain.model.destinationForRole
@@ -228,7 +229,11 @@ fun RoleHomeScreen(
         AdmissionAdminViewModel(repository = repositories?.admissionsAdmin, role = user.role)
     }
     val electionsViewModel = remember(user.userId, user.role, user.isOfflineSession) {
-        ElectionsViewModel(repository = repositories?.elections, role = user.role)
+        ElectionsViewModel(
+            repository = repositories?.elections,
+            role = user.role,
+            receiptStore = ElectionReceiptStore(offlineStore, user.userId)
+        )
     }
     val parentViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         ParentWorkspaceViewModel(
