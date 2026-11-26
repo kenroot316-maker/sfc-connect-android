@@ -76,6 +76,7 @@ import ph.edu.sfc.connect.data.repository.TasksRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AttendanceRepositoryImpl
 import ph.edu.sfc.connect.data.repository.GradingRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ExcusesRepositoryImpl
+import ph.edu.sfc.connect.data.repository.MediaRepositoryImpl
 import ph.edu.sfc.connect.ui.home.RoleWorkspaceRepositories
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsScreen
 import ph.edu.sfc.connect.ui.home.RoleHomeScreen
@@ -232,6 +233,12 @@ private fun buildRoleWorkspaceRepositories(
             ),
             excuses = ExcusesRepositoryImpl(
                 api = ApiClientFactory.createExcusesApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            media = MediaRepositoryImpl(
+                api = ApiClientFactory.createMediaApi(baseUrl),
                 tokenStore = tokenStore,
                 campusId = user.campusId,
                 role = user.role
