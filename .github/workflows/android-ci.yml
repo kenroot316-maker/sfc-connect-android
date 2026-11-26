@@ -70,13 +70,9 @@ jobs:
         shell: cmd
         run: gradle --version
 
-      - name: Run unit tests
+      - name: Run unit tests and assemble both APKs in one Gradle invocation
         shell: cmd
-        run: gradle --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest
-
-      - name: Assemble debug APK
-        shell: cmd
-        run: gradle --stacktrace :app:assembleQaDebug :app:assembleLiveDebug
+        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug
 
       - name: Verify APK installability metadata and signatures
         shell: cmd
