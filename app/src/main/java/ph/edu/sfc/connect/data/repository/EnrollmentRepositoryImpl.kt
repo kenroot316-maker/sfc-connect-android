@@ -15,7 +15,6 @@ class EnrollmentRepositoryImpl(
     private val role: String
 ) : EnrollmentRepository {
     private val allowed = canReadEnrollmentRole(role)
-    private val gson = Gson()
 
     override suspend fun directory(query: String?, levelType: String?, gradeLevel: String?, status: String?) =
         request { bearer, campus ->
