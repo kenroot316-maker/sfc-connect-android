@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -380,8 +379,6 @@ private fun StudentTaskDetailScreen(
         }
     }
 
-    val fileUploadRequired = detail?.task?.submissionMode?.equals("FILE", ignoreCase = true) == true ||
-        detail?.questions?.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) } == true
     val noDigitalSubmission = detail?.task?.submissionMode?.equals("NONE", ignoreCase = true) == true ||
         detail?.task?.submissionMode?.equals("PAPER", ignoreCase = true) == true
 
