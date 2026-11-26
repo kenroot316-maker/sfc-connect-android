@@ -31,7 +31,8 @@ if (-not (Test-Path $gradleBat)) {
 
     if ($legacy) {
         Write-Host "Reusing existing Gradle $gradleVersion installation from $legacy"
-        Copy-Item -Path $legacy -Destination $gradleHome -Recurse -Force
+        New-Item -ItemType Directory -Path $gradleHome -Force | Out-Null
+        Copy-Item -Path (Join-Path $legacy "*") -Destination $gradleHome -Recurse -Force
     }
     else {
         Write-Host "No reusable Gradle installation found. Downloading the official Gradle $gradleVersion binary distribution."
