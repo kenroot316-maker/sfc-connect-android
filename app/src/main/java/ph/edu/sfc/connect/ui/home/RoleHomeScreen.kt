@@ -159,8 +159,19 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
             HomeDestination.ACCESS_PENDING -> Unit
         }
 
-        if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY)) {
-            add(ServiceItem("Assignments & tasks", "View coursework, quizzes and due dates", AppDestination.Tasks, Icons.Outlined.Assignment))
+        if (
+            destination == HomeDestination.STUDENT ||
+            user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
+        ) {
+            add(
+                ServiceItem(
+                    if (user.role == "STUDENT") "Assignments & tasks" else "Task centre",
+                    if (user.role == "STUDENT") "View coursework, quizzes and due dates"
+                    else "Manage tasks for your own assigned teaching loads",
+                    AppDestination.Tasks,
+                    Icons.Outlined.Assignment
+                )
+            )
         }
         if (destination == HomeDestination.FACULTY) {
             add(ServiceItem("Class attendance", "Open rosters and record daily roll call", AppDestination.Attendance, Icons.Outlined.FactCheck))
