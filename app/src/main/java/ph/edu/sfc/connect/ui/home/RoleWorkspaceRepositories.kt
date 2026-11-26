@@ -14,6 +14,7 @@ import ph.edu.sfc.connect.domain.repository.ExcusesRepository
 import ph.edu.sfc.connect.domain.repository.MediaRepository
 import ph.edu.sfc.connect.domain.repository.FinanceRepository
 import ph.edu.sfc.connect.domain.repository.FaithFormationRepository
+import ph.edu.sfc.connect.domain.repository.AuditRepository
 
 /**
  * Authenticated, role-scoped adapters created from the selected QA or Live API session.
@@ -34,5 +35,6 @@ data class RoleWorkspaceRepositories(
     val excuses: ExcusesRepository? = null,
     val media: MediaRepository? = null,
     val finance: FinanceRepository? = null,
-    val faith: FaithFormationRepository? = null
+    val faith: FaithFormationRepository? = null,
+    val audit: AuditRepository? = null
 )
