@@ -87,7 +87,9 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
             _state.value = _state.value.copy(loading = false, sf1 = result.getOrNull(), error = result.exceptionOrNull()?.message)
         }
     }
-    fun closeSf1() { _state.value = _state.value.copy(sf1 = null) }\n\n    fun exportSf1Csv() {
+    fun closeSf1() { _state.value = _state.value.copy(sf1 = null) }
+
+    fun exportSf1Csv() {
         val source = repository ?: return
         val sectionId = _state.value.sectionIdInput
         if (sectionId.isBlank()) { _state.value = _state.value.copy(error = "Choose a section before exporting SF1."); return }
