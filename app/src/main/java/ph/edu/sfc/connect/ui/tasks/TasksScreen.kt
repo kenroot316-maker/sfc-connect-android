@@ -326,6 +326,8 @@ private fun StudentTaskDetailScreen(
                         fontSize = 12.sp
                     )
                 }
+            } else if (detail == null) {
+                EmptyTasks(state.detailErrorMessage ?: "Task details could not be loaded. Go back and try again.")
             } else if (!state.isHistoryReady) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -342,8 +344,6 @@ private fun StudentTaskDetailScreen(
                         ) { Text("Retry loading saved answers") }
                     }
                 }
-            } else if (detail == null) {
-                EmptyTasks("Task details could not be loaded. Go back and try again.")
             } else {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color.White),
