@@ -22,6 +22,13 @@ interface TasksApi {
         @Header("x-tenant-id") campusId: String
     ): Response<FacultyTasksDto>
 
+    @GET("v1/tasks/{id}/board")
+    suspend fun facultyTaskBoard(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<FacultyTaskBoardDto>
+
     @GET("v1/tasks/loads")
     suspend fun facultyTaskLoads(
         @Header("Authorization") bearerToken: String,
