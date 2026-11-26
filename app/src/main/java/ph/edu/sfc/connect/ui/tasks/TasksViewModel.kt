@@ -209,20 +209,67 @@ class TasksViewModel(
         submissionId: String,
         scoreText: String,
         feedback: String,
-        returnToLearner: Boolean
+        returnToLearner: Boolean,
+        questionScores: Map<String, String> = emptyMap(),
+        questionFeedback: Map<String, String> = emptyMap()
     ) {
         val repo = repository ?: return
         val current = _uiState.value
         if (!canManageOwnTeachingLoad || current.gradingSubmissionId != null) return
         val queue = current.facultyGradingQueue ?: return
+        val item = queue.items.firstOrNull { it.submissionId == submissionId } ?: return
+
+        val questionById = queue.questions.associateBy { it.id }
+        val answerGrades = mutableListOf<GradeTaskAnswerInputDto>()
+        for ((questionId, rawPoints) in questionScores) {
+            if (rawPoints.isBlank()) continue
+            val question = questionById[questionId]
+            if (question == null) {
+                _uiState.value = current.copy(
+                    gradeActionError = "A question in this grading form is no longer available.",
+                    gradeActionMessage = null
+                )
+                return
+            }
+            val points = rawPoints.trim().toDoubleOrNull()
+            if (points == null || !points.isFinite() || points < 0.0 || points > question.points) {
+                _uiState.value = current.copy(
+                    gradeActionError = "Enter a valid mark from 0 to ${question.points} for each question.",
+                    gradeActionMessage = null
+                )
+                return
+            }
+            val perQuestionFeedback = questionFeedback[questionId]?.trim()
+            if (perQuestionFeedback != null && perQuestionFeedback.length > 2000) {
+                _uiState.value = current.copy(
+                    gradeActionError = "Per-question feedback must be 2,000 characters or fewer.",
+                    gradeActionMessage = null
+                )
+                return
+            }
+            answerGrades += GradeTaskAnswerInputDto(
+                questionId = questionId,
+                awardedPoints = points,
+                feedback = perQuestionFeedback?.takeIf(String::isNotEmpty)
+            )
+        }
+
         val score = scoreText.trim().toDoubleOrNull()
         if (score == null || !score.isFinite() || score < 0.0 || score > queue.task.maxScore) {
             _uiState.value = current.copy(
-                gradeActionError = "Enter a valid score from 0 to " + queue.task.maxScore + ".",
+                gradeActionError = "Enter a valid total score from 0 to " + queue.task.maxScore + ".",
                 gradeActionMessage = null
             )
             return
         }
+        if (feedback.length > 4000) {
+            _uiState.value = current.copy(
+                gradeActionError = "Overall feedback must be 4,000 characters or fewer.",
+                gradeActionMessage = null
+            )
+            return
+        }
+
         _uiState.value = current.copy(
             gradingSubmissionId = submissionId,
             gradeActionError = null,
@@ -235,7 +282,8 @@ class TasksViewModel(
                 GradeTaskSubmissionRequestDto(
                     score = score,
                     feedback = feedback.trim().takeIf(String::isNotEmpty),
-                    returnToLearner = returnToLearner
+                    returnToLearner = returnToLearner,
+                    answers = answerGrades
                 )
             ).fold(
                 onSuccess = {
@@ -246,9 +294,9 @@ class TasksViewModel(
                                 gradingSubmissionId = null,
                                 gradeActionError = null,
                                 gradeActionMessage = if (returnToLearner) {
-                                    "Grade saved and returned to the learner."
+                                    "Question marks and overall grade saved and returned to the learner."
                                 } else {
-                                    "Grade saved internally. It has not been returned to the learner."
+                                    "Question marks and overall grade saved internally. They have not been returned to the learner."
                                 }
                             )
                         },
