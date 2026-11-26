@@ -104,16 +104,31 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                     FinanceReportRow(entry.key.replace('_', ' '), money.format(entry.value))
                 }
             }
-            FinanceSection.COLLECTIONS -> state.collections?.let { report ->
-                item { FinanceMetric("Total collected", money.format(report.totalAmount), "${report.paymentCount} confirmed receipts · ${report.date}") }
-                if (report.rows.isEmpty()) item { FinanceEmpty("No confirmed collections were recorded for this date.") }
-                items(report.rows) { row ->
-                    FinanceReportCard(
-                        title = row.studentName,
-                        value = money.format(row.amount),
-                        detail = "OR ${row.orNumber} · ${row.method.replace('_', ' ')}",
-                        footer = row.receivedByName?.let { "Received by $it" } ?: row.paidAt
+            FinanceSection.COLLECTIONS -> {
+                item {
+                    CollectionFilterPanel(
+                        day = state.collectionDay,
+                        orFrom = state.orFrom,
+                        orTo = state.orTo,
+                        loading = state.loading,
+                        onDayChange = viewModel::updateCollectionDay,
+                        onOrFromChange = viewModel::updateOrFrom,
+                        onOrToChange = viewModel::updateOrTo,
+                        onApply = viewModel::applyCollectionFilters,
+                        onClear = viewModel::clearCollectionFilters
                     )
+                }
+                state.collections?.let { report ->
+                    item { FinanceMetric("Total collected", money.format(report.totalAmount), "${report.paymentCount} confirmed receipts · ${report.date}") }
+                    if (report.rows.isEmpty()) item { FinanceEmpty("No confirmed collections match these filters.") }
+                    items(report.rows) { row ->
+                        FinanceReportCard(
+                            title = row.studentName,
+                            value = money.format(row.amount),
+                            detail = "OR ${row.orNumber} · ${row.method.replace('_', ' ')}",
+                            footer = row.receivedByName?.let { "Received by $it" } ?: row.paidAt
+                        )
+                    }
                 }
             }
             FinanceSection.AGING -> state.aging?.let { report ->
@@ -141,6 +156,65 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 color = FinanceMuted, fontSize = 10.sp
             )
             TextButton(onClick = onBack) { Text("Back to services", color = FinanceBrown) }
+        }
+    }
+}
+
+
+@Composable
+private fun CollectionFilterPanel(
+    day: String,
+    orFrom: String,
+    orTo: String,
+    loading: Boolean,
+    onDayChange: (String) -> Unit,
+    onOrFromChange: (String) -> Unit,
+    onOrToChange: (String) -> Unit,
+    onApply: () -> Unit,
+    onClear: () -> Unit
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("FILTER COLLECTIONS", color = FinanceBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            OutlinedTextField(
+                value = day,
+                onValueChange = onDayChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = !loading,
+                label = { Text("Collection date (YYYY-MM-DD)") },
+                placeholder = { Text("Leave blank for default date") }
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = orFrom,
+                    onValueChange = onOrFromChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    enabled = !loading,
+                    label = { Text("OR from") }
+                )
+                OutlinedTextField(
+                    value = orTo,
+                    onValueChange = onOrToChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    enabled = !loading,
+                    label = { Text("OR to") }
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onApply, enabled = !loading, colors = ButtonDefaults.buttonColors(containerColor = FinanceBrown)) {
+                    Text("Apply filters")
+                }
+                TextButton(onClick = onClear, enabled = !loading) {
+                    Text("Clear", color = FinanceMuted)
+                }
+            }
         }
     }
 }
