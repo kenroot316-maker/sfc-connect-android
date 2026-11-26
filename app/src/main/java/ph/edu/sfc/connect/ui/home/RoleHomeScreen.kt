@@ -97,6 +97,8 @@ import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
 import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
+import ph.edu.sfc.connect.ui.admin.users.AdminUsersScreen
+import ph.edu.sfc.connect.ui.admin.users.AdminUsersViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -120,6 +122,7 @@ private object AppDestination {
     const val Attendance = "attendance"
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
+    const val AdminUsers = "admin-users"
 }
 
 private data class ServiceItem(
@@ -202,6 +205,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
             // assigned election without granting campus-wide management rights.
             add(ServiceItem("Assigned election duties", "Manage elections where the commission appointed your account", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
+        if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER", "CAMPUS_ADMIN")) {
+            add(ServiceItem("User & account administration", "Manage school accounts, roles and access", AppDestination.AdminUsers, Icons.Outlined.AdminPanelSettings))
+        }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
 }
@@ -231,6 +237,13 @@ fun RoleHomeScreen(
             repository = repositories?.communication,
             offlineStore = offlineStore,
             cacheNamespace = "account:${user.userId}:communication"
+        )
+    }
+    val adminUsersViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        AdminUsersViewModel(
+            repository = repositories?.adminUsers,
+            actorRole = user.role,
+            currentUserId = user.userId
         )
     }
     val electionAdminViewModel = remember(user.userId, user.role, user.isOfflineSession) {
@@ -435,6 +448,14 @@ fun RoleHomeScreen(
                     onBack = { navController.popBackStack() }
                 )
             }
+            composable(AppDestination.AdminUsers) {
+                AdminUsersScreen(
+                    viewModel = adminUsersViewModel,
+                    actorRole = user.role,
+                    currentUserId = user.userId,
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
     }
 
@@ -454,6 +475,7 @@ fun RoleHomeScreen(
                     electionsViewModel.clear()
                     electionAdminViewModel.clear()
                     admissionAdminViewModel.clear()
+                    adminUsersViewModel.clear()
                     onSignOut()
                 }) {
                     Text("Sign out", color = Color(0xFF9A2D24), fontWeight = FontWeight.Bold)
