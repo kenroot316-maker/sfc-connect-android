@@ -16,6 +16,7 @@ import ph.edu.sfc.connect.domain.repository.FinanceRepository
 import ph.edu.sfc.connect.domain.repository.FaithFormationRepository
 import ph.edu.sfc.connect.domain.repository.AuditRepository
 import ph.edu.sfc.connect.domain.repository.NetworkRepository
+import ph.edu.sfc.connect.domain.repository.EnrollmentRepository
 
 /**
  * Authenticated, role-scoped adapters created from the selected QA or Live API session.
@@ -38,5 +39,6 @@ data class RoleWorkspaceRepositories(
     val finance: FinanceRepository? = null,
     val faith: FaithFormationRepository? = null,
     val audit: AuditRepository? = null,
-    val network: NetworkRepository? = null
+    val network: NetworkRepository? = null,
+    val enrollment: EnrollmentRepository? = null
 )
