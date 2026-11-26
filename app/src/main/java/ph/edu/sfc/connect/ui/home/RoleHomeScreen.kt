@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Apps
@@ -211,7 +210,7 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
                 "Governance & oversight",
                 "Network metrics, campus configuration and audit trail",
                 AppDestination.Governance,
-                Icons.Outlined.AccountTree
+                Icons.Outlined.AdminPanelSettings
             ))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
