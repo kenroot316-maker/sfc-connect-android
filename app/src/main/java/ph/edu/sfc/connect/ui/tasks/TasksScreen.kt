@@ -280,6 +280,8 @@ private fun StudentTaskDetailScreen(
     val activeAttempt = detail?.submission?.status?.equals("IN_PROGRESS", ignoreCase = true) == true
     val fileUploadRequired = detail?.task?.submissionMode?.equals("FILE", ignoreCase = true) == true ||
         detail?.questions?.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) } == true
+    val noDigitalSubmission = detail?.task?.submissionMode?.equals("NONE", ignoreCase = true) == true ||
+        detail?.task?.submissionMode?.equals("PAPER", ignoreCase = true) == true
 
     Surface(Modifier.fillMaxSize(), color = TaskPaper) {
         Column(
@@ -361,6 +363,18 @@ private fun StudentTaskDetailScreen(
 
                 when {
                     detail.excused -> Unit
+                    noDigitalSubmission -> {
+                        Text(
+                            if (detail.task.submissionMode.equals("PAPER", ignoreCase = true)) {
+                                "This task is submitted on paper and is recorded by your teacher."
+                            } else {
+                                "This task does not require a digital submission."
+                            },
+                            color = TaskMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
                     activeAttempt -> {
                         if (detail.task.submissionMode.equals("TEXT", ignoreCase = true)) {
                             OutlinedTextField(
@@ -426,7 +440,7 @@ private fun StudentTaskDetailScreen(
                         Button(
                             onClick = onStart,
                             modifier = Modifier.fillMaxWidth().height(50.dp),
-                            enabled = detail.timing?.open == true && !state.isStartingTask && !fileUploadRequired,
+                            enabled = detail.timing?.open == true && !state.isStartingTask && !fileUploadRequired && !noDigitalSubmission,
                             colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
                         ) {
                             Text(if (state.isStartingTask) "Starting…" else if (latestAttempt != null) "Start another attempt" else "Start task")
@@ -541,7 +555,7 @@ private fun StudentTaskQuestionCard(
                     enabled = enabled,
                     singleLine = true
                 )
-                "SHORT_TEXT", "ESSAY" -> OutlinedTextField(
+                "SHORT_TEXT", "LONG_TEXT", "ESSAY" -> OutlinedTextField(
                     value = draft.textAnswer.orEmpty(),
                     onValueChange = { onChange(draft.copy(textAnswer = it)) },
                     modifier = Modifier.fillMaxWidth(),
