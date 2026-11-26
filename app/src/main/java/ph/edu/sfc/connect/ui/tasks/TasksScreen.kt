@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +20,12 @@ import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -29,10 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskQuestionDto
 
 private val TaskInk = Color(0xFF3F2A20)
 private val TaskMuted = Color(0xFF735541)
@@ -43,6 +55,19 @@ private val TaskGold = Color(0xFFB68D4E)
 fun TasksScreen(viewModel: TasksViewModel, role: String) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
+
+    if (role == "STUDENT" && state.selectedStudentTaskId != null) {
+        StudentTaskDetailScreen(
+            state = state,
+            onBack = viewModel::closeStudentTask,
+            onStart = viewModel::startStudentTask,
+            onTextResponseChange = viewModel::updateTextResponse,
+            onAnswerChange = viewModel::updateAnswer,
+            onSave = viewModel::saveStudentTaskProgress,
+            onSubmit = viewModel::submitStudentTask
+        )
+        return
+    }
 
     Surface(Modifier.fillMaxSize(), color = TaskPaper) {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -97,7 +122,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                         EmptyTasks("You are all caught up. No published tasks are currently available.")
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(feed.tasks, key = { it.id }) { task -> StudentTaskCard(task) }
+                            items(feed.tasks, key = { it.id }) { task -> StudentTaskCard(task) { viewModel.openStudentTask(task.id) } }
                         }
                     }
                 } else if (state.errorMessage == null) {
@@ -144,8 +169,9 @@ private fun CountCard(label: String, count: Int, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun StudentTaskCard(task: StudentTaskDto) {
+private fun StudentTaskCard(task: StudentTaskDto, onClick: () -> Unit) {
     Card(
+        modifier = Modifier.clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -233,6 +259,304 @@ private fun EmptyTasks(message: String) {
             Icon(Icons.Outlined.Assignment, contentDescription = null, tint = TaskGold)
             Text("No task items", color = TaskInk, fontWeight = FontWeight.SemiBold)
             Text(message, color = TaskMuted, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun StudentTaskDetailScreen(
+    state: TasksUiState,
+    onBack: () -> Unit,
+    onStart: () -> Unit,
+    onTextResponseChange: (String) -> Unit,
+    onAnswerChange: (String, TaskAnswerDraft) -> Unit,
+    onSave: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    var showSubmitConfirmation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val detail = state.studentTaskDetail
+    val latestAttempt = state.submissionHistory?.attempts?.firstOrNull()
+    val activeAttempt = detail?.submission?.status?.equals("IN_PROGRESS", ignoreCase = true) == true
+    val fileUploadRequired = detail?.task?.submissionMode?.equals("FILE", ignoreCase = true) == true ||
+        detail?.questions?.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) } == true
+
+    Surface(Modifier.fillMaxSize(), color = TaskPaper) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("LEARNING", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("Task details", color = TaskInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = onBack) { Text("Back", color = TaskInk) }
+            }
+
+            state.detailErrorMessage?.let { message ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF8E8E4)), shape = RoundedCornerShape(13.dp)) {
+                    Text(message, Modifier.padding(13.dp), color = Color(0xFF8F332B), fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+            state.taskStatusMessage?.let { message ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1E8)), shape = RoundedCornerShape(13.dp)) {
+                    Text(message, Modifier.padding(13.dp), color = Color(0xFF466B4A), fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+
+            if (state.isDetailLoading) {
+                Column(Modifier.fillMaxWidth().padding(34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = TaskInk)
+                    Text("Opening your task…", Modifier.padding(top = 10.dp), color = TaskMuted, fontSize = 12.sp)
+                }
+            } else if (detail == null) {
+                EmptyTasks("Task details could not be loaded. Go back and try again.")
+            } else {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(detail.task.kind.orEmpty().replace('_', ' ').ifBlank { "TASK" }, color = TaskGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            val status = detail.submission?.status ?: latestAttempt?.status ?: if (detail.timing?.open == true) "UPCOMING" else "CLOSED"
+                            StatusLabel(status)
+                        }
+                        Text(detail.task.title, color = TaskInk, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
+                        Text(
+                            listOfNotNull(detail.task.subjectCode, detail.task.subjectName, detail.task.sectionName).joinToString(" • "),
+                            color = TaskMuted,
+                            fontSize = 12.sp
+                        )
+                        detail.task.instructions?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = TaskInk, fontSize = 14.sp, lineHeight = 21.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Due " + (detail.task.dueAt?.take(10) ?: "No due date"), color = TaskMuted, fontSize = 11.sp)
+                            Text((detail.task.maxScore?.toString() ?: "—") + " pts", color = TaskMuted, fontSize = 11.sp)
+                        }
+                        detail.task.timeLimitMinutes?.let {
+                            Text("Time limit: " + it + " minutes", color = TaskMuted, fontSize = 11.sp)
+                        }
+                        detail.submission?.expiresAt?.let {
+                            Text("Attempt deadline (school server): " + it, color = Color(0xFF8F4F2A), fontSize = 11.sp)
+                        }
+                        if (detail.timing?.late == true) {
+                            Text("Late submission may receive a " + detail.timing.penaltyPercent + "% penalty.", color = Color(0xFF9C4B38), fontSize = 11.sp)
+                        }
+                        if (detail.timing?.open == false) {
+                            Text(detail.timing.reason ?: "This task is not currently accepting work.", color = Color(0xFF9C4B38), fontSize = 12.sp)
+                        }
+                        if (detail.excused) {
+                            Text("This task has been excused for your account.", color = TaskMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                when {
+                    detail.excused -> Unit
+                    activeAttempt -> {
+                        if (detail.task.submissionMode.equals("TEXT", ignoreCase = true)) {
+                            OutlinedTextField(
+                                value = state.textResponse,
+                                onValueChange = onTextResponseChange,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Your written response") },
+                                minLines = 5,
+                                enabled = !state.isSubmittingTask
+                            )
+                        }
+                        detail.questions.sortedBy { it.order }.forEach { question ->
+                            StudentTaskQuestionCard(
+                                question = question,
+                                draft = state.answerDrafts[question.id] ?: TaskAnswerDraft(),
+                                enabled = !state.isSubmittingTask,
+                                onChange = { onAnswerChange(question.id, it) }
+                            )
+                        }
+                        if (fileUploadRequired) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2D9)),
+                                shape = RoundedCornerShape(13.dp)
+                            ) {
+                                Text(
+                                    "This task needs a file attachment. Mobile file upload is not connected yet. Please use the I-LEARN web portal to attach the file and submit it.",
+                                    Modifier.padding(13.dp),
+                                    color = TaskMuted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onSave,
+                                modifier = Modifier.weight(1f),
+                                enabled = !state.isAutosaving && !state.isSubmittingTask
+                            ) {
+                                Text(if (state.isAutosaving) "Saving…" else "Save progress", color = TaskInk)
+                            }
+                            Button(
+                                onClick = { showSubmitConfirmation = true },
+                                modifier = Modifier.weight(1f),
+                                enabled = !state.isAutosaving && !state.isSubmittingTask && !fileUploadRequired && detail.timing?.open == true,
+                                colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
+                            ) {
+                                Text(if (state.isSubmittingTask) "Submitting…" else "Submit work")
+                            }
+                        }
+                        if (state.isAutosaving) {
+                            Text("Saving your latest changes…", color = TaskMuted, fontSize = 11.sp)
+                        } else {
+                            Text("Your answers are saved automatically after you pause typing. You can also save progress now.", color = TaskMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        }
+                    }
+                    detail.submission == null && (latestAttempt == null || detail.task.allowResubmit) -> {
+                        if (fileUploadRequired) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2D9)), shape = RoundedCornerShape(13.dp)) {
+                                Text("This task requires a file upload. Use the I-LEARN web portal for this task until mobile attachments are supported.", Modifier.padding(13.dp), color = TaskMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        }
+                        Button(
+                            onClick = onStart,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            enabled = detail.timing?.open == true && !state.isStartingTask && !fileUploadRequired,
+                            colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
+                        ) {
+                            Text(if (state.isStartingTask) "Starting…" else if (latestAttempt != null) "Start another attempt" else "Start task")
+                        }
+                    }
+                    else -> {
+                        latestAttempt?.let { attempt ->
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("Latest attempt: " + (attempt.status ?: "SUBMITTED"), color = TaskInk, fontWeight = FontWeight.Bold)
+                                    Text("Score: " + (attempt.score?.toString() ?: "Pending") + " / " + (attempt.maxScore?.toString() ?: detail.task.maxScore?.toString() ?: "—"), color = TaskMuted, fontSize = 12.sp)
+                                    attempt.feedback?.takeIf { it.isNotBlank() }?.let { Text(it, color = TaskInk, fontSize = 13.sp, lineHeight = 19.sp) }
+                                    attempt.submittedAt?.let { Text("Submitted: " + it, color = TaskMuted, fontSize = 11.sp) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                state.submissionHistory?.attempts?.takeIf { it.isNotEmpty() }?.let { attempts ->
+                    Text("ATTEMPT HISTORY", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    attempts.forEach { attempt ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(13.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Attempt " + attempt.attempt + " • " + (attempt.status ?: "UNKNOWN"), color = TaskInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    attempt.submittedAt?.let { Text(it, color = TaskMuted, fontSize = 10.sp) }
+                                }
+                                Text(attempt.score?.toString() ?: "Pending", color = TaskInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSubmitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showSubmitConfirmation = false },
+            title = { Text("Submit this work?", color = TaskInk, fontWeight = FontWeight.Bold) },
+            text = { Text("Your work will be recorded by the school server. You may only submit again when the task allows another attempt or resubmission.", color = TaskMuted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSubmitConfirmation = false
+                    onSubmit()
+                }) { Text("Submit", color = TaskInk, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSubmitConfirmation = false }) { Text("Review work", color = TaskMuted) }
+            },
+            containerColor = Color.White
+        )
+    }
+}
+
+@Composable
+private fun StudentTaskQuestionCard(
+    question: StudentTaskQuestionDto,
+    draft: TaskAnswerDraft,
+    enabled: Boolean,
+    onChange: (TaskAnswerDraft) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(15.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Question " + question.order + " • " + question.points + " pts" + if (question.required) " • Required" else "",
+                color = TaskGold,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(question.prompt, color = TaskInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
+            when (question.type.uppercase()) {
+                "MULTIPLE_CHOICE", "TRUE_FALSE" -> question.options.forEach { option ->
+                    OutlinedButton(
+                        onClick = { onChange(draft.copy(selectedOptionIds = listOf(option.id))) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = enabled,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (option.id in draft.selectedOptionIds) Color(0xFFF1E5CF) else Color.White
+                        )
+                    ) {
+                        Text(option.label, color = TaskInk)
+                    }
+                }
+                "MULTIPLE_ANSWER" -> question.options.forEach { option ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = option.id in draft.selectedOptionIds,
+                            onCheckedChange = { checked ->
+                                val ids = if (checked) draft.selectedOptionIds + option.id
+                                else draft.selectedOptionIds - option.id
+                                onChange(draft.copy(selectedOptionIds = ids))
+                            },
+                            enabled = enabled
+                        )
+                        Text(option.label, color = TaskInk, fontSize = 13.sp)
+                    }
+                }
+                "NUMBER" -> OutlinedTextField(
+                    value = draft.numericAnswer?.toString().orEmpty(),
+                    onValueChange = { raw ->
+                        onChange(draft.copy(numericAnswer = raw.toDoubleOrNull()))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Numeric answer") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    enabled = enabled,
+                    singleLine = true
+                )
+                "SHORT_TEXT", "ESSAY" -> OutlinedTextField(
+                    value = draft.textAnswer.orEmpty(),
+                    onValueChange = { onChange(draft.copy(textAnswer = it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Your answer") },
+                    minLines = if (question.type.equals("ESSAY", ignoreCase = true)) 4 else 2,
+                    enabled = enabled
+                )
+                "FILE_UPLOAD" -> Text(
+                    "This question requires a file attachment. Use the I-LEARN web portal to upload your file.",
+                    color = Color(0xFF9C4B38),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                else -> Text("This question type is not supported in the mobile answer editor yet.", color = TaskMuted, fontSize = 12.sp)
+            }
         }
     }
 }
