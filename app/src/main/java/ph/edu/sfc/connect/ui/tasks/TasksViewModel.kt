@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskBoardDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAnswerInputDto
@@ -33,6 +34,10 @@ data class TasksUiState(
     val errorMessage: String? = null,
     val studentFeed: StudentTasksDto? = null,
     val facultyFeed: FacultyTasksDto? = null,
+    val selectedFacultyBoardTaskId: String? = null,
+    val facultyTaskBoard: FacultyTaskBoardDto? = null,
+    val isFacultyBoardLoading: Boolean = false,
+    val facultyBoardError: String? = null,
     val facultyLoads: List<FacultyTaskLoadDto> = emptyList(),
     val isLoadingFacultyLoads: Boolean = false,
     val isCreatingFacultyTask: Boolean = false,
@@ -119,6 +124,47 @@ class TasksViewModel(
                 )
             }
         }
+    }
+
+    fun openFacultyTaskBoard(taskId: String) {
+        if (!canManageOwnTeachingLoad) return
+        _uiState.value = _uiState.value.copy(
+            selectedFacultyBoardTaskId = taskId,
+            facultyTaskBoard = null,
+            isFacultyBoardLoading = true,
+            facultyBoardError = null
+        )
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.loadFacultyTaskBoard(taskId).fold(
+                onSuccess = { board ->
+                    _uiState.value = _uiState.value.copy(
+                        facultyTaskBoard = board,
+                        isFacultyBoardLoading = false,
+                        facultyBoardError = null
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isFacultyBoardLoading = false,
+                        facultyBoardError = error.message ?: "Unable to load the submission board."
+                    )
+                }
+            )
+        }
+    }
+
+    fun closeFacultyTaskBoard() {
+        _uiState.value = _uiState.value.copy(
+            selectedFacultyBoardTaskId = null,
+            facultyTaskBoard = null,
+            isFacultyBoardLoading = false,
+            facultyBoardError = null
+        )
+    }
+
+    fun refreshFacultyTaskBoard() {
+        _uiState.value.selectedFacultyBoardTaskId?.let(::openFacultyTaskBoard)
     }
 
     fun createFacultyTask(
