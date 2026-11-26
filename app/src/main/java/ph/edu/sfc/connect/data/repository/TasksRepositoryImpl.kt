@@ -19,31 +19,34 @@ class TasksRepositoryImpl(
     private val campusId: String?,
     private val role: String
 ) : TasksRepository {
+    private val canManageOwnTeachingLoad = role in setOf(
+        "FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
+    )
     override suspend fun loadStudentTasks(): Result<StudentTasksDto> {
         if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.studentTasks(token, campus).checked() }
     }
     override suspend fun loadFacultyTasks(): Result<FacultyTasksDto> {
-        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.facultyTasks(token, campus).checked() }
     }
 
     override suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>> {
-        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.facultyTaskLoads(token, campus).checked() }
     }
 
     override suspend fun createFacultyTask(
         body: CreateFacultyTaskRequestDto
     ): Result<FacultyTaskActionResultDto> {
-        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.createFacultyTask(token, campus, body).checked() }
     }
 
     override suspend fun publishFacultyTask(
         taskId: String
     ): Result<FacultyTaskActionResultDto> {
-        if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.publishFacultyTask(token, campus, taskId).checked() }
     }
 
