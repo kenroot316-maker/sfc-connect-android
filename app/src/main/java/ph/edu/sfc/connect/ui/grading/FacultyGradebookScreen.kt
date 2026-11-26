@@ -155,7 +155,7 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                     ) { Text(if (state.isSaving) "Saving…" else "Save scores", color = GradeInk) }
                     Button(
                         onClick = { showFinalizeDialog = true },
-                        enabled = viewModel.canWrite && !state.sheet.locked && !state.isLoading && !state.isSaving && !state.isFinalizing,
+                        enabled = viewModel.canWrite && !currentSheet.locked && !state.isLoading && !state.isSaving && !state.isFinalizing,
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GradeInk)
