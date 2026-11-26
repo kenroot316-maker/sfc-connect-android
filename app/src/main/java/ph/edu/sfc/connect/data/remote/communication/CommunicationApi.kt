@@ -41,6 +41,13 @@ interface CommunicationApi {
         @Header("x-tenant-id") campusId: String
     ): Response<MarkedCountDto>
 
+    /** Active class suspension for the signed-in user's campus; null means no active notice. */
+    @GET("v1/announcements/suspension/active")
+    suspend fun activeSuspension(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String?
+    ): Response<AnnouncementDto?>
+
     @GET("v1/announcements")
     suspend fun announcements(
         @Header("Authorization") bearerToken: String,
