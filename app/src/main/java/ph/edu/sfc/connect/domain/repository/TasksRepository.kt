@@ -1,6 +1,10 @@
 package ph.edu.sfc.connect.domain.repository
 
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskBoardDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskGradingQueueDto
+import ph.edu.sfc.connect.data.remote.tasks.GradeTaskSubmissionRequestDto
+import ph.edu.sfc.connect.data.remote.tasks.GradeTaskSubmissionResultDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskActionResultDto
@@ -17,6 +21,11 @@ interface TasksRepository {
     suspend fun loadFacultyTasks(): Result<FacultyTasksDto>
     suspend fun loadFacultyTaskBoard(taskId: String): Result<FacultyTaskBoardDto>
     suspend fun loadFacultyTaskGradingQueue(taskId: String): Result<FacultyTaskGradingQueueDto>
+    suspend fun gradeFacultyTaskSubmission(
+        taskId: String,
+        submissionId: String,
+        body: GradeTaskSubmissionRequestDto
+    ): Result<GradeTaskSubmissionResultDto>
     suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>>
     suspend fun createFacultyTask(body: CreateFacultyTaskRequestDto): Result<FacultyTaskActionResultDto>
     suspend fun publishFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>

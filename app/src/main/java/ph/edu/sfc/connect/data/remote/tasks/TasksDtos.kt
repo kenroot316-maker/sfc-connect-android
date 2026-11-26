@@ -1,5 +1,7 @@
 package ph.edu.sfc.connect.data.remote.tasks
 
+import com.google.gson.annotations.SerializedName
+
 data class StudentTasksDto(
     val student: StudentTaskIdentityDto? = null,
     val toDo: StudentTaskCountsDto? = null,
@@ -322,4 +324,20 @@ data class FacultyTaskGradingAnswerDto(
     val fileAssetIds: List<String> = emptyList(),
     val awardedPoints: Double? = null,
     val feedback: String? = null
+)
+
+
+/** A teacher's grading submission request. The server remains authoritative for load ownership and score bounds. */
+data class GradeTaskSubmissionRequestDto(
+    val score: Double,
+    val feedback: String? = null,
+    @SerializedName("return")
+    val returnToLearner: Boolean = false
+)
+
+/** Result returned after a submission is graded. */
+data class GradeTaskSubmissionResultDto(
+    val submissionId: String,
+    val score: Double?,
+    val status: String
 )

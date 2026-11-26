@@ -129,7 +129,12 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
         FacultyTaskGradingQueueScreen(
             state = state,
             onBack = viewModel::closeFacultyGradingQueue,
-            onRefresh = viewModel::refreshFacultyGradingQueue
+            onRefresh = viewModel::refreshFacultyGradingQueue,
+            onGrade = { submissionId, score, feedback, returnToLearner ->
+                state.selectedGradingTaskId?.let { taskId ->
+                    viewModel.gradeFacultySubmission(taskId, submissionId, score, feedback, returnToLearner)
+                }
+            }
         )
         return
     }
@@ -1209,7 +1214,8 @@ private fun FacultyTaskBoardScreen(
 private fun FacultyTaskGradingQueueScreen(
     state: TasksUiState,
     onBack: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onGrade: (String, String, String, Boolean) -> Unit
 ) {
     val queue = state.facultyGradingQueue
     Surface(Modifier.fillMaxSize(), color = TaskPaper) {
@@ -1243,6 +1249,16 @@ private fun FacultyTaskGradingQueueScreen(
                 Text("GRADING QUEUE", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Text(queue.task.title, color = TaskInk, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
                 Text("${queue.queued} submission(s) require review • ${queue.task.maxScore} points maximum", color = TaskMuted, fontSize = 12.sp)
+                state.gradeActionMessage?.let { message ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1E8)), shape = RoundedCornerShape(12.dp)) {
+                        Text(message, Modifier.padding(12.dp), color = Color(0xFF466B4A), fontSize = 12.sp)
+                    }
+                }
+                state.gradeActionError?.let { message ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF8E8E4)), shape = RoundedCornerShape(12.dp)) {
+                        Text(message, Modifier.padding(12.dp), color = Color(0xFF8F332B), fontSize = 12.sp)
+                    }
+                }
                 if (queue.items.isEmpty()) {
                     EmptyTasks("There are no submissions waiting for manual review.")
                 } else {
@@ -1296,8 +1312,56 @@ private fun FacultyTaskGradingQueueScreen(
                                             Text(response, color = TaskMuted, fontSize = 12.sp, lineHeight = 17.sp)
                                         }
                                     }
+                                    var scoreText by remember(item.submissionId, item.score, item.autoScore, item.manualPoints) {
+                                        mutableStateOf(item.score?.toString() ?: if (item.manualPoints > 0.0) "" else item.autoScore.toString())
+                                    }
+                                    var feedbackText by remember(item.submissionId) { mutableStateOf("") }
+                                    var returnToLearner by remember(item.submissionId) { mutableStateOf(false) }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("RECORD MARK", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                    OutlinedTextField(
+                                        value = scoreText,
+                                        onValueChange = { scoreText = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Final score (maximum ${queue.task.maxScore})") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                    )
+                                    OutlinedTextField(
+                                        value = feedbackText,
+                                        onValueChange = { feedbackText = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Feedback for the learner (optional)") },
+                                        minLines = 2,
+                                        maxLines = 4
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = returnToLearner,
+                                            onCheckedChange = { returnToLearner = it },
+                                            enabled = state.gradingSubmissionId == null
+                                        )
+                                        Text("Return grade to learner now", color = TaskMuted, fontSize = 12.sp)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            onGrade(item.submissionId, scoreText, feedbackText, returnToLearner)
+                                        },
+                                        enabled = state.gradingSubmissionId == null,
+                                        colors = ButtonDefaults.buttonColors(containerColor = TaskInk),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        if (state.gradingSubmissionId == item.submissionId) {
+                                            CircularProgressIndicator(color = Color.White, modifier = Modifier.height(16.dp))
+                                        } else {
+                                            Text(if (returnToLearner) "Save and return grade" else "Save grade")
+                                        }
+                                    }
                                     Text(
-                                        "This view is read-only in this build. Grading and returning work will be enabled after the marking controls and QA permission tests are complete.",
+                                        "The school API validates teaching-load ownership, task limits and late penalties before recording this grade.",
                                         color = TaskMuted,
                                         fontSize = 10.sp,
                                         lineHeight = 15.sp

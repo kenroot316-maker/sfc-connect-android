@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskBoardDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskGradingQueueDto
+import ph.edu.sfc.connect.data.remote.tasks.GradeTaskSubmissionRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAnswerInputDto
@@ -43,6 +44,9 @@ data class TasksUiState(
     val facultyGradingQueue: FacultyTaskGradingQueueDto? = null,
     val isGradingQueueLoading: Boolean = false,
     val gradingQueueError: String? = null,
+    val gradingSubmissionId: String? = null,
+    val gradeActionMessage: String? = null,
+    val gradeActionError: String? = null,
     val facultyLoads: List<FacultyTaskLoadDto> = emptyList(),
     val isLoadingFacultyLoads: Boolean = false,
     val isCreatingFacultyTask: Boolean = false,
@@ -198,6 +202,75 @@ class TasksViewModel(
 
     fun refreshFacultyGradingQueue() {
         _uiState.value.selectedGradingTaskId?.let(::openFacultyGradingQueue)
+    }
+
+    fun gradeFacultySubmission(
+        taskId: String,
+        submissionId: String,
+        scoreText: String,
+        feedback: String,
+        returnToLearner: Boolean
+    ) {
+        val repo = repository ?: return
+        val current = _uiState.value
+        if (!canManageOwnTeachingLoad || current.gradingSubmissionId != null) return
+        val queue = current.facultyGradingQueue ?: return
+        val score = scoreText.trim().toDoubleOrNull()
+        if (score == null || !score.isFinite() || score < 0.0 || score > queue.task.maxScore) {
+            _uiState.value = current.copy(
+                gradeActionError = "Enter a valid score from 0 to " + queue.task.maxScore + ".",
+                gradeActionMessage = null
+            )
+            return
+        }
+        _uiState.value = current.copy(
+            gradingSubmissionId = submissionId,
+            gradeActionError = null,
+            gradeActionMessage = null
+        )
+        viewModelScope.launch {
+            repo.gradeFacultyTaskSubmission(
+                taskId,
+                submissionId,
+                GradeTaskSubmissionRequestDto(
+                    score = score,
+                    feedback = feedback.trim().takeIf(String::isNotEmpty),
+                    returnToLearner = returnToLearner
+                )
+            ).fold(
+                onSuccess = {
+                    repo.loadFacultyTaskGradingQueue(taskId).fold(
+                        onSuccess = { refreshed ->
+                            _uiState.value = _uiState.value.copy(
+                                facultyGradingQueue = refreshed,
+                                gradingSubmissionId = null,
+                                gradeActionError = null,
+                                gradeActionMessage = if (returnToLearner) {
+                                    "Grade saved and returned to the learner."
+                                } else {
+                                    "Grade saved internally. It has not been returned to the learner."
+                                }
+                            )
+                        },
+                        onFailure = {
+                            _uiState.value = _uiState.value.copy(
+                                gradingSubmissionId = null,
+                                gradeActionError = null,
+                                gradeActionMessage = "Grade saved. Refresh the queue to confirm the latest status."
+                            )
+                        }
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        gradingSubmissionId = null,
+                        gradeActionMessage = null,
+                        gradeActionError = error.message
+                            ?: "The school service rejected the grading request."
+                    )
+                }
+            )
+        }
     }
 
     fun closeFacultyTaskBoard() {
