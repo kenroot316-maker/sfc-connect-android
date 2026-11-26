@@ -1,6 +1,7 @@
 package ph.edu.sfc.connect.ui.finance
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -102,7 +104,7 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
                     }
                     Button(onClick = { viewModel.clearFeedback(); paymentDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)) { Text("Record payment") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     listOf("ALL", "PENDING", "CONFIRMED", "REFUNDED", "VOIDED").forEach { status ->
                         FilterChip(selected = state.paymentStatus == status, onClick = { viewModel.selectPaymentStatus(status) },
                             label = { Text(status.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 9.sp) })
