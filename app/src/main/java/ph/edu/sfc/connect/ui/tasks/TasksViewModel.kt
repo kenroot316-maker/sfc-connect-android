@@ -267,9 +267,7 @@ class TasksViewModel(
             _uiState.value = current.copy(detailErrorMessage = "Start this task before submitting your work.")
             return
         }
-        if (requiresFileUpload(detail) && current.attachmentIds.isEmpty() &&
-            current.answerDrafts.values.none { it.selectedOptionIds.isNotEmpty() }
-        ) {
+        if (requiresFileUpload(detail)) {
             _uiState.value = current.copy(
                 detailErrorMessage = "This task requires a file upload. Mobile file attachment is not available yet, so it cannot be safely submitted here."
             )
@@ -285,11 +283,13 @@ class TasksViewModel(
                         result.pendingManualGrading -> "Your work was submitted for teacher review."
                         else -> "Your work was submitted."
                     }
-                    _uiState.value = _uiState.value.copy(
+                    val latest = _uiState.value
+                    _uiState.value = latest.copy(
                         isSubmittingTask = false,
-                        taskStatusMessage = message
+                        taskStatusMessage = message,
+                        studentTaskDetail = latest.studentTaskDetail?.copy(submission = null)
                     )
-                    openStudentTask(taskId, preserveStatusMessage = true)
+                    loadStudentTaskSubmissionHistory(taskId)
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
