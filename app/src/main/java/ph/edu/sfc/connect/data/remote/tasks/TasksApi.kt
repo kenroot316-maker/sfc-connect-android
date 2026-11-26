@@ -1,8 +1,12 @@
 package ph.edu.sfc.connect.data.remote.tasks
 
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
 
 /** Read-only list routes for learner and faculty task workspaces. */
 interface TasksApi {
@@ -17,4 +21,41 @@ interface TasksApi {
         @Header("Authorization") bearerToken: String,
         @Header("x-tenant-id") campusId: String
     ): Response<FacultyTasksDto>
+
+    @GET("v1/student/tasks/{id}")
+    suspend fun studentTaskDetail(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<StudentTaskDetailDto>
+
+    @POST("v1/student/tasks/{id}/start")
+    suspend fun startStudentTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<StudentTaskStartResultDto>
+
+    @PATCH("v1/student/tasks/{id}/autosave")
+    suspend fun autosaveStudentTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String,
+        @Body body: StudentTaskWorkRequestDto
+    ): Response<StudentTaskAutosaveResultDto>
+
+    @POST("v1/student/tasks/{id}/submit")
+    suspend fun submitStudentTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String,
+        @Body body: StudentTaskWorkRequestDto
+    ): Response<StudentTaskSubmitResultDto>
+
+    @GET("v1/student/tasks/{id}/submission")
+    suspend fun studentTaskSubmissionHistory(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<StudentTaskSubmissionHistoryDto>
 }
