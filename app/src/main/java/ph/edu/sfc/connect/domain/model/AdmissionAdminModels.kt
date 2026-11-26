@@ -129,3 +129,27 @@ data class AdmissionDocumentStatusChange(
 )
 
 data class AdmissionCampusCodeRotation(val admissionCode: String)
+
+
+data class AdmissionRequirementDraft(
+    val code: String,
+    val label: String,
+    val description: String?,
+    val mode: String,
+    val required: Boolean,
+    val levelTypes: List<String>,
+    val applicantTypes: List<String>,
+    val guidance: String?,
+    val order: Int
+)
+
+data class AdmissionRequirementChanges(
+    val label: String? = null,
+    val description: String? = null,
+    val mode: String? = null,
+    val required: Boolean? = null,
+    val levelTypes: List<String>? = null,
+    val applicantTypes: List<String>? = null,
+    val guidance: String? = null,
+    val order: Int? = null
+)
