@@ -47,6 +47,10 @@ class ExcusesViewModel(
     val uiState: StateFlow<ExcusesUiState> = _uiState.asStateFlow()
 
     fun refresh() {
+        viewModelScope.launch { refreshContent(preserveMessages = false) }
+    }
+
+    private suspend fun refreshContent(preserveMessages: Boolean) {
         val repo = repository
         if (repo == null || (!isParent && !isReviewer)) {
             _uiState.value = _uiState.value.copy(
@@ -55,42 +59,44 @@ class ExcusesViewModel(
             )
             return
         }
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, successMessage = null)
-            var children = _uiState.value.children
-            if (isParent) {
-                parentRepository?.loadChildren()?.fold(
-                    onSuccess = { children = it },
-                    onFailure = { error ->
-                        _uiState.value = _uiState.value.copy(errorMessage = error.message)
-                    }
-                )
-            }
-            val lettersResult = if (isParent) repo.loadMyLetters() else repo.loadReviewQueue()
-            val summaryResult = repo.loadSummary()
-            lettersResult.fold(
-                onSuccess = { result ->
-                    _uiState.value = _uiState.value.copy(
-                        children = children,
-                        selectedChildId = _uiState.value.selectedChildId
-                            ?.takeIf { id -> children.any { it.id == id } }
-                            ?: children.firstOrNull()?.id,
-                        letters = result.items,
-                        summary = summaryResult.getOrNull(),
-                        isLoading = false,
-                        errorMessage = null
-                    )
-                },
-                onFailure = { error ->
-                    _uiState.value = _uiState.value.copy(
-                        children = children,
-                        summary = summaryResult.getOrNull(),
-                        isLoading = false,
-                        errorMessage = error.message ?: "Unable to load excuse letters."
-                    )
-                }
+        val previous = _uiState.value
+        _uiState.value = previous.copy(
+            isLoading = true,
+            errorMessage = null,
+            successMessage = if (preserveMessages) previous.successMessage else null
+        )
+        var children = previous.children
+        var childLoadError: String? = null
+        if (isParent) {
+            parentRepository?.loadChildren()?.fold(
+                onSuccess = { children = it },
+                onFailure = { error -> childLoadError = error.message }
             )
         }
+        val lettersResult = if (isParent) repo.loadMyLetters() else repo.loadReviewQueue()
+        val summaryResult = repo.loadSummary()
+        lettersResult.fold(
+            onSuccess = { result ->
+                _uiState.value = _uiState.value.copy(
+                    children = children,
+                    selectedChildId = _uiState.value.selectedChildId
+                        ?.takeIf { id -> children.any { it.id == id } }
+                        ?: children.firstOrNull()?.id,
+                    letters = result.items,
+                    summary = summaryResult.getOrNull(),
+                    isLoading = false,
+                    errorMessage = childLoadError
+                )
+            },
+            onFailure = { error ->
+                _uiState.value = _uiState.value.copy(
+                    children = children,
+                    summary = summaryResult.getOrNull(),
+                    isLoading = false,
+                    errorMessage = error.message ?: childLoadError ?: "Unable to load excuse letters."
+                )
+            }
+        )
     }
 
     fun selectChild(id: String) {
@@ -128,12 +134,11 @@ class ExcusesViewModel(
             _uiState.value = current.copy(isSubmitting = true, errorMessage = null, successMessage = null)
             repo.submit(childId, current.date, reason).fold(
                 onSuccess = { letter ->
+                    _uiState.value = _uiState.value.copy(isSubmitting = false, reason = "")
+                    refreshContent(preserveMessages = true)
                     _uiState.value = _uiState.value.copy(
-                        isSubmitting = false,
-                        reason = "",
                         successMessage = "Excuse letter submitted for " + letter.studentName + ". It is awaiting school review."
                     )
-                    refresh()
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
@@ -157,8 +162,9 @@ class ExcusesViewModel(
                     } else {
                         "Excuse letter rejected. The parent will see the decision in their account."
                     }
-                    _uiState.value = _uiState.value.copy(isDeciding = false, successMessage = updated)
-                    refresh()
+                    _uiState.value = _uiState.value.copy(isDeciding = false)
+                    refreshContent(preserveMessages = true)
+                    _uiState.value = _uiState.value.copy(successMessage = updated)
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
