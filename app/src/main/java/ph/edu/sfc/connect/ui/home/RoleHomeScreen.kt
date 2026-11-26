@@ -475,6 +475,7 @@ fun RoleHomeScreen(
                     electionsViewModel.clear()
                     electionAdminViewModel.clear()
                     admissionAdminViewModel.clear()
+                    adminUsersViewModel.clear()
                     onSignOut()
                 }) {
                     Text("Sign out", color = Color(0xFF9A2D24), fontWeight = FontWeight.Bold)
