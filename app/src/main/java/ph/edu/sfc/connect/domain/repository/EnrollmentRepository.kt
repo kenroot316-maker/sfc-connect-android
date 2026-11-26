@@ -11,4 +11,5 @@ interface EnrollmentRepository {
     suspend fun batchEnroll(studentIds: List<String>, sectionId: String): Result<BatchEnrollmentResult>
     suspend fun updateEnrollment(enrollmentId: String, status: String? = null, sectionId: String? = null, note: String? = null): Result<EnrollmentRecord>
     suspend fun sf1(sectionId: String): Result<Sf1Report>
+    suspend fun sf1Csv(sectionId: String): Result<String>
 }
