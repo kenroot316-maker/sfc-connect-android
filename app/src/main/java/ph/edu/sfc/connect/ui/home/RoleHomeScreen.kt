@@ -93,6 +93,8 @@ import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceScreen
 import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceViewModel
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
+import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
+import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -115,6 +117,7 @@ private object AppDestination {
     const val Tasks = "tasks"
     const val Attendance = "attendance"
     const val Gradebook = "gradebook"
+    const val Excuses = "excuses"
 }
 
 private data class ServiceItem(
@@ -162,6 +165,11 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
             add(ServiceItem("Gradebook", "School grading, class records and finalization", AppDestination.Gradebook, Icons.Outlined.Assessment))
+        }
+        if (user.role == "PARENT") {
+            add(ServiceItem("Excuse letters", "File and track absence explanations for linked children", AppDestination.Excuses, Icons.Outlined.Description))
+        } else if (user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
+            add(ServiceItem("Excuse review", "Review and decide parent absence letters", AppDestination.Excuses, Icons.Outlined.Description))
         }
 
         if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY, HomeDestination.PARENT)) {
@@ -262,6 +270,13 @@ fun RoleHomeScreen(
         FacultyGradebookViewModel(
             academicRepository = repositories?.academic,
             gradingRepository = repositories?.grading,
+            role = user.role
+        )
+    }
+    val excusesViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        ExcusesViewModel(
+            repository = repositories?.excuses,
+            parentRepository = repositories?.parent,
             role = user.role
         )
     }
@@ -385,6 +400,12 @@ fun RoleHomeScreen(
             composable(AppDestination.Gradebook) {
                 FacultyGradebookScreen(
                     viewModel = gradebookViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(AppDestination.Excuses) {
+                ExcusesScreen(
+                    viewModel = excusesViewModel,
                     onBack = { navController.popBackStack() }
                 )
             }
