@@ -65,6 +65,27 @@ fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
                         OutlinedButton(onClick = { clipboard.setText(AnnotatedString(receipt.code)) }, modifier = Modifier.fillMaxWidth()) { Text("Copy receipt code") }
                         Text("Ballot #${receipt.sequence} • ${receipt.castDay}", color = ElectionMuted)
                         Text(receipt.note, color = ElectionMuted, fontSize = 12.sp)
+                        OutlinedButton(
+                            onClick = { viewModel.verifySavedReceipt(receipt) },
+                            enabled = !state.loading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (state.loading) "Verifying…" else "Verify this receipt") }
+                        if (state.verifiedElectionId == receipt.electionId) {
+                            state.verified?.let { verified ->
+                                Text(
+                                    "Receipt verified • ballot #${verified.sequence} • ${verified.castDay}",
+                                    color = ElectionBrown,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                verified.selections.forEach { selection ->
+                                    Text(
+                                        "${selection.position}: ${if (selection.abstained) "Abstained" else selection.candidates.joinToString()}",
+                                        color = ElectionMuted,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
