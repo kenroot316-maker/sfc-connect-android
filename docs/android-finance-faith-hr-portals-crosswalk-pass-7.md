@@ -19,10 +19,10 @@ The portal controller separately exposes student/parent self-service payment cre
 - Android now declares authenticated read-only GET contracts for `/v1/finance/overview`, `/students/:studentId/statement`, `/reports/collections`, and `/reports/aging`.
 - `FinanceRepositoryImpl` maps the web response models, obtains the encrypted session token, passes campus context, and locally limits finance reports to ACCOUNTING, SUPER_ADMIN and CAMPUS_ADMIN. Student statements are allowed for STUDENT/PARENT, with the server's own-student/linked-guardian authorization remaining authoritative.
 - A Finance Office Compose screen is wired into role navigation for ACCOUNTING, SUPER_ADMIN and CAMPUS_ADMIN. It shows daily/monthly collections, receivables and pending confirmations with loading, retry and empty states.
-- Finance UI now has Overview, Collections and Receivables tabs. Collections displays confirmed receipt rows and totals; Receivables displays aging buckets and outstanding assessments. Statement data is available at repository level but still needs a dedicated student/guardian screen.
+- Finance UI has Overview, Collections and Receivables tabs. Collections displays confirmed receipt rows and totals; Receivables displays aging buckets and outstanding assessments. Student and Parent workspaces now request the detailed statement with the backend-returned student ID or a linked-child ID from the guardian's own children list. They display assessment line items, assessed/paid/outstanding totals, OR/payment history, allocations and unallocated amounts. Parent statement failures fall back to the existing parent-authorized finance summary; student statement failures retain the existing self-scoped finance data.
 - Payment recording, confirmation, refund, void, fee-item changes and assessment creation remain intentionally unavailable in the first mobile slice.
 
-**Parity:** Finance overview, collections and aging reports are wired to the live API contract, subject to CI and physical-device verification. Student statement data is implemented at repository level but still needs a dedicated screen and access-flow tests. Finance ViewModel unavailable-service and tab-state tests have been added. No payment mutation or live test transaction has been performed.
+**Parity:** Finance office overview, collections and aging plus student/parent detailed statement screens are wired to authenticated API contracts. CI #547 passed for the earlier finance-office commit (`e1d88bf`); the newer student/parent statement UI and wiring require a fresh CI run. Physical-device installation, live account authorization checks, and dedicated access-flow tests remain outstanding. No payment mutation or live test transaction has been performed.
 
 ## 2. Faith Formation
 
@@ -121,7 +121,7 @@ The parent portal's child IDs remain server-checked against the guardian relatio
 
 ## 6. Prioritized implementation sequence
 
-1. Build Finance Office for Accounting and permitted admin roles, plus student/parent self-payment only when the actual payment-provider contract, transaction state model and receipts are confirmed.
+1. Complete Finance Office parity with date/official-receipt filters, exports and QA access tests. Keep payment posting, confirmation, refund and void paths deferred until the transaction state model, receipt contract, audit trail and QA safeguards are verified.
 2. Build Faith Formation for FFC and permitted administrators with campus feature-flag enforcement before any data is displayed.
 3. Add distinct HR, Network, User Administration, Campus/Tenancy and Audit workspaces; mirror backend role and campus scopes exactly.
 4. Expand communications with announcement authoring/targeting, notifications delivery and safe messaging permissions. Treat real-time chat as a separate product feature with a dedicated backend design.
@@ -129,4 +129,4 @@ The parent portal's child IDs remain server-checked against the guardian relatio
 6. Extend student and parent portals with missing self-service capabilities (payments, faith where enabled, child task progress, files) without widening access beyond the current user's relationships.
 7. Use isolated QA for all mutations; production checks remain read-only until separately approved.
 
-**No domain in this pass is QA verified or production verified.**
+**Only the earlier finance-office revision has a passing Android CI build. The latest student/parent statement additions still need CI and physical-device verification. No domain in this pass is production verified.**
