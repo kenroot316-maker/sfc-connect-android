@@ -33,7 +33,7 @@ class AdminUsersRepositoryImpl(
                 query.clean(),
                 role.clean(),
                 active?.toString()
-            ).checked { rows -> rows.map(AdminUserDto::toDomain) }
+            ).checked { rows -> rows.map { it.toDomain() } }
         }
     }
 
@@ -104,7 +104,7 @@ class AdminUsersRepositoryImpl(
                     campusId = if (role in NETWORK_ADMIN_ROLES) null else campusId,
                     active = active
                 )
-            ).checked(AdminUserDto::toDomain)
+            ).checked { it.toDomain() }
         }
     }
 
