@@ -29,8 +29,8 @@ class EnrollmentRepositoryImpl(
                 .checked { rows -> rows.map { it.toDomain() } }
         }
 
-    override suspend fun candidates(query: String?) = request { bearer, campus ->
-        api.candidates(bearer, campus, query = query.clean()).checked { result ->
+    override suspend fun candidates(query: String?, academicYearId: String?) = request { bearer, campus ->
+        api.candidates(bearer, campus, academicYearId = academicYearId.clean(), query = query.clean()).checked { result ->
             result.candidates.map { EnrollmentCandidate(it.id, it.lrn, listOfNotNull(it.lastName, it.firstName, it.middleName).joinToString(", "), it.sex) }
         }
     }
