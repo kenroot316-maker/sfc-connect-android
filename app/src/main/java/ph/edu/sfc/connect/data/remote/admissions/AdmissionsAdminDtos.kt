@@ -173,3 +173,75 @@ data class AdmissionAdminEventDto(
 ) {
     fun toDomain() = AdmissionAdminEvent(id, kind, at, label, actorName, note)
 }
+
+
+data class AdmissionDecisionRequestDto(
+    val action: String,
+    val reason: String? = null,
+    val note: String? = null,
+    val requirementCodes: List<String>? = null,
+    val dueAt: String? = null
+)
+
+data class AdmissionReopenRequestDto(val reason: String)
+
+data class AdmissionDecisionResultDto(
+    val status: String,
+    val provisionedStudentId: String? = null,
+    val student: AdmissionProvisionedStudentDto? = null
+)
+
+data class AdmissionProvisionedStudentDto(
+    val id: String? = null,
+    val lrn: String? = null,
+    val name: String? = null
+)
+
+data class AdmissionReopenResultDto(val status: String)
+
+data class AdmissionCampusCodeRotationDto(
+    val admissionCode: String,
+    val campus: AdmissionRotatedCampusDto
+)
+
+data class AdmissionRotatedCampusDto(
+    val id: String,
+    val admissionCode: String
+)
+
+data class AdmissionCreateRequirementRequestDto(
+    val code: String,
+    val label: String,
+    val description: String? = null,
+    val mode: String,
+    val required: Boolean = true,
+    val levelTypes: List<String> = emptyList(),
+    val applicantTypes: List<String> = emptyList(),
+    val guidance: String? = null,
+    val order: Int = 0
+)
+
+data class AdmissionUpdateRequirementRequestDto(
+    val label: String? = null,
+    val description: String? = null,
+    val mode: String? = null,
+    val required: Boolean? = null,
+    val levelTypes: List<String>? = null,
+    val applicantTypes: List<String>? = null,
+    val guidance: String? = null,
+    val order: Int? = null
+)
+
+data class AdmissionDeleteRequirementResultDto(val ok: Boolean)
+
+data class AdmissionDocumentStatusRequestDto(
+    val status: String,
+    val note: String? = null
+)
+
+data class AdmissionDocumentStatusResultDto(
+    val id: String,
+    val requirementCode: String,
+    val status: String,
+    val previousStatus: String
+)
