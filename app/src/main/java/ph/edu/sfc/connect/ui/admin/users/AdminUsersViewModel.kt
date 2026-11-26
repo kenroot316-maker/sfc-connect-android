@@ -132,14 +132,14 @@ class AdminUsersViewModel(
                         isSaving = false,
                         users = (listOf(created.user) + _uiState.value.users).distinctBy { it.id },
                         actionMessage = if (created.generatedPassword == null) {
-                            "Account created. The user must use the credential you supplied through the approved school process."
+                            "Account created, but no one-time password was returned. Do not deliver credentials until an administrator completes a password reset."
                         } else null,
                         oneTimeSecret = created.generatedPassword?.let {
                             AdminOneTimeSecret("New account password", created.user.email, it)
                         },
                         errorMessage = null
                     )
-                    refreshPreservingSecret()
+                    refresh()
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(isSaving = false, errorMessage = error.message ?: "The account could not be created.")
@@ -225,13 +225,6 @@ class AdminUsersViewModel(
 
     fun clear() {
         _uiState.value = AdminUsersUiState(isConfigured = repository != null && canRead)
-    }
-
-    private fun refreshPreservingSecret() {
-        val secret = _uiState.value.oneTimeSecret
-        val message = _uiState.value.actionMessage
-        refresh()
-        _uiState.value = _uiState.value.copy(oneTimeSecret = secret, actionMessage = message)
     }
 
     private fun fail(message: String) {
