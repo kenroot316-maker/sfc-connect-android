@@ -2,6 +2,8 @@ package ph.edu.sfc.connect.data.repository
 
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.communication.CommunicationApi
+import ph.edu.sfc.connect.data.remote.communication.CreateAnnouncementRequestDto
+import ph.edu.sfc.connect.data.remote.communication.CreateSuspensionAnnouncementRequestDto
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
 import ph.edu.sfc.connect.domain.model.Announcement
 import ph.edu.sfc.connect.domain.repository.NotificationPage
@@ -58,6 +60,45 @@ class CommunicationRepositoryImpl(
                 limit = limit.coerceIn(1, 200)
             ).checked { rows -> rows.map { it.toDomain() } }
         }
+
+    override suspend fun publishAnnouncement(
+        title: String,
+        body: String,
+        audience: List<String>,
+        pinned: Boolean
+    ): Result<Announcement> = withToken { bearer ->
+        api.createAnnouncement(
+            bearerToken = bearer,
+            campusId = campusId,
+            body = CreateAnnouncementRequestDto(
+                title = title,
+                body = body,
+                audience = audience,
+                pinned = pinned,
+                // This implementation intentionally supports network-wide
+                // SUPER_ADMIN posts and own-campus posts. Campus admins are
+                // always forced to their own tenant by the API.
+                campusId = null
+            )
+        ).checked { it.toDomain() }
+    }
+
+    override suspend fun publishSuspension(
+        date: String,
+        reason: String,
+        levels: List<String>?
+    ): Result<Announcement> = withToken { bearer ->
+        api.createSuspensionAnnouncement(
+            bearerToken = bearer,
+            campusId = campusId,
+            body = CreateSuspensionAnnouncementRequestDto(
+                date = date,
+                reason = reason,
+                levels = levels,
+                campusId = null
+            )
+        ).checked { it.toDomain() }
+    }
 
     private suspend fun <T> withCampusAndToken(
         block: suspend (String, String) -> Result<T>

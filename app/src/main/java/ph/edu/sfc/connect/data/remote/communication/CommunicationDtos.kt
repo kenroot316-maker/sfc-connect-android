@@ -56,3 +56,21 @@ data class AnnouncementDto(
         scope = scope
     )
 }
+
+
+/** Matches POST /v1/announcements. Campus admins are scoped server-side; a superadmin without campusId publishes network-wide. */
+data class CreateAnnouncementRequestDto(
+    val title: String,
+    val body: String,
+    val audience: List<String> = listOf("ALL"),
+    val pinned: Boolean = false,
+    val campusId: String? = null
+)
+
+/** Matches POST /v1/announcements/suspension. The server validates the Manila calendar date and author scope. */
+data class CreateSuspensionAnnouncementRequestDto(
+    val date: String,
+    val reason: String,
+    val levels: List<String>? = null,
+    val campusId: String? = null
+)

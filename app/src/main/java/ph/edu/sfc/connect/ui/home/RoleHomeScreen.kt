@@ -229,6 +229,7 @@ fun RoleHomeScreen(
     val communicationViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         CommunicationViewModel(
             repository = repositories?.communication,
+            role = user.role,
             offlineStore = offlineStore,
             cacheNamespace = "account:${user.userId}:communication"
         )
