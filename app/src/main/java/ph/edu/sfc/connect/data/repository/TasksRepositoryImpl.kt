@@ -4,6 +4,12 @@ import java.io.IOException
 import ph.edu.sfc.connect.data.remote.tasks.*
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
 import ph.edu.sfc.connect.domain.repository.TasksRepository
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskStartResultDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskWorkRequestDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAutosaveResultDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmitResultDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmissionHistoryDto
 import retrofit2.Response
 
 /** Uses the server's student-safe projection or caller-owned faculty task list. */
@@ -20,6 +26,39 @@ class TasksRepositoryImpl(
     override suspend fun loadFacultyTasks(): Result<FacultyTasksDto> {
         if (role != "FACULTY") return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.facultyTasks(token, campus).checked() }
+    }
+
+    override suspend fun loadStudentTaskDetail(taskId: String): Result<StudentTaskDetailDto> {
+        if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.studentTaskDetail(token, campus, taskId).checked() }
+    }
+
+    override suspend fun startStudentTask(taskId: String): Result<StudentTaskStartResultDto> {
+        if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.startStudentTask(token, campus, taskId).checked() }
+    }
+
+    override suspend fun autosaveStudentTask(
+        taskId: String,
+        body: StudentTaskWorkRequestDto
+    ): Result<StudentTaskAutosaveResultDto> {
+        if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.autosaveStudentTask(token, campus, taskId, body).checked() }
+    }
+
+    override suspend fun submitStudentTask(
+        taskId: String,
+        body: StudentTaskWorkRequestDto
+    ): Result<StudentTaskSubmitResultDto> {
+        if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.submitStudentTask(token, campus, taskId, body).checked() }
+    }
+
+    override suspend fun loadStudentTaskSubmissionHistory(
+        taskId: String
+    ): Result<StudentTaskSubmissionHistoryDto> {
+        if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.studentTaskSubmissionHistory(token, campus, taskId).checked() }
     }
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         val campus = campusId?.takeIf(String::isNotBlank) ?: return Result.failure(TasksFailure.CampusContextRequired)
