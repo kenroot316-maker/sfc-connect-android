@@ -43,7 +43,7 @@ class AuditRepositoryImpl(
                 else -> AuditFailure.RequestRejected
             })
             val rows = response.body() ?: return Result.failure(AuditFailure.InvalidResponse)
-            Result.success(rows.map(AuditRecordDto::toDomain))
+            Result.success(rows.map { it.toDomain() })
         } catch (_: IOException) {
             Result.failure(AuditFailure.NetworkUnavailable)
         } catch (_: Exception) {
