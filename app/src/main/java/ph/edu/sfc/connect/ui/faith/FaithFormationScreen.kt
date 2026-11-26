@@ -41,6 +41,8 @@ data class FaithFormationUiState(
     val loading: Boolean = false,
     val overview: FaithFormationOverview? = null,
     val events: List<FaithFormationEvent> = emptyList(),
+    val sacraments: List<ph.edu.sfc.connect.domain.model.FaithSacramentRecord> = emptyList(),
+    val serviceLogs: List<ph.edu.sfc.connect.domain.model.FaithServiceHourLog> = emptyList(),
     val error: String? = null
 )
 
@@ -58,11 +60,15 @@ class FaithFormationViewModel(private val repository: FaithFormationRepository?)
             _state.value = _state.value.copy(loading = true, error = null)
             val overview = source.loadOverview()
             val events = source.loadEvents()
-            val error = overview.exceptionOrNull()?.message ?: events.exceptionOrNull()?.message
+            val sacraments = source.loadSacraments()
+            val serviceLogs = source.loadServiceLogs()
+            val error = overview.exceptionOrNull()?.message ?: events.exceptionOrNull()?.message ?: sacraments.exceptionOrNull()?.message ?: serviceLogs.exceptionOrNull()?.message
             _state.value = FaithFormationUiState(
                 loading = false,
                 overview = overview.getOrNull(),
                 events = events.getOrDefault(emptyList()),
+                sacraments = sacraments.getOrDefault(emptyList()),
+                serviceLogs = serviceLogs.getOrDefault(emptyList()),
                 error = error
             )
         }
@@ -117,6 +123,36 @@ fun FaithFormationScreen(viewModel: FaithFormationViewModel, onBack: () -> Unit)
                 Card { Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(item.type.replace('_', ' ')); Text(item.count.toString(), fontWeight = FontWeight.Bold)
                 } }
+            }
+        }
+        item { Spacer(Modifier.height(4.dp)); Text("SACRAMENT RECORDS", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+        if (!state.loading && state.sacraments.isEmpty() && state.error == null) {
+            item { Text("No sacrament records are currently available.") }
+        }
+        items(state.sacraments, key = { "sacrament-${it.id}" }) { record ->
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(record.studentName, fontWeight = FontWeight.Bold)
+                    Text(record.type.replace('_', ' ') + (record.date?.let { " · $it" } ?: ""))
+                    record.churchName?.takeIf(String::isNotBlank)?.let { Text("Church: $it") }
+                    record.officiant?.takeIf(String::isNotBlank)?.let { Text("Officiant: $it") }
+                    record.notes?.takeIf(String::isNotBlank)?.let { Text(it) }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(4.dp)); Text("SERVICE-HOUR LOGS", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+        if (!state.loading && state.serviceLogs.isEmpty() && state.error == null) {
+            item { Text("No service-hour logs are currently available.") }
+        }
+        items(state.serviceLogs, key = { "service-${it.id}" }) { log ->
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(log.studentName, fontWeight = FontWeight.Bold)
+                    Text("${log.hours} hours · ${log.date} · ${log.status}")
+                    Text(log.description)
+                    log.reviewNote?.takeIf(String::isNotBlank)?.let { Text("Review: $it") }
+                    log.reviewerName?.takeIf(String::isNotBlank)?.let { Text("Reviewed by: $it") }
+                }
             }
         }
         item { Spacer(Modifier.height(4.dp)); Text("FORMATION EVENTS", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
