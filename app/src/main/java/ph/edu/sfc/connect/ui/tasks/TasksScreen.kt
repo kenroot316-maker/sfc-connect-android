@@ -333,6 +333,7 @@ private fun StudentTaskDetailScreen(
     onStart: () -> Unit,
     onTextResponseChange: (String) -> Unit,
     onAnswerChange: (String, TaskAnswerDraft) -> Unit,
+    onPickImage: (String?) -> Unit,
     onSave: () -> Unit,
     onSubmit: () -> Unit
 ) {
@@ -351,7 +352,8 @@ private fun StudentTaskDetailScreen(
         detail?.submission?.expiresAt,
         activeAttempt,
         state.isAutosaving,
-        state.isSubmittingTask
+        state.isSubmittingTask,
+        state.isUploadingAttachment
     ) {
         val expiresAt = detail?.submission?.expiresAt
         if (!activeAttempt || expiresAt.isNullOrBlank()) {
@@ -368,7 +370,7 @@ private fun StudentTaskDetailScreen(
             if (seconds == 0L) {
                 // The API decides whether this is late or auto-submitted. Wait
                 // for any autosave request to finish before sending the final body.
-                if (!autoSubmitTriggered && !state.isAutosaving && !state.isSubmittingTask) {
+                if (!autoSubmitTriggered && !state.isAutosaving && !state.isSubmittingTask && !state.isUploadingAttachment) {
                     autoSubmitTriggered = true
                     onSubmit()
                 }
@@ -399,7 +401,7 @@ private fun StudentTaskDetailScreen(
                 }
                 OutlinedButton(
                     onClick = onBack,
-                    enabled = !state.isAutosaving && !state.isSubmittingTask && !state.isStartingTask
+                    enabled = !state.isAutosaving && !state.isSubmittingTask && !state.isStartingTask && !state.isUploadingAttachment
                 ) { Text(if (state.isAutosaving) "Saving…" else "Back", color = TaskInk) }
             }
 
@@ -529,22 +531,33 @@ private fun StudentTaskDetailScreen(
                             StudentTaskQuestionCard(
                                 question = question,
                                 draft = state.answerDrafts[question.id] ?: TaskAnswerDraft(),
-                                enabled = !state.isSubmittingTask,
-                                onChange = { onAnswerChange(question.id, it) }
+                                enabled = !state.isSubmittingTask && !state.isUploadingAttachment,
+                                onChange = { onAnswerChange(question.id, it) },
+                                onPickImage = { onPickImage(question.id) }
                             )
                         }
-                        if (fileUploadRequired) {
+                        if (detail.task.submissionMode.equals("FILE", ignoreCase = true)) {
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2D9)),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBF5)),
                                 shape = RoundedCornerShape(13.dp)
                             ) {
-                                Text(
-                                    "This task needs a file attachment. Mobile file upload is not connected yet. Please use the I-LEARN web portal to attach the file and submit it.",
-                                    Modifier.padding(13.dp),
-                                    color = TaskMuted,
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp
-                                )
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text("Image attachments", color = TaskInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text(
+                                        "Attach JPEG, PNG or WebP images up to 5 MB each. PDF and Office documents are not accepted by the current school media API.",
+                                        color = TaskMuted,
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                    Text("${state.attachmentIds.size} image(s) attached", color = TaskMuted, fontSize = 11.sp)
+                                    OutlinedButton(
+                                        onClick = { onPickImage(null) },
+                                        enabled = !state.isUploadingAttachment && !state.isSubmittingTask && !state.isAutosaving,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (state.isUploadingAttachment) "Uploading image…" else "Add image", color = TaskInk)
+                                    }
+                                }
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -560,7 +573,7 @@ private fun StudentTaskDetailScreen(
                                 modifier = Modifier.weight(1f),
                                 // Let the server decide late/timed-out submission policy. The API may accept
                                 // the last autosaved answers after a timer expires.
-                                enabled = !state.isAutosaving && !state.isSubmittingTask && !fileUploadRequired,
+                                enabled = !state.isAutosaving && !state.isSubmittingTask && !state.isUploadingAttachment,
                                 colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
                             ) {
                                 Text(if (state.isSubmittingTask) "Submitting…" else "Submit work")
@@ -573,15 +586,18 @@ private fun StudentTaskDetailScreen(
                         }
                     }
                     detail.submission == null && (latestAttempt == null || detail.task.allowResubmit) -> {
-                        if (fileUploadRequired) {
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2D9)), shape = RoundedCornerShape(13.dp)) {
-                                Text("This task requires a file upload. Use the I-LEARN web portal for this task until mobile attachments are supported.", Modifier.padding(13.dp), color = TaskMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                            }
+                        if (detail.task.submissionMode.equals("FILE", ignoreCase = true)) {
+                            Text(
+                                "You can attach images after starting this task. Only JPEG, PNG and WebP are currently accepted.",
+                                color = TaskMuted,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
                         }
                         Button(
                             onClick = onStart,
                             modifier = Modifier.fillMaxWidth().height(50.dp),
-                            enabled = detail.timing?.open == true && !state.isStartingTask && !fileUploadRequired && !noDigitalSubmission,
+                            enabled = detail.timing?.open == true && !state.isStartingTask && !state.isUploadingAttachment && !noDigitalSubmission,
                             colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
                         ) {
                             Text(if (state.isStartingTask) "Starting…" else if (latestAttempt != null) "Start another attempt" else "Start task")
@@ -643,7 +659,8 @@ private fun StudentTaskQuestionCard(
     question: StudentTaskQuestionDto,
     draft: TaskAnswerDraft,
     enabled: Boolean,
-    onChange: (TaskAnswerDraft) -> Unit
+    onChange: (TaskAnswerDraft) -> Unit,
+    onPickImage: () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -704,12 +721,20 @@ private fun StudentTaskQuestionCard(
                     minLines = if (question.type.equals("ESSAY", ignoreCase = true)) 4 else 2,
                     enabled = enabled
                 )
-                "FILE_UPLOAD" -> Text(
-                    "This question requires a file attachment. Use the I-LEARN web portal to upload your file.",
-                    color = Color(0xFF9C4B38),
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
+                "FILE_UPLOAD" -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        "Attach JPEG, PNG or WebP image(s), up to 5 MB each.",
+                        color = TaskMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    Text("${draft.fileAssetIds.size} image(s) attached", color = TaskMuted, fontSize = 11.sp)
+                    OutlinedButton(
+                        onClick = onPickImage,
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Add image", color = TaskInk) }
+                }
                 else -> Text("This question type is not supported in the mobile answer editor yet.", color = TaskMuted, fontSize = 12.sp)
             }
         }
