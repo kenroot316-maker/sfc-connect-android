@@ -7,4 +7,5 @@ interface StudentPortalRepository {
     suspend fun loadSchedule(): Result<StudentScheduleData>
     suspend fun loadGrades(): Result<StudentGradesData>
     suspend fun loadAttendance(): Result<StudentAttendanceData>
+    suspend fun loadFinance(): Result<StudentFinanceData>
 }

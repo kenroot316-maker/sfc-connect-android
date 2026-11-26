@@ -24,3 +24,28 @@ data class StudentAttendanceData(
 data class StudentAttendanceRecord(
     val date: String, val subject: String?, val status: String, val note: String?
 )
+data class StudentFinanceData(
+    val assessmentTotal: Double,
+    val paid: Double,
+    val balance: Double,
+    val assessments: List<StudentFinanceAssessment>,
+    val payments: List<StudentFinancePayment>
+)
+data class StudentFinanceAssessment(
+    val id: String,
+    val academicYearCode: String,
+    val total: Double,
+    val paid: Double,
+    val balance: Double,
+    val items: List<StudentFinanceItem>
+)
+data class StudentFinanceItem(val name: String, val amount: Double)
+data class StudentFinancePayment(
+    val orNumber: String,
+    val amount: Double,
+    val method: String,
+    val status: String,
+    val reference: String?,
+    val note: String?,
+    val paidAt: String
+)

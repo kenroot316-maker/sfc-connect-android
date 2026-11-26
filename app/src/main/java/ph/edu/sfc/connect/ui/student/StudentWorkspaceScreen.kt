@@ -45,7 +45,7 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
                 Column(Modifier.weight(1f)) {
                     Text("MY SCHOOL LIFE", color = StudentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Text("Learning hub", color = StudentBrown, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Classes, grades and attendance", color = StudentMuted, fontSize = 13.sp)
+                    Text("Classes, grades, attendance and finance", color = StudentMuted, fontSize = 13.sp)
                 }
                 OutlinedButton(onClick = onBack) { Text("Back", color = StudentBrown) }
             }
@@ -115,6 +115,61 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
                         }
                     }
                 }
+                state.finance?.let { finance ->
+                    item {
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(15.dp)) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("SCHOOL FINANCE", color = StudentBrown, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Assessed", color = StudentMuted, fontSize = 10.sp)
+                                        Text(money(finance.assessmentTotal), color = StudentBrown, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Paid", color = StudentMuted, fontSize = 10.sp)
+                                        Text(money(finance.paid), color = Color(0xFF55755B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Balance", color = StudentMuted, fontSize = 10.sp)
+                                        Text(money(finance.balance), color = StudentBrown, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                finance.assessments.forEach { assessment ->
+                                    Surface(Modifier.fillMaxWidth(), color = Color(0xFFF8F5EF), shape = RoundedCornerShape(11.dp)) {
+                                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(assessment.academicYearCode, color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Assessment " + money(assessment.total) + " • Paid " + money(assessment.paid) + " • Balance " + money(assessment.balance),
+                                                color = StudentMuted, fontSize = 11.sp)
+                                            assessment.items.forEach { item ->
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text(item.name, color = StudentMuted, fontSize = 11.sp)
+                                                    Text(money(item.amount), color = StudentBrown, fontSize = 11.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("Finance information is read-only in SFC Connect. Payment actions are not enabled here.",
+                                    color = StudentMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                            }
+                        }
+                    }
+                }
+                state.finance?.payments?.takeIf { it.isNotEmpty() }?.let { payments ->
+                    item { Text("PAYMENT HISTORY", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    items(payments) { payment ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(payment.orNumber.ifBlank { "Payment record" }, color = StudentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(payment.method + " • " + payment.status + " • " + payment.paidAt.take(10), color = StudentMuted, fontSize = 10.sp)
+                                    payment.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = StudentMuted, fontSize = 10.sp) }
+                                }
+                                Text(money(payment.amount), color = StudentBrown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
                 state.grades?.let { grades ->
                     item { Text("MY GRADES", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     if (grades.terms.isEmpty()) item {
@@ -161,3 +216,6 @@ private fun GradeTermCard(term: StudentGradeTerm) {
         }
     }
 }
+
+
+private fun money(amount: Double): String = "₱" + "%,.2f".format(java.util.Locale.US, amount)

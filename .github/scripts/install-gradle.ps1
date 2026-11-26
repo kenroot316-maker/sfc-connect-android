@@ -86,7 +86,7 @@ $env:PATH = "$gradleBin;$env:PATH"
 $summary = @(
     "## Gradle installation",
     "- Version: **$gradleVersion**",
-    "- Location: `$gradleHome`",
+    "- Location: $gradleHome",
     "- Persistent tool cache: **enabled**",
     "- Gradle distribution SHA-256: **verified** (when downloaded)"
 )

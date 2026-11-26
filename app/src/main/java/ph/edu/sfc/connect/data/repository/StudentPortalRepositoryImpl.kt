@@ -50,6 +50,29 @@ class StudentPortalRepositoryImpl(
         }
     }
 
+    override suspend fun loadFinance(): Result<StudentFinanceData> = request { token, campus ->
+        api.finance(token, campus).checked { dto ->
+            StudentFinanceData(
+                assessmentTotal = dto.assessmentTotal,
+                paid = dto.paid,
+                balance = dto.balance,
+                assessments = dto.assessments.map { item ->
+                    StudentFinanceAssessment(
+                        id = item.id,
+                        academicYearCode = item.academicYear?.code ?: "—",
+                        total = item.total,
+                        paid = item.paid,
+                        balance = item.balance,
+                        items = item.items.map { StudentFinanceItem(it.name, it.amount) }
+                    )
+                },
+                payments = dto.payments.map {
+                    StudentFinancePayment(it.orNumber, it.amount, it.method, it.status, it.reference, it.note, it.paidAt)
+                }
+            )
+        }
+    }
+
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         if (role != "STUDENT") return Result.failure(StudentPortalFailure.Forbidden)
         val campus = campusId?.takeIf(String::isNotBlank)

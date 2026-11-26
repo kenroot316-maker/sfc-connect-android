@@ -21,18 +21,20 @@ data class StudentWorkspaceState(
     val schedule: StudentScheduleData? = null,
     val grades: StudentGradesData? = null,
     val attendance: StudentAttendanceData? = null,
+    val finance: StudentFinanceData? = null,
     val isCached: Boolean = false,
     val lastSyncedAtMillis: Long? = null
 ) {
     val hasRecords: Boolean
-        get() = profile != null || schedule != null || grades != null || attendance != null
+        get() = profile != null || schedule != null || grades != null || attendance != null || finance != null
 }
 
 private data class StudentWorkspaceCacheSnapshot(
     val profile: StudentPortalData?,
     val schedule: StudentScheduleData?,
     val grades: StudentGradesData?,
-    val attendance: StudentAttendanceData?
+    val attendance: StudentAttendanceData?,
+    val finance: StudentFinanceData? = null
 )
 
 class StudentWorkspaceViewModel(
@@ -65,6 +67,7 @@ class StudentWorkspaceViewModel(
             schedule = snapshot.schedule,
             grades = snapshot.grades,
             attendance = snapshot.attendance,
+            finance = snapshot.finance,
             isCached = true,
             lastSyncedAtMillis = saved.savedAtMillis
         )
@@ -100,7 +103,8 @@ class StudentWorkspaceViewModel(
                 val schedule = async { repo.loadSchedule() }
                 val grades = async { repo.loadGrades() }
                 val attendance = async { repo.loadAttendance() }
-                listOf(profile.await(), schedule.await(), grades.await(), attendance.await())
+                val finance = async { repo.loadFinance() }
+                listOf(profile.await(), schedule.await(), grades.await(), attendance.await(), finance.await())
             }
             val failures = results.filter { it.isFailure }
             val successCount = results.count { it.isSuccess }
@@ -108,7 +112,8 @@ class StudentWorkspaceViewModel(
             val schedule = results[1].getOrNull() as? StudentScheduleData ?: previous.schedule
             val grades = results[2].getOrNull() as? StudentGradesData ?: previous.grades
             val attendance = results[3].getOrNull() as? StudentAttendanceData ?: previous.attendance
-            val hasRecords = profile != null || schedule != null || grades != null || attendance != null
+            val finance = results[4].getOrNull() as? StudentFinanceData ?: previous.finance
+            val hasRecords = profile != null || schedule != null || grades != null || attendance != null || finance != null
             val syncedAt = if (successCount > 0) System.currentTimeMillis() else previous.lastSyncedAtMillis
 
             if (successCount > 0 && hasRecords) {
@@ -116,7 +121,7 @@ class StudentWorkspaceViewModel(
                     val namespace = cacheNamespace ?: return@runCatching
                     offlineStore?.write(
                         namespace,
-                        gson.toJson(StudentWorkspaceCacheSnapshot(profile, schedule, grades, attendance))
+                        gson.toJson(StudentWorkspaceCacheSnapshot(profile, schedule, grades, attendance, finance))
                     )
                 }
             }
@@ -128,6 +133,7 @@ class StudentWorkspaceViewModel(
                 schedule = schedule,
                 grades = grades,
                 attendance = attendance,
+                finance = finance,
                 isCached = failures.isNotEmpty() && hasRecords,
                 lastSyncedAtMillis = syncedAt,
                 errorMessage = failures.firstOrNull()?.exceptionOrNull()?.message
