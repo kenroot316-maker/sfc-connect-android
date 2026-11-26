@@ -46,7 +46,7 @@ if (-not $selected) {
 
 $env:JAVA_HOME = $selected
 $env:PATH = "$(Join-Path $selected 'bin');$env:PATH"
-Write-Host (& (Join-Path $selected "bin\java.exe") -version 2>&1 | Out-String)
+Write-Host "JDK 17+ selected and configured at $selected."
 
 if ($env:GITHUB_ENV) {
     Add-Content -Path $env:GITHUB_ENV -Value "JAVA_HOME=$selected"
