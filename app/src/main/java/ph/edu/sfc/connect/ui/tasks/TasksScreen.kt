@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskQuestionDto
@@ -281,6 +282,38 @@ private fun StudentTaskDetailScreen(
     val detail = state.studentTaskDetail
     val latestAttempt = state.submissionHistory?.attempts?.firstOrNull()
     val activeAttempt = detail?.submission?.status?.equals("IN_PROGRESS", ignoreCase = true) == true
+    var remainingSeconds by androidx.compose.runtime.remember(detail?.submission?.expiresAt) {
+        androidx.compose.runtime.mutableStateOf<Long?>(null)
+    }
+
+    LaunchedEffect(
+        detail?.submission?.expiresAt,
+        activeAttempt,
+        state.isAutosaving,
+        state.isSubmittingTask
+    ) {
+        val expiresAt = detail?.submission?.expiresAt
+        if (!activeAttempt || expiresAt.isNullOrBlank()) {
+            remainingSeconds = null
+            return@LaunchedEffect
+        }
+        val deadlineMillis = runCatching {
+            java.time.Instant.parse(expiresAt).toEpochMilli()
+        }.getOrNull() ?: return@LaunchedEffect
+
+        while (true) {
+            val seconds = ((deadlineMillis - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+            remainingSeconds = seconds
+            if (seconds == 0L) {
+                // The API decides whether this is late or auto-submitted. Wait
+                // for any autosave request to finish before sending the final body.
+                if (!state.isAutosaving && !state.isSubmittingTask) onSubmit()
+                break
+            }
+            delay(1000L)
+        }
+    }
+
     val fileUploadRequired = detail?.task?.submissionMode?.equals("FILE", ignoreCase = true) == true ||
         detail?.questions?.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) } == true
     val noDigitalSubmission = detail?.task?.submissionMode?.equals("NONE", ignoreCase = true) == true ||
@@ -375,6 +408,21 @@ private fun StudentTaskDetailScreen(
                         }
                         detail.submission?.expiresAt?.let {
                             Text("Attempt deadline (school server): " + it, color = Color(0xFF8F4F2A), fontSize = 11.sp)
+                        }
+                        remainingSeconds?.let { seconds ->
+                            val minutesPart = seconds / 60L
+                            val secondsPart = seconds % 60L
+                            Text(
+                                if (seconds == 0L) {
+                                    if (state.isAutosaving) "Time expired — finishing the latest save before submission…"
+                                    else "Time expired — submitting your saved work…"
+                                } else {
+                                    "Time remaining: ${minutesPart}m ${secondsPart.toString().padStart(2, '0')}s"
+                                },
+                                color = if (seconds <= 60L) Color(0xFF9C4B38) else TaskMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         if (detail.timing?.late == true) {
                             Text("Late submission may receive a " + detail.timing.penaltyPercent + "% penalty.", color = Color(0xFF9C4B38), fontSize = 11.sp)
