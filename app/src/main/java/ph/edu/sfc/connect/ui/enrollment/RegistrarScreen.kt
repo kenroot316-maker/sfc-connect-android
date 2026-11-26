@@ -76,6 +76,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                         color = RegistrarBrown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                     )
                     Text("Campus-scoped learner and enrollment records", color = RegistrarBrown.copy(alpha = .72f), style = MaterialTheme.typography.bodySmall)
+                    Text("Academic year: ${state.activeAcademicYearCode ?: "Loading…"}", color = RegistrarBrown, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(onClick = { when { state.sf1 != null -> viewModel.closeSf1(); state.selectedLearner != null -> viewModel.closeLearner(); else -> onBack() } }) {
                     Text(if (state.sf1 != null || state.selectedLearner != null) "List" else "Back", color = RegistrarBrown)
