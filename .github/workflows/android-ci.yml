@@ -33,59 +33,10 @@ jobs:
           persist-credentials: false
 
       - name: Configure Gradle performance profile
-        shell: powershell
+        shell: cmd
         env:
           REQUESTED_PROFILE: ${{ inputs.performance_profile || 'maximum' }}
-        run: |
-          $requested = $env:REQUESTED_PROFILE
-          if ($requested -notin @("fast", "maximum")) {
-            throw "Unsupported performance profile: $requested"
-          }
-
-          $os = Get-CimInstance Win32_OperatingSystem
-          $freeGb = [math]::Round(($os.FreePhysicalMemory / 1MB), 2)
-          $active = $requested
-          $fallbackReason = ""
-
-          # Keep at least 6.5 GB available before using the heavier profile.
-          if ($requested -eq "maximum" -and $freeGb -lt 6.5) {
-            $active = "fast"
-            $fallbackReason = "Only $freeGb GB RAM was free at job start; using Fast to protect Windows responsiveness."
-            Write-Warning $fallbackReason
-          }
-
-          if ($active -eq "maximum") {
-            $settings = @(
-              "org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8",
-              "org.gradle.workers.max=4",
-              "org.gradle.parallel=true"
-            )
-          } else {
-            $settings = @(
-              "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8",
-              "org.gradle.workers.max=2",
-              "org.gradle.parallel=false"
-            )
-          }
-
-          $path = Join-Path $PWD "gradle.properties"
-          $existing = @(Get-Content $path | Where-Object {
-            $_ -notmatch '^\s*org\.gradle\.(jvmargs|workers\.max|parallel)='
-          })
-          $updated = @($existing + $settings)
-          [System.IO.File]::WriteAllLines($path, [string[]]$updated, (New-Object System.Text.UTF8Encoding($false)))
-
-          $summary = @(
-            "## Gradle performance profile",
-            "- Requested: **$requested**",
-            "- Active: **$active**",
-            "- Available RAM at start: **$freeGb GB**",
-            "- JVM heap: **$(if ($active -eq 'maximum') {'5 GB'} else {'4 GB'})**",
-            "- Gradle workers: **$(if ($active -eq 'maximum') {'4'} else {'2'})**",
-            "- Parallel task execution: **$(if ($active -eq 'maximum') {'enabled'} else {'disabled'})**"
-          )
-          if ($fallbackReason) { $summary += "- Safety fallback: $fallbackReason" }
-          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($summary -join "`n")
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\configure-gradle-profile.ps1"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -108,10 +59,10 @@ jobs:
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\check-dependency-network.ps1"
 
       - name: Set up Gradle
+        id: setup_gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-          # Keep Gradle's user-home cache between CI runs on this self-hosted runner.
           cache-disabled: false
 
       - name: Verify Gradle configuration
@@ -136,6 +87,6 @@ jobs:
           retention-days: 7
 
       - name: Stop Gradle daemons
-        if: always()
+        if: always() && steps.setup_gradle.outcome == 'success'
         shell: cmd
         run: gradle --stop
