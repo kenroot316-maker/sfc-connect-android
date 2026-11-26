@@ -156,7 +156,51 @@ class TasksViewModel(
     }
 
     fun closeStudentTask() {
+        val current = _uiState.value
+        val taskId = current.selectedStudentTaskId ?: return
         autosaveJob?.cancel()
+
+        val hasOpenAttempt = current.studentTaskDetail?.submission?.status
+            ?.equals("IN_PROGRESS", ignoreCase = true) == true
+        if (!hasOpenAttempt) {
+            clearSelectedStudentTask()
+            return
+        }
+        if (current.isAutosaving || current.isSubmittingTask) {
+            _uiState.value = current.copy(
+                detailErrorMessage = "Your current save or submission is still processing. Wait for it to finish before leaving this task."
+            )
+            return
+        }
+
+        val repo = repository ?: run {
+            _uiState.value = current.copy(
+                detailErrorMessage = "Unable to save this task because the school service is disconnected. Keep this screen open and try again."
+            )
+            return
+        }
+        _uiState.value = current.copy(isAutosaving = true, detailErrorMessage = null)
+        viewModelScope.launch {
+            repo.autosaveStudentTask(taskId, workRequest(current)).fold(
+                onSuccess = {
+                    if (_uiState.value.selectedStudentTaskId == taskId) {
+                        clearSelectedStudentTask()
+                    }
+                },
+                onFailure = { error ->
+                    if (_uiState.value.selectedStudentTaskId == taskId) {
+                        _uiState.value = _uiState.value.copy(
+                            isAutosaving = false,
+                            detailErrorMessage = error.message
+                                ?: "Unable to save your latest changes. Keep this screen open and try again."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun clearSelectedStudentTask() {
         _uiState.value = _uiState.value.copy(
             selectedStudentTaskId = null,
             studentTaskDetail = null,
