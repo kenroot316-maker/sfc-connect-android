@@ -24,7 +24,8 @@ data class RegistrarUiState(
     val activeTab: String = "directory",
     val sections: List<ph.edu.sfc.connect.domain.model.AcademicSection> = emptyList(),
     val writeBusy: Boolean = false,
-    val writeMessage: String? = null,\n    val sf1CsvContent: String? = null
+    val writeMessage: String? = null,
+    val sf1CsvContent: String? = null
 )
 
 class RegistrarViewModel(private val repository: EnrollmentRepository?, private val academicRepository: AcademicDataRepository?, private val role: String) : ViewModel() {
