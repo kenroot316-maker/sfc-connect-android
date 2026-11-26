@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.users.AdminUsersApi
 import ph.edu.sfc.connect.data.remote.users.AdminUserDto
+import ph.edu.sfc.connect.data.remote.users.CreateAdminUserResponseDto
 import ph.edu.sfc.connect.data.remote.users.CreateAdminUserRequestDto
 import ph.edu.sfc.connect.data.remote.users.UpdateAdminUserRequestDto
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
@@ -159,6 +160,17 @@ class AdminUsersRepositoryImpl(
     }
 
     private fun AdminUserDto.toDomain() = AdminUser(
+        id = id,
+        email = email,
+        name = name,
+        role = role,
+        campusId = campusId,
+        campusName = campusName,
+        active = active,
+        createdAt = createdAt
+    )
+
+    private fun CreateAdminUserResponseDto.toDomain() = AdminUser(
         id = id,
         email = email,
         name = name,
