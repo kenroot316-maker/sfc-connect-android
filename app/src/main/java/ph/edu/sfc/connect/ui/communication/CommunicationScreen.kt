@@ -82,6 +82,10 @@ fun CommunicationScreen(
                     }
                 }
             }
+            state.activeSuspension?.let { suspension ->
+                Spacer(Modifier.height(12.dp))
+                ActiveSuspensionBanner(suspension)
+            }
             if (state.isLoading) {
                 Spacer(Modifier.height(12.dp))
                 CircularProgressIndicator(color = Gold)
@@ -156,3 +160,27 @@ private fun EmptyCard(message: String) {
         Text(message, Modifier.padding(16.dp), color = BrownLight, fontSize = 13.sp, lineHeight = 19.sp)
     }
 }
+
+@Composable
+private fun ActiveSuspensionBanner(item: Announcement) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Color(0xFFFFF0E5),
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 1.dp
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "IMPORTANT • CLASS SUSPENSION",
+                color = Color(0xFF8F3D2B),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp
+            )
+            Text(item.suspensionDate?.let { "Classes suspended • $it" } ?: item.title,
+                color = Brown, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(item.body, color = BrownLight, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+    }
+}
+
