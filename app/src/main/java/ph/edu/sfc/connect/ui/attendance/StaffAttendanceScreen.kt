@@ -116,7 +116,7 @@ private fun ColumnScope.MyStaffAttendanceContent(
         }
     }
     if (report == null) {
-        StaffEmpty("Loading your attendance history…")
+        StaffEmpty("No attendance history is available for this month.")
         return
     }
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, StaffBorder), shape = RoundedCornerShape(14.dp)) {
