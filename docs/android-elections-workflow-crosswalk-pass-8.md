@@ -42,7 +42,9 @@ The web Elections module is intentionally not protected by one static `@Roles()`
 
 ### Remaining voter limitations
 
-- Receipts are currently retained in memory only. They are not yet persisted in encrypted local storage, so a process death or sign-out can remove the local copy. Users should copy/save the one-time receipt immediately after a successful cast. A secure encrypted, account-scoped receipt vault can be considered, but must not sync or expose receipt codes to another account.
+- One-time receipts are now written to an account-scoped namespace using the existing AES-GCM/Android Keystore encrypted cache. They remain available for up to 365 days and are cleared on sign-out/account replacement. Receipts stay local; they are not sent to analytics or synchronized to another account.
+- Each saved receipt has its own verification action that sends its original election ID and receipt code to the server. This avoids accidentally verifying a receipt against whichever ballot happens to be open.
+- If secure local persistence fails after the server successfully casts a ballot, the UI warns the voter to copy the one-time receipt immediately before leaving the screen.
 - No automated end-to-end ballot has been cast in QA yet. The UI is not marked QA verified.
 - The client must never assume that a request timeout means the vote failed. The current reconciliation path checks server ballot status to reduce duplicate-cast risk; QA should specifically test “server committed, response lost” and “server did not commit” cases.
 - Server-side eligibility, opening/closing window, sealed-roll rules, maximum selection counts, duplicate vote prevention and receipt validity remain authoritative.
@@ -95,7 +97,17 @@ Use isolated QA election fixtures only:
 5. Test single-choice, multi-answer, multi-seat positions, blank abstention, candidate ID mismatch, duplicate cast, closed election, feature flag disabled, and cross-campus election ID.
 6. Simulate lost response after server cast; verify mobile re-fetches ballot status and does not allow a second cast.
 7. Verify receipt once, copy it, open another election, and confirm prior receipt remains visible for that process session.
-8. Restart process and sign out/in; record the current limitation that receipts are memory-only and verify no account can see another user's receipt.
+8. Restart the app and verify that encrypted receipts remain available; sign out or switch accounts and verify they are cleared/not visible to the next account.
 9. Verify chain and tally only through server endpoints, without assuming the device is a vote-counting authority.
 
 **No election workflow is QA verified or production verified by this document. No ballot was cast as part of this inspection.**
+
+
+## Implementation update — receipt persistence
+
+- Added `ElectionReceiptStore`, using `EncryptedOfflineStore`'s AES-GCM encryption and an Android Keystore-held key.
+- Receipt namespace: `account:<authenticated user id>:election-receipts`.
+- Receipts are deduplicated by election ID and expire from local cache after 365 days.
+- The namespace is erased by account cleanup on sign-out/account replacement. The receipt is not persisted in plaintext and is not included in offline action queues.
+- Added per-receipt verification using the election ID stored with each receipt.
+- CI for this latest encrypted receipt revision is pending; no QA verification has occurred.
