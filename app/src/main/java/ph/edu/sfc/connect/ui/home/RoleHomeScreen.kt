@@ -184,6 +184,11 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")) {
             add(ServiceItem("Election commission", "Campus election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
+        } else {
+            // The API returns only elections this account is appointed to manage.
+            // This also gives non-manager election officers a way into their
+            // assigned election without granting campus-wide management rights.
+            add(ServiceItem("Assigned election duties", "Manage elections where the commission appointed your account", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
