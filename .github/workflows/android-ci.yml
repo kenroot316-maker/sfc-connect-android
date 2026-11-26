@@ -1,8 +1,8 @@
 name: Android CI
 
 on:
+  # Run validation for stacked feature PRs as well as PRs targeting main.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
