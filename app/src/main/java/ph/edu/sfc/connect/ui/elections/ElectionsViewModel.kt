@@ -16,6 +16,7 @@ data class ElectionsState(
     val configured: Boolean = false, val loading: Boolean = false, val error: String? = null,
     val elections: List<ElectionSummary> = emptyList(), val ballot: ElectionBallot? = null,
     val selections: Map<String, List<String>> = emptyMap(), val receipt: ElectionReceipt? = null,
+    val receipts: List<ElectionReceipt> = emptyList(),
     val verified: VerifiedElectionBallot? = null, val receiptInput: String = ""
 )
 
@@ -42,7 +43,7 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
         if (_state.value.loading) return
         val repo = repository ?: return
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null, ballot = null, selections = emptyMap(), receipt = null, verified = null)
+            _state.value = _state.value.copy(loading = true, error = null, ballot = null, selections = emptyMap(), verified = null)
             val result = repo.ballot(electionId)
             _state.value = _state.value.copy(loading = false, ballot = result.getOrNull(),
                 selections = result.getOrNull()?.positions?.associate { it.id to emptyList<String>() }.orEmpty(),
@@ -52,7 +53,7 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
 
     fun toggle(positionId: String, candidateId: String) {
         val ballot = _state.value.ballot ?: return
-        if (!ballot.open || ballot.hasVoted || _state.value.loading || _state.value.receipt != null) return
+        if (!ballot.open || ballot.hasVoted || _state.value.loading) return
         val position = ballot.positions.firstOrNull { it.id == positionId } ?: return
         val current = _state.value.selections[positionId].orEmpty()
         val next = if (candidateId in current) current - candidateId
@@ -62,15 +63,21 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
 
     fun submitVote() {
         val current = _state.value
-        if (current.loading || current.receipt != null) return
+        if (current.loading) return
         val repo = repository ?: return
         val ballot = current.ballot ?: return
         if (!ballot.open || ballot.hasVoted) return
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             val result = repo.cast(ballot.id, _state.value.selections)
-            _state.value = _state.value.copy(loading = false, receipt = result.getOrNull(),
-                error = result.exceptionOrNull()?.message)
+            val latest = _state.value
+            val newReceipt = result.getOrNull()
+            _state.value = latest.copy(
+                loading = false,
+                receipt = newReceipt ?: latest.receipt,
+                receipts = if (newReceipt == null) latest.receipts else latest.receipts + newReceipt,
+                error = result.exceptionOrNull()?.message
+            )
             if (result.isSuccess) refresh()
         }
     }
