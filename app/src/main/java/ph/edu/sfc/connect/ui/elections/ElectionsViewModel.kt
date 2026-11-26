@@ -95,7 +95,10 @@ class ElectionsViewModel(
                 (latest.receipts.filterNot { it.electionId == newReceipt.electionId } + newReceipt)
             }
             val receiptSaveFailure = if (newReceipt != null) {
-                runCatching { receiptStore?.save(updatedReceipts) }.exceptionOrNull()
+                runCatching {
+                    requireNotNull(receiptStore) { "Secure receipt storage is unavailable." }
+                        .save(updatedReceipts)
+                }.exceptionOrNull()
             } else {
                 null
             }
