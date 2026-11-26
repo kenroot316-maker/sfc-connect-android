@@ -134,10 +134,10 @@ The parent portal's child IDs remain server-checked against the guardian relatio
 
 ## Faith Formation mobile pass
 
-- Added authenticated read-only I-LEARN contracts for `GET /v1/faith/overview` and `GET /v1/faith/events`.
+- Added authenticated read-only I-LEARN contracts for `GET /v1/faith/overview`, `/events`, `/sacraments`, and `/service-logs`.
 - Added domain mappings and a repository that sends the encrypted session bearer token and active campus context.
 - Faith Formation access is locally limited to `FFC`, `SUPER_ADMIN`, and `CAMPUS_ADMIN`; the I-LEARN API remains authoritative and enforces its campus feature gate and RBAC.
-- Added a dashboard showing event totals, upcoming events, sacrament totals/by type, pending service-hour logs, approved service hours, and event attendance counts.
+- Added a dashboard showing event totals, upcoming events, sacrament totals/by type and read-only sacrament records, pending service-hour logs, approved service hours and read-only service-hour log records, plus event attendance counts.
 - Added the service catalog entry only for the authorized roles.
 - This slice is read-only. Event creation/editing, attendance marking, sacrament CRUD, service-hour submission/review, and report export remain future work.
 - The fresh CI run currently in progress was started before this Faith Formation change; a new run against the latest branch head is required to verify it.
