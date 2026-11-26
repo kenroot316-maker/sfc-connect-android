@@ -25,14 +25,20 @@ data class AdmissionAdminUiState(
     val total: Int = 0,
     val query: String = "",
     val statusFilter: String = "",
-    val selectedApplication: AdmissionApplicationDetail? = null,\n    val isMutationBusy: Boolean = false,\n    val mutationMessage: String? = null,\n    val requirementsWindowId: String? = null,\n    val requirements: List<AdmissionRequirementAdmin> = emptyList(),\n    val rotatedCampusCode: String? = null
+    val selectedApplication: AdmissionApplicationDetail? = null,
+    val isMutationBusy: Boolean = false,
+    val mutationMessage: String? = null,
+    val requirementsWindowId: String? = null,
+    val requirements: List<AdmissionRequirementAdmin> = emptyList(),
+    val rotatedCampusCode: String? = null
 )
 
 class AdmissionAdminViewModel(
     private val repository: AdmissionAdminRepository?,
     role: String
 ) : ViewModel() {
-    private val allowed = canReadAdmissionsRole(role)\n    private val canWrite = ph.edu.sfc.connect.data.repository.canWriteAdmissionsRole(role)
+    private val allowed = canReadAdmissionsRole(role)
+    private val canWrite = ph.edu.sfc.connect.data.repository.canWriteAdmissionsRole(role)
     private val _uiState = MutableStateFlow(
         AdmissionAdminUiState(isConfigured = repository != null && allowed)
     )
