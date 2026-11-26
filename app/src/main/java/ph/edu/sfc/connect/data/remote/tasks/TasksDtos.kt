@@ -204,3 +204,65 @@ data class FacultyTaskActionResultDto(
     val status: String? = null,
     val ok: Boolean? = null
 )
+
+
+/** Teacher/oversight board projection; answer keys and private learner data are not included. */
+data class FacultyTaskBoardDto(
+    val task: FacultyTaskBoardInfoDto,
+    val scope: FacultyTaskBoardScopeDto,
+    val counts: FacultyTaskBoardCountsDto,
+    val rows: List<FacultyTaskBoardRowDto> = emptyList()
+)
+data class FacultyTaskBoardInfoDto(
+    val id: String,
+    val title: String,
+    val kind: String? = null,
+    val status: String? = null,
+    val component: String? = null,
+    val submissionMode: String? = null,
+    val dueAt: String? = null,
+    val closesAt: String? = null,
+    val maxScore: Double? = null,
+    val allowLate: Boolean = false,
+    val latePenaltyPercent: Int? = null,
+    val closesHard: Boolean = false
+)
+data class FacultyTaskBoardScopeDto(
+    val loadId: String,
+    val sectionName: String,
+    val subjectCode: String,
+    val termCode: String
+)
+data class FacultyTaskBoardCountsDto(
+    val total: Int = 0,
+    val submitted: Int = 0,
+    val missing: Int = 0,
+    val late: Int = 0,
+    val graded: Int = 0,
+    val ungraded: Int = 0,
+    val excused: Int = 0
+)
+data class FacultyTaskBoardRowDto(
+    val studentId: String,
+    val enrollmentId: String,
+    val lrn: String? = null,
+    val name: String,
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val submissionId: String? = null,
+    val attempt: Int? = null,
+    val status: String,
+    val submitted: Boolean = false,
+    val missing: Boolean = false,
+    val needsGrading: Boolean = false,
+    val isLate: Boolean = false,
+    val penaltyApplied: Int? = null,
+    val submittedAt: String? = null,
+    val score: Double? = null,
+    val autoScore: Double? = null,
+    val percent: Double? = null,
+    val unanswered: Int = 0,
+    val excused: Boolean = false,
+    val hasOverride: Boolean = false,
+    val extendedDueAt: String? = null
+)
