@@ -61,14 +61,14 @@ class StaffAttendanceViewModel(
     fun changeMonth(delta: Int) {
         if (delta == 0 || _state.value.loading || _state.value.scanning) return
         val next = shiftManilaMonth(_state.value.month, delta)
-        _state.value = _state.value.copy(month = next, error = null, message = null)
+        _state.value = _state.value.copy(month = next, monthRecord = null, error = null, message = null)
         if (_state.value.tab == StaffAttendanceTab.MY_RECORD) loadCurrentTab()
     }
 
     fun changeDate(delta: Int) {
         if (delta == 0 || _state.value.loading || _state.value.scanning) return
         val next = shiftManilaDate(_state.value.date, delta)
-        _state.value = _state.value.copy(date = next, error = null, message = null)
+        _state.value = _state.value.copy(date = next, dayOverview = null, error = null, message = null)
         if (_state.value.tab == StaffAttendanceTab.CAMPUS_OVERVIEW) loadCurrentTab()
     }
 
