@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
+import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAnswerInputDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmissionHistoryDto
@@ -31,6 +33,12 @@ data class TasksUiState(
     val errorMessage: String? = null,
     val studentFeed: StudentTasksDto? = null,
     val facultyFeed: FacultyTasksDto? = null,
+    val facultyLoads: List<FacultyTaskLoadDto> = emptyList(),
+    val isLoadingFacultyLoads: Boolean = false,
+    val isCreatingFacultyTask: Boolean = false,
+    val publishingFacultyTaskId: String? = null,
+    val facultyActionMessage: String? = null,
+    val facultyActionError: String? = null,
     val selectedStudentTaskId: String? = null,
     val studentTaskDetail: StudentTaskDetailDto? = null,
     val submissionHistory: StudentTaskSubmissionHistoryDto? = null,
@@ -93,24 +101,145 @@ class TasksViewModel(
                     }
                 )
             } else {
-                repo.loadFacultyTasks().fold(
-                    onSuccess = { feed ->
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            isConfigured = true,
-                            errorMessage = null,
-                            facultyFeed = feed
-                        )
-                    },
-                    onFailure = { error ->
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            errorMessage = error.message ?: "Unable to load your task centre."
-                        )
-                    }
+                val feedResult = repo.loadFacultyTasks()
+                val loadsResult = repo.loadFacultyTaskLoads()
+                val current = _uiState.value
+                _uiState.value = current.copy(
+                    isLoading = false,
+                    isConfigured = feedResult.isSuccess,
+                    facultyFeed = feedResult.getOrNull() ?: current.facultyFeed,
+                    facultyLoads = loadsResult.getOrNull() ?: current.facultyLoads,
+                    isLoadingFacultyLoads = false,
+                    errorMessage = feedResult.exceptionOrNull()?.message,
+                    facultyActionError = loadsResult.exceptionOrNull()?.message
+                        ?: current.facultyActionError
                 )
             }
         }
+    }
+
+    fun createFacultyTask(
+        loadId: String,
+        kind: String,
+        title: String,
+        instructions: String,
+        component: String,
+        submissionMode: String,
+        maxScoreText: String
+    ) {
+        val repo = repository ?: return
+        if (role != "FACULTY" || _uiState.value.isCreatingFacultyTask) return
+        val current = _uiState.value
+        val load = current.facultyLoads.firstOrNull { it.id == loadId }
+        if (load == null) {
+            _uiState.value = current.copy(facultyActionError = "Choose one of your assigned teaching loads.")
+            return
+        }
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank() || cleanTitle.length > 200) {
+            _uiState.value = current.copy(facultyActionError = "Enter a task title between 1 and 200 characters.")
+            return
+        }
+        if (kind !in setOf("ASSIGNMENT", "ACTIVITY", "PROJECT")) {
+            _uiState.value = current.copy(facultyActionError = "Quiz authoring will be enabled after the question builder is implemented.")
+            return
+        }
+        if (submissionMode !in setOf("TEXT", "FILE", "PAPER", "NONE")) {
+            _uiState.value = current.copy(facultyActionError = "Choose a supported non-quiz submission mode.")
+            return
+        }
+        val allowedComponents = if (load.isBasicEd) setOf("WW", "PT", "QA") else setOf("FINAL")
+        if (component !in allowedComponents) {
+            _uiState.value = current.copy(
+                facultyActionError = if (load.isBasicEd) {
+                    "Basic Education tasks must feed WW, PT or QA."
+                } else {
+                    "College tasks must feed the FINAL component."
+                }
+            )
+            return
+        }
+        val maxScore = maxScoreText.toDoubleOrNull()
+        if (maxScore == null || !maxScore.isFinite() || maxScore <= 0.0 || maxScore > 10000.0) {
+            _uiState.value = current.copy(facultyActionError = "Enter a maximum score greater than 0 and no more than 10,000.")
+            return
+        }
+        val request = CreateFacultyTaskRequestDto(
+            loadId = loadId,
+            kind = kind,
+            title = cleanTitle,
+            instructions = instructions.trim().takeIf { it.isNotBlank() },
+            component = component,
+            submissionMode = submissionMode,
+            maxScore = maxScore
+        )
+        _uiState.value = current.copy(
+            isCreatingFacultyTask = true,
+            facultyActionError = null,
+            facultyActionMessage = null
+        )
+        viewModelScope.launch {
+            repo.createFacultyTask(request).fold(
+                onSuccess = { result ->
+                    _uiState.value = _uiState.value.copy(
+                        isCreatingFacultyTask = false,
+                        facultyActionMessage = "Draft created. Review it in your task centre before publishing.",
+                        facultyActionError = null
+                    )
+                    refresh()
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isCreatingFacultyTask = false,
+                        facultyActionError = error.message ?: "Unable to create the task draft."
+                    )
+                }
+            )
+        }
+    }
+
+    fun publishFacultyTask(taskId: String) {
+        val repo = repository ?: return
+        val current = _uiState.value
+        val task = current.facultyFeed?.tasks?.firstOrNull { it.id == taskId } ?: return
+        if (role != "FACULTY" || current.publishingFacultyTaskId != null) return
+        if (!task.status.equals("DRAFT", ignoreCase = true)) return
+        if (task.kind.equals("QUIZ", ignoreCase = true) || task.submissionMode.equals("ONLINE", ignoreCase = true)) {
+            _uiState.value = current.copy(
+                facultyActionError = "Add and review quiz questions before publishing. The native question builder is not available yet."
+            )
+            return
+        }
+        _uiState.value = current.copy(
+            publishingFacultyTaskId = taskId,
+            facultyActionError = null,
+            facultyActionMessage = null
+        )
+        viewModelScope.launch {
+            repo.publishFacultyTask(taskId).fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(
+                        publishingFacultyTaskId = null,
+                        facultyActionMessage = "Task published. It is now available to eligible learners.",
+                        facultyActionError = null
+                    )
+                    refresh()
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        publishingFacultyTaskId = null,
+                        facultyActionError = error.message ?: "Unable to publish this task."
+                    )
+                }
+            )
+        }
+    }
+
+    fun clearFacultyActionMessages() {
+        _uiState.value = _uiState.value.copy(
+            facultyActionMessage = null,
+            facultyActionError = null
+        )
     }
 
     fun openStudentTask(taskId: String) {
