@@ -4,7 +4,7 @@ import ph.edu.sfc.connect.domain.model.Announcement
 import ph.edu.sfc.connect.domain.model.NotificationItem
 
 /**
- * Read-only school data boundary plus user-owned notification acknowledgements.
+ * Authenticated school data boundary and user-owned notification acknowledgements; mutation permissions remain server-enforced.
  * Campus context and identity are supplied by the authenticated session; the
  * backend remains authoritative for tenant isolation and role permissions.
  */
@@ -23,7 +23,7 @@ interface SchoolDataRepository {
     suspend fun publishSuspension(
         date: String,
         reason: String,
-        levels: List<String>
+        levels: List<String>?
     ): Result<Announcement>
 }
 
