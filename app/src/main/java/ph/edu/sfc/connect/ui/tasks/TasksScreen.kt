@@ -125,11 +125,21 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
         }
     }
 
+    if (state.selectedGradingTaskId != null) {
+        FacultyTaskGradingQueueScreen(
+            state = state,
+            onBack = viewModel::closeFacultyGradingQueue,
+            onRefresh = viewModel::refreshFacultyGradingQueue
+        )
+        return
+    }
+
     if (state.selectedFacultyBoardTaskId != null) {
         FacultyTaskBoardScreen(
             state = state,
             onBack = viewModel::closeFacultyTaskBoard,
-            onRefresh = viewModel::refreshFacultyTaskBoard
+            onRefresh = viewModel::refreshFacultyTaskBoard,
+            onOpenGrading = viewModel::openFacultyGradingQueue
         )
         return
     }
@@ -1083,7 +1093,8 @@ private fun TaskChoiceField(
 private fun FacultyTaskBoardScreen(
     state: TasksUiState,
     onBack: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onOpenGrading: (String) -> Unit
 ) {
     val board = state.facultyTaskBoard
     Surface(Modifier.fillMaxSize(), color = TaskPaper) {
@@ -1136,6 +1147,12 @@ private fun FacultyTaskBoardScreen(
                     color = TaskMuted,
                     fontSize = 11.sp
                 )
+                OutlinedButton(
+                    onClick = { onOpenGrading(board.task.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Review grading queue (${board.counts.ungraded})", color = TaskInk)
+                }
                 if (board.rows.isEmpty()) {
                     EmptyTasks("There are no enrolled learners in this class yet.")
                 } else {
@@ -1177,6 +1194,114 @@ private fun FacultyTaskBoardScreen(
                                         )
                                         if (row.isLate) Text("Late", color = Color(0xFF9C4B38), fontSize = 11.sp)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FacultyTaskGradingQueueScreen(
+    state: TasksUiState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    val queue = state.facultyGradingQueue
+    Surface(Modifier.fillMaxSize(), color = TaskPaper) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onBack) { Text("‹  Submission board", color = TaskInk) }
+                OutlinedButton(onClick = onRefresh, enabled = !state.isGradingQueueLoading) {
+                    Text("Refresh", color = TaskInk)
+                }
+            }
+            if (state.isGradingQueueLoading) {
+                Column(
+                    Modifier.fillMaxWidth().padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator(color = TaskInk)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Loading submissions for review…", color = TaskMuted, fontSize = 12.sp)
+                }
+            } else if (state.gradingQueueError != null) {
+                EmptyTasks(state.gradingQueueError)
+                OutlinedButton(onClick = onRefresh) { Text("Try again", color = TaskInk) }
+            } else if (queue != null) {
+                Text("GRADING QUEUE", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(queue.task.title, color = TaskInk, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                Text("${queue.queued} submission(s) require review • ${queue.task.maxScore} points maximum", color = TaskMuted, fontSize = 12.sp)
+                if (queue.items.isEmpty()) {
+                    EmptyTasks("There are no submissions waiting for manual review.")
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(queue.items, key = { it.submissionId }) { item ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(15.dp)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(item.name, color = TaskInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Attempt ${item.attempt} • ${item.status.replace('_', ' ').lowercase()}", color = TaskMuted, fontSize = 11.sp)
+                                        }
+                                        if (item.isLate) StatusLabel("LATE")
+                                    }
+                                    Text(
+                                        "Auto-scored: ${item.autoScore} • Manual points: ${item.manualPoints}",
+                                        color = TaskMuted,
+                                        fontSize = 11.sp
+                                    )
+                                    item.textResponse?.takeIf { it.isNotBlank() }?.let { response ->
+                                        Text("Written response", color = TaskInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(response, color = TaskMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                                    }
+                                    if (item.attachmentIds.isNotEmpty()) {
+                                        Text("${item.attachmentIds.size} task attachment(s) submitted", color = TaskMuted, fontSize = 11.sp)
+                                    }
+                                    item.answers.forEach { answer ->
+                                        val question = queue.questions.firstOrNull { it.id == answer.questionId }
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(question?.prompt ?: "Question", color = TaskInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            val selectedLabels = question?.options
+                                                ?.filter { it.id in answer.selectedOptionIds }
+                                                ?.joinToString { it.label }
+                                            val response = when {
+                                                !selectedLabels.isNullOrBlank() -> selectedLabels
+                                                !answer.textAnswer.isNullOrBlank() -> answer.textAnswer
+                                                answer.numericAnswer != null -> answer.numericAnswer.toString()
+                                                answer.fileAssetIds.isNotEmpty() -> "${answer.fileAssetIds.size} file attachment(s)"
+                                                else -> "No answer recorded"
+                                            }
+                                            Text(response, color = TaskMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                                        }
+                                    }
+                                    Text(
+                                        "This view is read-only in this build. Grading and returning work will be enabled after the marking controls and QA permission tests are complete.",
+                                        color = TaskMuted,
+                                        fontSize = 10.sp,
+                                        lineHeight = 15.sp
+                                    )
                                 }
                             }
                         }
