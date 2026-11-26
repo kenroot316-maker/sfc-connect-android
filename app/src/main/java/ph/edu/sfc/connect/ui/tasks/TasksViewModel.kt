@@ -33,6 +33,8 @@ data class TasksUiState(
     val studentTaskDetail: StudentTaskDetailDto? = null,
     val submissionHistory: StudentTaskSubmissionHistoryDto? = null,
     val isDetailLoading: Boolean = false,
+    val isHistoryLoading: Boolean = false,
+    val isHistoryReady: Boolean = false,
     val isStartingTask: Boolean = false,
     val isAutosaving: Boolean = false,
     val isSubmittingTask: Boolean = false,
@@ -125,6 +127,8 @@ class TasksViewModel(
             studentTaskDetail = null,
             submissionHistory = null,
             isDetailLoading = true,
+            isHistoryLoading = false,
+            isHistoryReady = false,
             isStartingTask = false,
             isAutosaving = false,
             isSubmittingTask = false,
@@ -140,6 +144,8 @@ class TasksViewModel(
                     _uiState.value = _uiState.value.copy(
                         studentTaskDetail = detail,
                         isDetailLoading = false,
+                        isHistoryLoading = true,
+                        isHistoryReady = false,
                         detailErrorMessage = null,
                         textResponse = detail.submission?.textResponse.orEmpty(),
                         attachmentIds = detail.submission?.attachmentIds.orEmpty()
@@ -207,6 +213,8 @@ class TasksViewModel(
             studentTaskDetail = null,
             submissionHistory = null,
             isDetailLoading = false,
+            isHistoryLoading = false,
+            isHistoryReady = false,
             isStartingTask = false,
             isAutosaving = false,
             isSubmittingTask = false,
@@ -363,7 +371,9 @@ class TasksViewModel(
                     _uiState.value = latest.copy(
                         isSubmittingTask = false,
                         taskStatusMessage = message,
-                        studentTaskDetail = latest.studentTaskDetail?.copy(submission = null)
+                        studentTaskDetail = latest.studentTaskDetail?.copy(submission = null),
+                        isHistoryLoading = true,
+                        isHistoryReady = false
                     )
                     loadStudentTaskSubmissionHistory(taskId)
                 },
@@ -396,29 +406,55 @@ class TasksViewModel(
             attachmentIds = state.attachmentIds
         )
 
+    fun retryStudentTaskSubmissionHistory() {
+        val taskId = _uiState.value.selectedStudentTaskId ?: return
+        _uiState.value = _uiState.value.copy(
+            isHistoryLoading = true,
+            isHistoryReady = false,
+            detailErrorMessage = null
+        )
+        viewModelScope.launch { loadStudentTaskSubmissionHistory(taskId) }
+    }
+
     private suspend fun loadStudentTaskSubmissionHistory(taskId: String) {
         val repo = repository ?: return
-        repo.loadStudentTaskSubmissionHistory(taskId).onSuccess { history ->
-            val activeAttempt = history.attempts.firstOrNull {
-                it.status.equals("IN_PROGRESS", ignoreCase = true)
+        repo.loadStudentTaskSubmissionHistory(taskId).fold(
+            onSuccess = { history ->
+                val activeAttempt = history.attempts.firstOrNull {
+                    it.status.equals("IN_PROGRESS", ignoreCase = true)
+                }
+                val drafts = activeAttempt?.answers?.associate { answer ->
+                    answer.questionId to TaskAnswerDraft(
+                        selectedOptionIds = answer.selectedOptionIds,
+                        textAnswer = answer.textAnswer,
+                        numericAnswer = answer.numericAnswer
+                    )
+                }.orEmpty()
+                val current = _uiState.value
+                if (current.selectedStudentTaskId == taskId) {
+                    _uiState.value = current.copy(
+                        submissionHistory = history,
+                        isHistoryLoading = false,
+                        isHistoryReady = true,
+                        detailErrorMessage = null,
+                        answerDrafts = if (activeAttempt != null) drafts else current.answerDrafts,
+                        textResponse = activeAttempt?.textResponse ?: current.textResponse,
+                        attachmentIds = activeAttempt?.attachmentIds ?: current.attachmentIds
+                    )
+                }
+            },
+            onFailure = { error ->
+                val current = _uiState.value
+                if (current.selectedStudentTaskId == taskId) {
+                    _uiState.value = current.copy(
+                        isHistoryLoading = false,
+                        isHistoryReady = false,
+                        detailErrorMessage = error.message
+                            ?: "Unable to restore your saved answers. Retry before continuing."
+                    )
+                }
             }
-            val drafts = activeAttempt?.answers?.associate { answer ->
-                answer.questionId to TaskAnswerDraft(
-                    selectedOptionIds = answer.selectedOptionIds,
-                    textAnswer = answer.textAnswer,
-                    numericAnswer = answer.numericAnswer
-                )
-            }.orEmpty()
-            val current = _uiState.value
-            if (current.selectedStudentTaskId == taskId) {
-                _uiState.value = current.copy(
-                    submissionHistory = history,
-                    answerDrafts = if (activeAttempt != null) drafts else current.answerDrafts,
-                    textResponse = activeAttempt?.textResponse ?: current.textResponse,
-                    attachmentIds = activeAttempt?.attachmentIds ?: current.attachmentIds
-                )
-            }
-        }
+        )
     }
 
     companion object {
