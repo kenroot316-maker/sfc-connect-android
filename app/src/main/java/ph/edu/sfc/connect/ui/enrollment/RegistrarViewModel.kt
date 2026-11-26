@@ -22,11 +22,14 @@ data class RegistrarUiState(
     val sf1: Sf1Report? = null,
     val sectionIdInput: String = "",
     val activeTab: String = "directory",
-    val sections: List<ph.edu.sfc.connect.domain.model.AcademicSection> = emptyList()
+    val sections: List<ph.edu.sfc.connect.domain.model.AcademicSection> = emptyList(),
+    val writeBusy: Boolean = false,
+    val writeMessage: String? = null
 )
 
 class RegistrarViewModel(private val repository: EnrollmentRepository?, private val academicRepository: AcademicDataRepository?, private val role: String) : ViewModel() {
     private val allowed = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
+    private val canWrite = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")
     private val _state = MutableStateFlow(RegistrarUiState())
     val state: StateFlow<RegistrarUiState> = _state.asStateFlow()
 
@@ -80,4 +83,28 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
         }
     }
     fun closeSf1() { _state.value = _state.value.copy(sf1 = null) }
+
+    fun enrollCandidate(studentId: String, sectionId: String) {
+        if (!canWrite) { _state.value = _state.value.copy(error = "Only Registrar and campus/network administrators can enroll learners."); return }
+        val source = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(writeBusy = true, writeMessage = null, error = null)
+            val result = source.createEnrollment(studentId, sectionId)
+            _state.value = _state.value.copy(writeBusy = false, writeMessage = result.getOrNull()?.let { "Enrollment created for ${it.learnerName}." }, error = result.exceptionOrNull()?.message)
+            if (result.isSuccess) refresh()
+        }
+    }
+
+    fun changeEnrollmentStatus(enrollmentId: String, status: String) {
+        if (!canWrite) { _state.value = _state.value.copy(error = "Your role cannot change enrollment status."); return }
+        val source = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(writeBusy = true, writeMessage = null, error = null)
+            val result = source.updateEnrollment(enrollmentId, status = status, note = "Updated through SFC Connect registrar workspace")
+            _state.value = _state.value.copy(writeBusy = false, writeMessage = result.getOrNull()?.let { "Enrollment status updated to ${it.status}." }, error = result.exceptionOrNull()?.message)
+            if (result.isSuccess) refresh()
+        }
+    }
+
+    fun canWriteRecords(): Boolean = canWrite
 }
