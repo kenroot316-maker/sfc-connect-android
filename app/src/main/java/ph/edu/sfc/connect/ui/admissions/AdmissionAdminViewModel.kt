@@ -301,6 +301,7 @@ class AdmissionAdminViewModel(
                     _uiState.value = _uiState.value.copy(
                         isMutationBusy = false,
                         rotatedCampusCode = rotation.admissionCode,
+                        windows = _uiState.value.windows.map { it.copy(campusCode = rotation.admissionCode) },
                         mutationMessage = "The previous admission code has been retired. Share the new code with families."
                     )
                 },
