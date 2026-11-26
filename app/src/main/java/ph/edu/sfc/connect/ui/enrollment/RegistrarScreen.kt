@@ -307,7 +307,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LearnerProfileContent
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.Sf1Content(report: Sf1Report) {
+private fun androidx.compose.foundation.layout.ColumnScope.Sf1Content(report: Sf1Report, onExport: () -> Unit, exporting: Boolean) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Button(onClick = onExport, enabled = !exporting, colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown), modifier = Modifier.fillMaxWidth()) {
