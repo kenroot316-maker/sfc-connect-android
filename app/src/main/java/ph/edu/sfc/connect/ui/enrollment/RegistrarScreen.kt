@@ -21,7 +21,7 @@ private val RegistrarGold = Color(0xFFB68D4E)
 @Composable
 fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel) { viewModel.refresh() }
+    LaunchedEffect(viewModel) { viewModel.refresh(); viewModel.loadSections() }
     Surface(Modifier.fillMaxSize(), color = RegistrarIvory) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -113,9 +113,23 @@ private fun androidx.compose.foundation.layout.ColumnScope.LearnerProfileContent
         item { ProfileCard("GRADE SNAPSHOT", listOf(profile.grades ?: "No grades payload available")) }
         item { ProfileCard("FINANCE SNAPSHOT", listOf(profile.finance ?: "No finance payload available")) }
         item {
-            Text("DepEd SF1 is loaded by section ID. The register includes personal and guardian information; use only for authorized school reporting.", color = RegistrarBrown.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(value = viewModel.state.value.sectionIdInput, onValueChange = viewModel::updateSectionId, modifier = Modifier.fillMaxWidth(), label = { Text("Section ID for SF1") }, singleLine = true)
-            Button(onClick = viewModel::loadSf1, colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown)) { Text("Load SF1 register") }
+            Text("DepEd SF1 is generated from the selected campus section. The register includes personal and guardian information; use only for authorized school reporting.", color = RegistrarBrown.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
+            var sectionMenu by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { sectionMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    val selected = viewModel.state.value.sections.firstOrNull { it.id == viewModel.state.value.sectionIdInput }
+                    Text(selected?.let { "${it.levelType} • ${it.gradeLevel} • ${it.name}" } ?: "Choose a section", color = RegistrarBrown)
+                }
+                DropdownMenu(expanded = sectionMenu, onDismissRequest = { sectionMenu = false }) {
+                    viewModel.state.value.sections.forEach { section ->
+                        DropdownMenuItem(
+                            text = { Text("${section.levelType} • ${section.gradeLevel} • ${section.name}") },
+                            onClick = { viewModel.updateSectionId(section.id); sectionMenu = false }
+                        )
+                    }
+                }
+            }
+            Button(onClick = viewModel::loadSf1, enabled = viewModel.state.value.sectionIdInput.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = RegistrarBrown)) { Text("Load SF1 register") }
         }
     }
 }
