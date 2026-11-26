@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -72,124 +75,135 @@ fun AdminUsersScreen(
     }
 
     Surface(Modifier.fillMaxSize(), color = UsersIvory) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            OutlinedButton(onClick = onBack) { Text("Back", color = UsersBrown) }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("SCHOOL ADMINISTRATION", color = UsersMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("User accounts", color = UsersBrown, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text(
-                    when (actorRole) {
-                        "SUPER_ADMIN" -> "Network-wide account directory and access control."
-                        "HR_OFFICER" -> "Read the account directory and issue permitted password resets."
-                        else -> "Manage accounts assigned to your campus."
-                    },
-                    color = UsersLight,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
+            item {
+                OutlinedButton(onClick = onBack) { Text("Back", color = UsersBrown) }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("SCHOOL ADMINISTRATION", color = UsersMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text("User accounts", color = UsersBrown, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        when (actorRole) {
+                            "SUPER_ADMIN" -> "Network-wide account directory and access control."
+                            "HR_OFFICER" -> "Read the account directory and issue permitted password resets."
+                            else -> "Manage accounts assigned to your campus."
+                        },
+                        color = UsersLight,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                }
             }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = viewModel::updateQuery,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Search name or email") },
-                        singleLine = true
-                    )
-                    AdminPicker(
-                        label = "Role filter",
-                        value = state.roleFilter.ifBlank { "All roles" },
-                        options = listOf("" to "All roles") + ALL_ROLES.map { it to it.replace('_', ' ') },
-                        onSelected = viewModel::updateRoleFilter
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(
-                            selected = state.activeFilter == "ALL",
-                            onClick = { viewModel.updateActiveFilter("ALL") },
-                            label = { Text("All") }
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = state.query,
+                            onValueChange = viewModel::updateQuery,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search name or email") },
+                            singleLine = true
                         )
-                        FilterChip(
-                            selected = state.activeFilter == "ACTIVE",
-                            onClick = { viewModel.updateActiveFilter("ACTIVE") },
-                            label = { Text("Active") }
+                        AdminPicker(
+                            label = "Role filter",
+                            value = state.roleFilter.ifBlank { "All roles" },
+                            options = listOf("" to "All roles") + ALL_ROLES.map { it to it.replace('_', ' ') },
+                            onSelected = viewModel::updateRoleFilter
                         )
-                        FilterChip(
-                            selected = state.activeFilter == "INACTIVE",
-                            onClick = { viewModel.updateActiveFilter("INACTIVE") },
-                            label = { Text("Inactive") }
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Button(onClick = viewModel::search, enabled = !state.isLoading) {
-                            Text("Search")
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = state.activeFilter == "ALL",
+                                onClick = { viewModel.updateActiveFilter("ALL") },
+                                label = { Text("All") }
+                            )
+                            FilterChip(
+                                selected = state.activeFilter == "ACTIVE",
+                                onClick = { viewModel.updateActiveFilter("ACTIVE") },
+                                label = { Text("Active") }
+                            )
+                            FilterChip(
+                                selected = state.activeFilter == "INACTIVE",
+                                onClick = { viewModel.updateActiveFilter("INACTIVE") },
+                                label = { Text("Inactive") }
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Button(onClick = viewModel::search, enabled = !state.isLoading) {
+                                Text("Search")
+                            }
                         }
                     }
                 }
             }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Directory", color = UsersBrown, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("${state.users.size} account(s) in this result", color = UsersMuted, fontSize = 11.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    TextButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
-                        Text("Refresh", color = UsersBrown)
-                    }
-                    if (viewModel.canCreateOrUpdate) {
-                        Button(
-                            onClick = { showCreate = true },
-                            enabled = state.isConfigured && !state.isLoading,
-                            colors = ButtonDefaults.buttonColors(containerColor = UsersBrown)
-                        ) { Text("Add user") }
-                    }
-                }
-            }
-
-            state.errorMessage?.let {
-                Surface(
+            item {
+                Row(
                     Modifier.fillMaxWidth(),
-                    color = Color(0xFFFFEEE9),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(it, Modifier.padding(12.dp), color = UsersDanger, fontSize = 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Directory", color = UsersBrown, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("${state.users.size} account(s) in this result", color = UsersMuted, fontSize = 11.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        TextButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
+                            Text("Refresh", color = UsersBrown)
+                        }
+                        if (viewModel.canCreateOrUpdate) {
+                            Button(
+                                onClick = { showCreate = true },
+                                enabled = state.isConfigured && !state.isLoading,
+                                colors = ButtonDefaults.buttonColors(containerColor = UsersBrown)
+                            ) { Text("Add user") }
+                        }
+                    }
                 }
             }
-            state.actionMessage?.let {
-                Surface(
-                    Modifier.fillMaxWidth(),
-                    color = Color(0xFFE9F1E8),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-                ) {
-                    Text(it, Modifier.padding(12.dp), color = Color(0xFF315B39), fontSize = 12.sp)
+            state.errorMessage?.let { message ->
+                item {
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        color = Color(0xFFFFEEE9),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                    ) {
+                        Text(message, Modifier.padding(12.dp), color = UsersDanger, fontSize = 12.sp)
+                    }
                 }
             }
-
+            state.actionMessage?.let { message ->
+                item {
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        color = Color(0xFFE9F1E8),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                    ) {
+                        Text(message, Modifier.padding(12.dp), color = Color(0xFF315B39), fontSize = 12.sp)
+                    }
+                }
+            }
             if (state.isLoading && state.users.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = UsersGold)
+                item {
+                    Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = UsersGold)
+                    }
                 }
             } else if (state.users.isEmpty()) {
-                Surface(Modifier.fillMaxWidth(), color = Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(15.dp)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("No accounts found", color = UsersBrown, fontWeight = FontWeight.Bold)
-                        Text("Try a different search or filter. The directory does not create sample accounts.", color = UsersMuted, fontSize = 12.sp)
+                item {
+                    Surface(Modifier.fillMaxWidth(), color = Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(15.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("No accounts found", color = UsersBrown, fontWeight = FontWeight.Bold)
+                            Text("Try a different search or filter. The directory does not create sample accounts.", color = UsersMuted, fontSize = 12.sp)
+                        }
                     }
                 }
             } else {
-                state.users.forEach { user ->
+                items(state.users, key = { it.id }) { user ->
                     AdminUserCard(
                         user = user,
                         isCurrentUser = user.id == currentUserId,
@@ -202,12 +216,14 @@ fun AdminUsersScreen(
                     )
                 }
             }
-            Text(
-                "Account changes are audited by the school service. Campus boundaries, allowed roles, self-protection and password rules are enforced again by the API.",
-                color = UsersMuted,
-                fontSize = 11.sp,
-                lineHeight = 16.sp
-            )
+            item {
+                Text(
+                    "Account changes are audited by the school service. Campus boundaries, allowed roles, self-protection and password rules are enforced again by the API.",
+                    color = UsersMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+            }
         }
     }
 
@@ -341,8 +357,8 @@ private fun AdminCreateUserDialog(
 ) {
     var email by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf(assignableRoles.firstOrNull() ?: "STUDENT") }
-    var campusId by remember { mutableStateOf(campuses.firstOrNull()?.id.orEmpty()) }
+    var role by remember { mutableStateOf(if ("STUDENT" in assignableRoles) "STUDENT" else assignableRoles.firstOrNull() ?: "STUDENT") }
+    var campusId by remember { mutableStateOf("") }
     val networkRole = role in NETWORK_ROLES
     AlertDialog(
         onDismissRequest = onDismiss,
