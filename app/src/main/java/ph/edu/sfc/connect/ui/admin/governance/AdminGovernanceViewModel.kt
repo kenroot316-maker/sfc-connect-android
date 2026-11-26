@@ -147,8 +147,8 @@ class AdminGovernanceViewModel(
                 onSuccess = { updated ->
                     _uiState.value = _uiState.value.copy(
                         isUpdatingCampus = false,
-                        selectedCampus = updated,
-                        campuses = _uiState.value.campuses.map { if (it.id == updated.id) updated else it },
+                        selectedCampus = updated.copy(counts = selected.counts),
+                        campuses = _uiState.value.campuses.map { if (it.id == updated.id) updated.copy(counts = it.counts) else it },
                         actionMessage = "Campus settings saved. The school service recorded the change in its audit trail.",
                         errorMessage = null
                     )
