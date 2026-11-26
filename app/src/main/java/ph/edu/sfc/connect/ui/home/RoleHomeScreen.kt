@@ -352,7 +352,7 @@ fun RoleHomeScreen(
         NetworkViewModel(repository = repositories?.network)
     }
     val registrarViewModel = remember(user.userId, user.role, user.isOfflineSession) {
-        RegistrarViewModel(repository = repositories?.enrollment, role = user.role)
+        RegistrarViewModel(repository = repositories?.enrollment, academicRepository = repositories?.academic, role = user.role)
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
