@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Assessment
@@ -97,6 +98,8 @@ import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
 import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
+import ph.edu.sfc.connect.ui.finance.FinanceScreen
+import ph.edu.sfc.connect.ui.finance.FinanceViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -120,6 +123,7 @@ private object AppDestination {
     const val Attendance = "attendance"
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
+    const val Finance = "finance"
 }
 
 private data class ServiceItem(
@@ -201,6 +205,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
             // This also gives non-manager election officers a way into their
             // assigned election without granting campus-wide management rights.
             add(ServiceItem("Assigned election duties", "Manage elections where the commission appointed your account", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
+        }
+        if (user.role in setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
+            add(ServiceItem("Finance office", "Read campus collections and receivables", AppDestination.Finance, Icons.Outlined.AccountBalance))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
@@ -305,6 +312,9 @@ fun RoleHomeScreen(
             parentRepository = repositories?.parent,
             role = user.role
         )
+    }
+    val financeViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        FinanceViewModel(repository = repositories?.finance)
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
@@ -428,6 +438,9 @@ fun RoleHomeScreen(
                     viewModel = gradebookViewModel,
                     onBack = { navController.popBackStack() }
                 )
+            }
+            composable(AppDestination.Finance) {
+                FinanceScreen(financeViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Excuses) {
                 ExcusesScreen(

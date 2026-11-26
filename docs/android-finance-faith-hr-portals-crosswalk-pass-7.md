@@ -1,6 +1,7 @@
 # Finance, Faith, HR, Communication and Portal Crosswalk — Pass 7
 
-**Inspection date:** 2026-11-26  
+**Inspection date:** 2026-11-26
+**Update:** Finance mobile integration now exists on `feat/android-finance-readonly-workspace`; this document supersedes its earlier statement that no Finance API or workspace exists.  
 **Web source:** kenroot316-maker/i-learn main controllers and permission matrix  
 **Android source:** feat/live-school-api-premium-brown-ui API, repository, ViewModel and navigation files  
 **Scope:** Static source inspection only. No QA transactions, production operations, APK installation or data mutation was performed.
@@ -15,13 +16,13 @@ The portal controller separately exposes student/parent self-service payment cre
 
 ### Android implementation
 
-- No Finance API, Finance repository, ViewModel, navigation destination or Compose screen is present in the inspected Android PR branch.
-- The Student Portal API only declares GET profile, schedule, grades, attendance and finance.
-- The student finance UI is a read-only statement/balance projection. It does not initiate, confirm or track a payment transaction.
-- The Parent Portal API only declares GET children and GET child detail. It does not declare parent payment operations.
-- There is no Accounting role workspace or cashier flow.
+- Android now declares authenticated read-only GET contracts for `/v1/finance/overview`, `/students/:studentId/statement`, `/reports/collections`, and `/reports/aging`.
+- `FinanceRepositoryImpl` maps the web response models, obtains the encrypted session token, passes campus context, and locally limits finance reports to ACCOUNTING, SUPER_ADMIN and CAMPUS_ADMIN. Student statements are allowed for STUDENT/PARENT, with the server's own-student/linked-guardian authorization remaining authoritative.
+- A Finance Office Compose screen is wired into role navigation for ACCOUNTING, SUPER_ADMIN and CAMPUS_ADMIN. It shows daily/monthly collections, receivables and pending confirmations with loading, retry and empty states.
+- Finance UI now has Overview, Collections and Receivables tabs. Collections displays confirmed receipt rows and totals; Receivables displays aging buckets and outstanding assessments. Statement data is available at repository level but still needs a dedicated student/guardian screen.
+- Payment recording, confirmation, refund, void, fee-item changes and assessment creation remain intentionally unavailable in the first mobile slice.
 
-**Parity:** Finance office is absent. Student finance is read-only. Student/parent self-service payment writes are absent. No live payment integration or test transaction should be introduced until a payment provider, receipt contract, duplicate prevention, and isolated QA procedure are explicitly validated.
+**Parity:** Finance overview, collections and aging reports are wired to the live API contract, subject to CI and physical-device verification. Student statement data is implemented at repository level but still needs a dedicated screen and access-flow tests. Finance ViewModel unavailable-service and tab-state tests have been added. No payment mutation or live test transaction has been performed.
 
 ## 2. Faith Formation
 
