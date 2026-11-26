@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import ph.edu.sfc.connect.domain.model.*
 import ph.edu.sfc.connect.domain.repository.EnrollmentRepository
 import ph.edu.sfc.connect.domain.repository.AcademicDataRepository
@@ -39,22 +38,27 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
     private val _state = MutableStateFlow(RegistrarUiState())
     val state: StateFlow<RegistrarUiState> = _state.asStateFlow()
 
-    private suspend fun ensureActiveAcademicYearId(): String? = academicYearMutex.withLock {
-        _state.value.activeAcademicYearId?.takeIf(String::isNotBlank)?.let { return@withLock it }
-        val source = academicRepository ?: return@withLock null
-        val result = source.academicYears()
-        val years = result.getOrDefault(emptyList())
-        val active = years.firstOrNull { it.isActive } ?: years.firstOrNull()
-        if (active == null) {
-            _state.value = _state.value.copy(
-                activeAcademicYearId = null,
-                activeAcademicYearCode = null,
-                error = result.exceptionOrNull()?.message ?: "No academic year is configured for this campus."
-            )
-            return@withLock null
+    private suspend fun ensureActiveAcademicYearId(): String? {
+        academicYearMutex.lock()
+        try {
+            _state.value.activeAcademicYearId?.takeIf(String::isNotBlank)?.let { return it }
+            val source = academicRepository ?: return null
+            val result = source.academicYears()
+            val years = result.getOrDefault(emptyList())
+            val active = years.firstOrNull { it.isActive } ?: years.firstOrNull()
+            if (active == null) {
+                _state.value = _state.value.copy(
+                    activeAcademicYearId = null,
+                    activeAcademicYearCode = null,
+                    error = result.exceptionOrNull()?.message ?: "No academic year is configured for this campus."
+                )
+                return null
+            }
+            _state.value = _state.value.copy(activeAcademicYearId = active.id, activeAcademicYearCode = active.code)
+            return active.id
+        } finally {
+            academicYearMutex.unlock()
         }
-        _state.value = _state.value.copy(activeAcademicYearId = active.id, activeAcademicYearCode = active.code)
-        active.id
     }
 
     fun refresh() {
