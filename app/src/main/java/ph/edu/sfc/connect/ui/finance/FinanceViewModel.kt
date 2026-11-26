@@ -62,7 +62,13 @@ class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel()
     }
 
     fun clearCollectionFilters() {
-        _state.value = _state.value.copy(collectionDay = "", orFrom = "", orTo = "", error = null)
+        _state.value = _state.value.copy(
+            collectionDay = "",
+            orFrom = "",
+            orTo = "",
+            collections = null,
+            error = null
+        )
         loadCollections()
     }
 
@@ -73,6 +79,7 @@ class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel()
             _state.value = current.copy(error = "Enter a valid collection date in YYYY-MM-DD format.")
             return
         }
+        _state.value = current.copy(collections = null, error = null)
         loadCollections()
     }
 
