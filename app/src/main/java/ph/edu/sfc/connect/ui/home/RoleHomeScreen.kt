@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.FactCheck
@@ -85,6 +86,8 @@ import ph.edu.sfc.connect.ui.parent.ParentWorkspaceScreen
 import ph.edu.sfc.connect.ui.parent.ParentWorkspaceViewModel
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceScreen
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceViewModel
+import ph.edu.sfc.connect.ui.tasks.TasksScreen
+import ph.edu.sfc.connect.ui.tasks.TasksViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -104,6 +107,7 @@ private object AppDestination {
     const val Elections = "elections"
     const val ElectionAdmin = "election-admin"
     const val AdmissionsAdmin = "admissions-admin"
+    const val Tasks = "tasks"
 }
 
 private data class ServiceItem(
@@ -141,6 +145,10 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
             )
             HomeDestination.ADMINISTRATION -> Unit
             HomeDestination.ACCESS_PENDING -> Unit
+        }
+
+        if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY)) {
+            add(ServiceItem("Assignments & tasks", "View coursework, quizzes and due dates", AppDestination.Tasks, Icons.Outlined.Assignment))
         }
 
         if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY, HomeDestination.PARENT)) {
@@ -226,6 +234,9 @@ fun RoleHomeScreen(
             offlineStore = offlineStore,
             cacheNamespace = "account:${user.userId}:academic-catalogue"
         )
+    }
+    val tasksViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        TasksViewModel(repository = repositories?.tasks, role = user.role)
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
@@ -334,6 +345,9 @@ fun RoleHomeScreen(
             }
             composable(AppDestination.AdmissionsAdmin) {
                 AdmissionAdminScreen(admissionAdminViewModel) { navController.popBackStack() }
+            }
+            composable(AppDestination.Tasks) {
+                TasksScreen(viewModel = tasksViewModel, role = user.role)
             }
         }
     }
