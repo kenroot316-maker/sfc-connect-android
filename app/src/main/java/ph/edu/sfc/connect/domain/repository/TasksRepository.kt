@@ -8,6 +8,8 @@ import ph.edu.sfc.connect.data.remote.tasks.GradeTaskSubmissionResultDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskActionResultDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskAuthorDetailDto
+import ph.edu.sfc.connect.data.remote.tasks.UpdateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTasksDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskStartResultDto
