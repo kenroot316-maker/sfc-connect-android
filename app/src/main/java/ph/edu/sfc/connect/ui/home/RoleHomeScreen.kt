@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.FactCheck
@@ -90,6 +91,8 @@ import ph.edu.sfc.connect.ui.tasks.TasksScreen
 import ph.edu.sfc.connect.ui.tasks.TasksViewModel
 import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceScreen
 import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceViewModel
+import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
+import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -111,6 +114,7 @@ private object AppDestination {
     const val AdmissionsAdmin = "admissions-admin"
     const val Tasks = "tasks"
     const val Attendance = "attendance"
+    const val Gradebook = "gradebook"
 }
 
 private data class ServiceItem(
@@ -155,6 +159,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (destination == HomeDestination.FACULTY) {
             add(ServiceItem("Class attendance", "Open rosters and record daily roll call", AppDestination.Attendance, Icons.Outlined.FactCheck))
+        }
+        if (user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
+            add(ServiceItem("Gradebook", "School grading, class records and finalization", AppDestination.Gradebook, Icons.Outlined.Assessment))
         }
 
         if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY, HomeDestination.PARENT)) {
@@ -248,6 +255,13 @@ fun RoleHomeScreen(
         FacultyAttendanceViewModel(
             academicRepository = repositories?.academic,
             attendanceRepository = repositories?.attendance,
+            role = user.role
+        )
+    }
+    val gradebookViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        FacultyGradebookViewModel(
+            academicRepository = repositories?.academic,
+            gradingRepository = repositories?.grading,
             role = user.role
         )
     }
@@ -365,6 +379,12 @@ fun RoleHomeScreen(
             composable(AppDestination.Attendance) {
                 FacultyAttendanceScreen(
                     viewModel = attendanceViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(AppDestination.Gradebook) {
+                FacultyGradebookScreen(
+                    viewModel = gradebookViewModel,
                     onBack = { navController.popBackStack() }
                 )
             }
