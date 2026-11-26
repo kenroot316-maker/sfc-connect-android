@@ -1329,11 +1329,14 @@ private fun FacultyTaskGradingQueueScreen(
                                             val selectedLabels = question.options
                                                 .filter { it.id in answer?.selectedOptionIds.orEmpty() }
                                                 .joinToString { it.label }
+                                            val textAnswer = answer?.textAnswer
+                                            val numericAnswer = answer?.numericAnswer
+                                            val fileCount = answer?.fileAssetIds?.size ?: 0
                                             val response = when {
                                                 !selectedLabels.isNullOrBlank() -> selectedLabels
-                                                !answer?.textAnswer.isNullOrBlank() -> answer?.textAnswer.orEmpty()
-                                                answer?.numericAnswer != null -> answer.numericAnswer.toString()
-                                                answer?.fileAssetIds?.isNotEmpty() == true -> "${answer.fileAssetIds.size} file attachment(s)"
+                                                !textAnswer.isNullOrBlank() -> textAnswer
+                                                numericAnswer != null -> numericAnswer.toString()
+                                                fileCount > 0 -> "$fileCount file attachment(s)"
                                                 else -> "No answer recorded"
                                             }
                                             Text(response, color = TaskMuted, fontSize = 12.sp, lineHeight = 17.sp)
