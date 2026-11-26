@@ -35,3 +35,9 @@ data class Sf1LearnerRow(
     val birthDate: String?, val age: Int?, val address: String?,
     val guardian: String?, val guardianRelationship: String?, val guardianContact: String?
 )
+
+data class BatchEnrollmentResult(
+    val sectionName: String,
+    val createdCount: Int,
+    val skipped: List<String>
+)
