@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,10 +21,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -40,6 +45,7 @@ private val ElectionGold = Color(0xFFB68D4E)
 @Composable
 fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
+    var showVoteConfirmation by rememberSaveable(state.ballot?.id) { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(Unit) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = ElectionIvory) {
@@ -110,8 +116,12 @@ fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
                 }
                 if (ballot.open && !ballot.hasVoted && state.receipt == null) {
                     Text("Review your choices before submitting. A submitted ballot cannot be changed.", color = ElectionMuted, fontSize = 12.sp)
-                    Button(onClick = { viewModel.submitVote() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Submit my ballot")
+                    Button(
+                        onClick = { showVoteConfirmation = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.loading && ballot.open && !ballot.hasVoted && state.receipt == null
+                    ) {
+                        Text("Review and submit")
                     }
                 }
                 if (ballot.hasVoted) {
@@ -125,6 +135,54 @@ fun ElectionsScreen(viewModel: ElectionsViewModel, onBack: () -> Unit) {
                             Text("${selection.position}: ${if (selection.abstained) "Abstained" else selection.candidates.joinToString()}", color = ElectionMuted)
                         }
                     }
+                }
+
+                if (showVoteConfirmation) {
+                    val selectedCount = ballot.positions.sumOf { position ->
+                        state.selections[position.id].orEmpty().size
+                    }
+                    val abstentionCount = ballot.positions.count { position ->
+                        state.selections[position.id].orEmpty().isEmpty()
+                    }
+                    AlertDialog(
+                        onDismissRequest = { if (!state.loading) showVoteConfirmation = false },
+                        title = { Text("Submit your ballot?", color = ElectionBrown, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "You selected $selectedCount candidate(s) across ${ballot.positions.size} position(s).",
+                                    color = ElectionBrown
+                                )
+                                Text(
+                                    "$abstentionCount position(s) will be recorded as blank/abstained.",
+                                    color = ElectionMuted,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    "Once the school server accepts this ballot, it cannot be changed. Your private receipt will be shown once; save it securely.",
+                                    color = ElectionMuted,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showVoteConfirmation = false
+                                    viewModel.submitVote()
+                                },
+                                enabled = !state.loading
+                            ) { Text(if (state.loading) "Submitting…" else "Confirm vote", color = ElectionBrown, fontWeight = FontWeight.Bold) }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = { showVoteConfirmation = false },
+                                enabled = !state.loading
+                            ) { Text("Review choices", color = ElectionMuted) }
+                        },
+                        containerColor = Color.White
+                    )
                 }
             }
             Spacer(Modifier.height(10.dp))
