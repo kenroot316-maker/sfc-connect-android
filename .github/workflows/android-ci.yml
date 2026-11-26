@@ -1,8 +1,8 @@
 name: Android CI
 
 on:
+  # Run validation for stacked feature PRs as well as PRs targeting main.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -70,13 +70,13 @@ jobs:
         shell: cmd
         run: gradle --version
 
-      - name: Run unit tests
+      - name: Run unit tests and assemble both APKs in one Gradle invocation
         shell: cmd
-        run: gradle --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest
+        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug
 
-      - name: Assemble debug APK
+      - name: Verify APK installability metadata and signatures
         shell: cmd
-        run: gradle --stacktrace :app:assembleQaDebug :app:assembleLiveDebug
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-apk-installability.ps1"
 
       - name: Upload isolated QA APK
         id: upload_qa

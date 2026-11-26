@@ -43,7 +43,8 @@ data class AnnouncementDto(
     val pinned: Boolean,
     val publishedAt: String,
     val authorName: String,
-    val scope: String
+    val scope: String,
+    val suspensionDate: String? = null
 ) {
     fun toDomain() = Announcement(
         id = id,
@@ -53,6 +54,7 @@ data class AnnouncementDto(
         pinned = pinned,
         publishedAt = publishedAt,
         authorName = authorName,
-        scope = scope
+        scope = scope,
+        suspensionDate = suspensionDate
     )
 }

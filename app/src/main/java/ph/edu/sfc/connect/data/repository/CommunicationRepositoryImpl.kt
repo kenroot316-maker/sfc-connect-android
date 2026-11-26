@@ -59,6 +59,14 @@ class CommunicationRepositoryImpl(
             ).checked { rows -> rows.map { it.toDomain() } }
         }
 
+    override suspend fun activeSuspension(): Result<Announcement?> =
+        withToken { bearer ->
+            api.activeSuspension(
+                bearerToken = bearer,
+                campusId = campusId
+            ).checkedNullable { row -> row?.toDomain() }
+        }
+
     private suspend fun <T> withCampusAndToken(
         block: suspend (String, String) -> Result<T>
     ): Result<T> {
@@ -77,6 +85,18 @@ class CommunicationRepositoryImpl(
         } catch (_: Exception) {
             Result.failure(CommunicationFailure.Unexpected)
         }
+    }
+
+    private fun <T, R> Response<T>.checkedNullable(map: (T?) -> R): Result<R> {
+        if (!isSuccessful) return Result.failure(when (code()) {
+            401 -> CommunicationFailure.SessionExpired
+            403 -> CommunicationFailure.Forbidden
+            429 -> CommunicationFailure.TooManyRequests
+            in 500..599 -> CommunicationFailure.ServiceUnavailable
+            else -> CommunicationFailure.RequestRejected
+        })
+        // A successful JSON null is the contract for "no active suspension".
+        return Result.success(map(body()))
     }
 
     private fun <T, R> Response<T>.checked(map: (T) -> R): Result<R> {

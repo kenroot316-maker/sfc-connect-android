@@ -16,6 +16,7 @@ data class CommunicationUiState(
     val isLoading: Boolean = false,
     val notifications: List<NotificationItem> = emptyList(),
     val announcements: List<Announcement> = emptyList(),
+    val activeSuspension: Announcement? = null,
     val unreadCount: Int = 0,
     val errorMessage: String? = null,
     val isConfigured: Boolean = false,
@@ -26,7 +27,8 @@ data class CommunicationUiState(
 private data class CommunicationCacheSnapshot(
     val notifications: List<NotificationItem>,
     val announcements: List<Announcement>,
-    val unreadCount: Int
+    val unreadCount: Int,
+    val activeSuspension: Announcement? = null
 )
 
 /** Loads the signed-in user's inbox and role-filtered announcement feed. */
@@ -56,6 +58,7 @@ class CommunicationViewModel(
         _uiState.value = _uiState.value.copy(
             notifications = snapshot.notifications.orEmpty(),
             announcements = snapshot.announcements.orEmpty(),
+            activeSuspension = snapshot.activeSuspension,
             unreadCount = snapshot.unreadCount,
             isCached = true,
             lastSyncedAtMillis = saved.savedAtMillis
@@ -71,7 +74,7 @@ class CommunicationViewModel(
         val source = repository
         if (source == null) {
             val current = _uiState.value
-            val hasData = current.notifications.isNotEmpty() || current.announcements.isNotEmpty()
+            val hasData = current.notifications.isNotEmpty() || current.announcements.isNotEmpty() || current.activeSuspension != null
             _uiState.value = current.copy(
                 isLoading = false,
                 isConfigured = false,
@@ -90,24 +93,27 @@ class CommunicationViewModel(
             val inbox = source.notifications()
             val notices = source.announcements()
             val count = source.unreadCount()
+            val suspension = source.activeSuspension()
             val failures = listOfNotNull(
                 inbox.exceptionOrNull(),
                 notices.exceptionOrNull(),
-                count.exceptionOrNull()
+                count.exceptionOrNull(),
+                suspension.exceptionOrNull()
             )
             val notifications = inbox.getOrNull()?.items ?: previous.notifications
             val announcements = notices.getOrNull() ?: previous.announcements
             val unread = count.getOrNull() ?: inbox.getOrNull()?.unreadCount ?: previous.unreadCount
-            val successCount = listOf(inbox, notices, count).count { it.isSuccess }
+            val activeSuspension = if (suspension.isSuccess) suspension.getOrNull() else previous.activeSuspension
+            val successCount = listOf(inbox, notices, count, suspension).count { it.isSuccess }
             val syncedAt = if (successCount > 0) System.currentTimeMillis() else previous.lastSyncedAtMillis
-            val hasData = notifications.isNotEmpty() || announcements.isNotEmpty()
+            val hasData = notifications.isNotEmpty() || announcements.isNotEmpty() || activeSuspension != null
 
             if (successCount > 0 && hasData) {
                 runCatching {
                     val namespace = cacheNamespace ?: return@runCatching
                     offlineStore?.write(
                         namespace,
-                        gson.toJson(CommunicationCacheSnapshot(notifications, announcements, unread))
+                        gson.toJson(CommunicationCacheSnapshot(notifications, announcements, unread, activeSuspension))
                     )
                 }
             }
@@ -117,6 +123,7 @@ class CommunicationViewModel(
                 isLoading = false,
                 notifications = notifications,
                 announcements = announcements,
+                activeSuspension = activeSuspension,
                 unreadCount = unread,
                 errorMessage = failures.firstOrNull()?.message,
                 isCached = failures.isNotEmpty() && hasData,
