@@ -328,11 +328,19 @@ data class FacultyTaskGradingAnswerDto(
 
 
 /** A teacher's grading submission request. The server remains authoritative for load ownership and score bounds. */
+data class GradeTaskAnswerInputDto(
+    val questionId: String,
+    val awardedPoints: Double,
+    val feedback: String? = null
+)
+
+/** Per-question marks and an optional overall mark are submitted together. */
 data class GradeTaskSubmissionRequestDto(
     val score: Double,
     val feedback: String? = null,
     @SerializedName("return")
-    val returnToLearner: Boolean = false
+    val returnToLearner: Boolean = false,
+    val answers: List<GradeTaskAnswerInputDto> = emptyList()
 )
 
 /** Result returned after a submission is graded. */
