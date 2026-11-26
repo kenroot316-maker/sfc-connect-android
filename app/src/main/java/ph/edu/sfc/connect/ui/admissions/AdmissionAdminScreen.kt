@@ -54,7 +54,7 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                 }
             }
             if (detail != null) {
-                AdmissionDetailContent(detail, state.isDetailLoading)
+                AdmissionDetailContent(detail, state.isDetailLoading, viewModel.canWriteActions(), state.isMutationBusy, viewModel)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = viewModel::refresh, enabled = state.isConfigured && !state.isLoading) {
@@ -63,6 +63,13 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                     OutlinedButton(onClick = { viewModel.updateStatusFilter(""); viewModel.refresh() }, enabled = state.isConfigured && !state.isLoading) {
                         Text("All statuses", color = Brown)
                     }
+                    Spacer(Modifier.weight(1f))
+                    CampusAdmissionCodeControls(
+                        canWrite = viewModel.canWriteActions(),
+                        busy = state.isMutationBusy,
+                        rotatedCode = state.rotatedCampusCode,
+                        viewModel = viewModel
+                    )
                 }
                 OutlinedTextField(
                     value = state.query,
@@ -81,7 +88,12 @@ fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit)
                 if (state.windows.isNotEmpty()) {
                     Text("INTAKE WINDOWS", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.windows, key = { it.id }) { window -> AdmissionWindowCard(window) }
+                        items(state.windows, key = { it.id }) { window ->
+                            AdmissionWindowCard(window, viewModel.canWriteActions()) {
+                                requirementsWindowId = window.id
+                                viewModel.loadRequirements(window.id)
+                            }
+                        }
                         item {
                             Spacer(Modifier.height(4.dp))
                             Text("APPLICATION QUEUE • ${state.total}", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp)
