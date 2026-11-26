@@ -258,7 +258,8 @@ fun RoleHomeScreen(
             repository = repositories?.parent,
             role = user.role,
             offlineStore = offlineStore,
-            cacheNamespace = "account:${user.userId}:parent-workspace"
+            cacheNamespace = "account:${user.userId}:parent-workspace",
+            financeRepository = repositories?.finance
         )
     }
     val studentViewModel = remember(user.userId, user.role, user.isOfflineSession) {
