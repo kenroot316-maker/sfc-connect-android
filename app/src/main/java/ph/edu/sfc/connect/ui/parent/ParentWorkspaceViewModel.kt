@@ -10,6 +10,8 @@ import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.domain.model.ParentChildDetail
 import ph.edu.sfc.connect.domain.model.ParentChildSummary
+import ph.edu.sfc.connect.domain.model.StudentFinanceStatement
+import ph.edu.sfc.connect.domain.repository.FinanceRepository
 import ph.edu.sfc.connect.domain.repository.ParentPortalRepository
 
 data class ParentWorkspaceState(
@@ -19,7 +21,9 @@ data class ParentWorkspaceState(
     val children: List<ParentChildSummary> = emptyList(),
     val selectedChild: ParentChildDetail? = null,
     val isCached: Boolean = false,
-    val lastSyncedAtMillis: Long? = null
+    val lastSyncedAtMillis: Long? = null,
+    val selectedFinanceStatement: StudentFinanceStatement? = null,
+    val financeStatementError: String? = null
 )
 
 private data class ParentCacheSnapshot(
@@ -31,7 +35,8 @@ class ParentWorkspaceViewModel(
     private val repository: ParentPortalRepository? = null,
     private val role: String,
     private val offlineStore: EncryptedOfflineStore? = null,
-    private val cacheNamespace: String? = null
+    private val cacheNamespace: String? = null,
+    private val financeRepository: FinanceRepository? = null
 ) : ViewModel() {
     private val gson = Gson()
     private val isParent = role == "PARENT"
@@ -87,7 +92,13 @@ class ParentWorkspaceViewModel(
         }
         viewModelScope.launch {
             val previous = _uiState.value
-            _uiState.value = previous.copy(isLoading = true, errorMessage = null, selectedChild = null)
+            _uiState.value = previous.copy(
+                isLoading = true,
+                errorMessage = null,
+                selectedChild = null,
+                selectedFinanceStatement = null,
+                financeStatementError = null
+            )
             val result = repo.loadChildren()
             _uiState.value = result.fold(
                 onSuccess = { children ->
@@ -119,12 +130,14 @@ class ParentWorkspaceViewModel(
     }
 
     fun openChild(childId: String) {
-        if (!isParent) return
+        if (!isParent || childId.isBlank()) return
         val repo = repository
         if (repo == null) {
             val cached = cachedDetails[childId]
             _uiState.value = _uiState.value.copy(
                 selectedChild = cached,
+                selectedFinanceStatement = null,
+                financeStatementError = null,
                 isLoading = false,
                 errorMessage = if (cached == null) {
                     "These child details have not been saved on this device. Reconnect to load them."
@@ -135,26 +148,59 @@ class ParentWorkspaceViewModel(
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, selectedChild = null)
-            val result = repo.loadChild(childId)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                errorMessage = null,
+                selectedChild = null,
+                selectedFinanceStatement = null,
+                financeStatementError = null
+            )
+
+            // childId comes from the authenticated parent's linked-child list. The I-LEARN
+            // API independently verifies the guardian relationship for every statement read.
+            val childResult = repo.loadChild(childId)
+            val detail = childResult.getOrNull()
+            if (detail == null) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    selectedChild = null,
+                    errorMessage = childResult.exceptionOrNull()?.message ?: "Unable to load this linked learner."
+                )
+                return@launch
+            }
+
+            // A detailed finance statement is an enhancement to the parent portal detail.
+            // If that endpoint is unavailable, keep the existing parent-authorized summary
+            // and payment history visible rather than hiding the entire child workspace.
+            val statementResult = financeRepository?.loadStatement(childId)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                selectedChild = result.getOrNull(),
-                errorMessage = result.exceptionOrNull()?.message
+                selectedChild = detail,
+                selectedFinanceStatement = statementResult?.getOrNull(),
+                financeStatementError = when {
+                    financeRepository == null -> "Detailed statement service is not configured. Showing the linked-child finance summary."
+                    statementResult?.isFailure == true -> statementResult.exceptionOrNull()?.message
+                        ?: "Detailed statement is temporarily unavailable. Showing the linked-child finance summary."
+                    else -> null
+                }
             )
-            result.getOrNull()?.let { detail ->
-                cachedDetails = cachedDetails + (childId to detail)
-                persistSnapshot(_uiState.value.children, cachedDetails)
-                _uiState.value = _uiState.value.copy(
-                    isCached = false,
-                    lastSyncedAtMillis = System.currentTimeMillis()
-                )
-            }
+
+            cachedDetails = cachedDetails + (childId to detail)
+            persistSnapshot(_uiState.value.children, cachedDetails)
+            _uiState.value = _uiState.value.copy(
+                isCached = false,
+                lastSyncedAtMillis = System.currentTimeMillis()
+            )
         }
     }
 
     fun backToChildren() {
-        _uiState.value = _uiState.value.copy(selectedChild = null, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            selectedChild = null,
+            selectedFinanceStatement = null,
+            financeStatementError = null,
+            errorMessage = null
+        )
     }
 
     fun clear() {
