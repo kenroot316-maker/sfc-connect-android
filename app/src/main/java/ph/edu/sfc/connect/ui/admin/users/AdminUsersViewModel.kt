@@ -20,6 +20,9 @@ data class AdminOneTimeSecret(
 data class AdminUsersUiState(
     val isConfigured: Boolean = false,
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val hasMore: Boolean = false,
+    val nextSkip: Int = 0,
     val isSaving: Boolean = false,
     val busyUserId: String? = null,
     val users: List<AdminUser> = emptyList(),
@@ -82,11 +85,15 @@ class AdminUsersViewModel(
                 "INACTIVE" -> false
                 else -> null
             }
-            val rows = source.listUsers(query, role, active)
+            val rows = source.listUsers(query, role, active, PAGE_SIZE, 0)
             val campuses = if (actorRole == "SUPER_ADMIN") source.listCampuses() else Result.success(emptyList())
+            val firstPage = rows.getOrDefault(emptyList())
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                users = rows.getOrDefault(emptyList()),
+                isLoadingMore = false,
+                users = firstPage,
+                hasMore = firstPage.size == PAGE_SIZE,
+                nextSkip = firstPage.size,
                 campuses = campuses.getOrDefault(_uiState.value.campuses),
                 errorMessage = rows.exceptionOrNull()?.message
                     ?: campuses.exceptionOrNull()?.message
@@ -108,6 +115,53 @@ class AdminUsersViewModel(
     }
 
     fun search() = refresh()
+
+    fun loadNextPage() {
+        val source = repository ?: return
+        val current = _uiState.value
+        if (!current.hasMore || current.isLoading || current.isLoadingMore) return
+        _uiState.value = current.copy(isLoadingMore = true, errorMessage = null)
+        viewModelScope.launch {
+            val active = when (current.activeFilter) {
+                "ACTIVE" -> true
+                "INACTIVE" -> false
+                else -> null
+            }
+            source.listUsers(
+                current.query.trim().takeIf(String::isNotEmpty),
+                current.roleFilter.trim().takeIf(String::isNotEmpty),
+                active,
+                PAGE_SIZE,
+                current.nextSkip
+            ).fold(
+                onSuccess = { page ->
+                    val knownIds = current.users.mapTo(mutableSetOf()) { it.id }
+                    val newRows = page.filter { it.id !in knownIds }
+                    if (page.isNotEmpty() && newRows.isEmpty()) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoadingMore = false,
+                            hasMore = false,
+                            errorMessage = "The school API returned the same page again. Update the backend pagination service before loading accounts beyond the first 300."
+                        )
+                    } else {
+                        _uiState.value = _uiState.value.copy(
+                            isLoadingMore = false,
+                            users = current.users + newRows,
+                            hasMore = page.size == PAGE_SIZE,
+                            nextSkip = current.nextSkip + page.size,
+                            errorMessage = null
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingMore = false,
+                        errorMessage = error.message ?: "Unable to load the next page of accounts."
+                    )
+                }
+            )
+        }
+    }
 
     fun createUser(email: String, name: String, role: String, campusId: String?) {
         val source = repository ?: return fail("The account service is not connected.")
@@ -232,6 +286,7 @@ class AdminUsersViewModel(
     }
 
     companion object {
+        private const val PAGE_SIZE = 300
         private val NETWORK_ROLES = setOf("SUPER_ADMIN", "HR_OFFICER")
         private val EMAIL_REGEX = Regex("^[A-Z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$", RegexOption.IGNORE_CASE)
     }
