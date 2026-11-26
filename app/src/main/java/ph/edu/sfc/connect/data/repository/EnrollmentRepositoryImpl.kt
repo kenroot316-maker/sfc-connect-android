@@ -105,7 +105,7 @@ class EnrollmentRepositoryImpl(
         current = current?.let { "${it.levelType} • ${it.gradeLevel} • ${it.sectionName} • ${it.academicYearCode}" },
         guardians = guardians.map { LearnerGuardian(it.name, it.relationship, it.phone, it.email, it.occupation) },
         history = enrollments.map { LearnerHistory(it.academicYear.code, it.section.name, "${it.section.levelType} • ${it.section.gradeLevel}", it.status, it.section.adviserName) },
-        attendance = attendance?.toString(), grades = grades?.toString(), finance = finance?.toString()
+        attendance = attendance.attendanceSummary(), grades = grades.gradesSummary(), finance = finance.financeSummary()
     )
     private fun Sf1ReportDto.toDomain() = Sf1Report(
         school.name, section.name, section.gradeLevel, section.levelType,
@@ -139,4 +139,41 @@ sealed class EnrollmentFailure(message: String) : Exception(message) {
     data object RequestRejected : EnrollmentFailure("The enrollment request was rejected.")
     data object InvalidRequest : EnrollmentFailure("A valid learner or section is required.")
     data object Unexpected : EnrollmentFailure("Unable to load registrar records right now.")
+}
+
+private fun com.google.gson.JsonObject?.attendanceSummary(): String? {
+    val summary = this?.getAsJsonObject("summary") ?: return null
+    fun value(key: String): String = summary.get(key)?.takeUnless { it.isJsonNull }?.asString ?: "0"
+    val rate = summary.get("rate")?.takeUnless { it.isJsonNull }?.asString
+    return buildString {
+        append("Month: ").append(value("month"))
+        append(" • Present: ").append(value("PRESENT"))
+        append(" • Late: ").append(value("LATE"))
+        append(" • Absent: ").append(value("ABSENT"))
+        append(" • Excused: ").append(value("EXCUSED"))
+        append(" • Records: ").append(value("total"))
+        if (!rate.isNullOrBlank()) append(" • Present rate: ").append(rate).append("%")
+    }
+}
+
+private fun com.google.gson.JsonObject?.gradesSummary(): String? {
+    val terms = this?.getAsJsonArray("terms") ?: return null
+    if (terms.size() == 0) return "No grades have been recorded."
+    val latest = terms.last().asJsonObject
+    val subjects = latest.getAsJsonArray("subjects")
+    val gwa = latest.get("gwa")?.takeUnless { it.isJsonNull }?.asString
+    return buildString {
+        append("Latest term: ").append(latest.get("code")?.asString ?: "—")
+        append(" • Subjects: ").append(subjects?.size() ?: 0)
+        if (!gwa.isNullOrBlank()) append(" • GWA: ").append(gwa)
+        append(" • Terms recorded: ").append(terms.size())
+    }
+}
+
+private fun com.google.gson.JsonObject?.financeSummary(): String? {
+    val data = this ?: return null
+    fun amount(key: String): String = data.get(key)?.takeUnless { it.isJsonNull }?.asString ?: "0.00"
+    val assessments = data.getAsJsonArray("assessments")?.size() ?: 0
+    val payments = data.getAsJsonArray("payments")?.size() ?: 0
+    return "Assessed: ₱${amount("assessmentTotal")} • Paid: ₱${amount("paid")} • Balance: ₱${amount("balance")} • Assessments: $assessments • Payments: $payments"
 }
