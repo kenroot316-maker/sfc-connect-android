@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -94,6 +95,8 @@ import ph.edu.sfc.connect.ui.tasks.TasksScreen
 import ph.edu.sfc.connect.ui.tasks.TasksViewModel
 import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceScreen
 import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceViewModel
+import ph.edu.sfc.connect.ui.attendance.StaffAttendanceScreen
+import ph.edu.sfc.connect.ui.attendance.StaffAttendanceViewModel
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
 import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
@@ -129,6 +132,7 @@ private object AppDestination {
     const val AdmissionsAdmin = "admissions-admin"
     const val Tasks = "tasks"
     const val Attendance = "attendance"
+    const val StaffAttendance = "staff-attendance"
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
     const val Finance = "finance"
@@ -191,6 +195,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (destination == HomeDestination.FACULTY) {
             add(ServiceItem("Class attendance", "Open rosters and record daily roll call", AppDestination.Attendance, Icons.Outlined.FactCheck))
+        }
+        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY", "ACCOUNTING", "FFC", "HR_OFFICER")) {
+            add(ServiceItem("Staff attendance", "Your monthly record, check-in/out and authorized campus overview", AppDestination.StaffAttendance, Icons.Outlined.Schedule))
         }
         if (user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
             add(ServiceItem("Gradebook", "School grading, class records and finalization", AppDestination.Gradebook, Icons.Outlined.Assessment))
@@ -322,6 +329,12 @@ fun RoleHomeScreen(
         FacultyAttendanceViewModel(
             academicRepository = repositories?.academic,
             attendanceRepository = repositories?.attendance,
+            role = user.role
+        )
+    }
+    val staffAttendanceViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        StaffAttendanceViewModel(
+            repository = repositories?.staffAttendance,
             role = user.role
         )
     }
@@ -468,6 +481,12 @@ fun RoleHomeScreen(
             composable(AppDestination.Attendance) {
                 FacultyAttendanceScreen(
                     viewModel = attendanceViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(AppDestination.StaffAttendance) {
+                StaffAttendanceScreen(
+                    viewModel = staffAttendanceViewModel,
                     onBack = { navController.popBackStack() }
                 )
             }
