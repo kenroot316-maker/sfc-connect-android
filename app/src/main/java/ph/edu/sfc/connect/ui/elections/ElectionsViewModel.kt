@@ -85,14 +85,19 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
                 // A network failure can happen after the server commits the ballot
                 // but before the one-time receipt reaches the device. Re-read the
                 // ballot status; never blindly retry a possibly committed vote.
+                _state.value = _state.value.copy(loading = true)
                 val reconciled = repo.ballot(ballot.id)
                 val confirmed = reconciled.getOrNull()
-                if (confirmed?.hasVoted == true) {
-                    _state.value = _state.value.copy(
-                        ballot = confirmed,
-                        error = "The school server shows that your ballot is already recorded, but the one-time receipt was not received. Do not submit again. Contact the election commission for help."
-                    )
-                }
+                val latestState = _state.value
+                _state.value = latestState.copy(
+                    loading = false,
+                    ballot = confirmed ?: latestState.ballot,
+                    error = if (confirmed?.hasVoted == true) {
+                        "The school server shows that your ballot is already recorded, but the one-time receipt was not received. Do not submit again. Contact the election commission for help."
+                    } else {
+                        latestState.error
+                    }
+                )
             }
         }
     }
