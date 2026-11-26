@@ -134,7 +134,12 @@ object ApiClientFactory {
         ).create(ExcusesApi::class.java)
 
     fun createFinanceApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): FinanceApi =
-        createValidatedRetrofit(baseUrl, httpClient).create(FinanceApi::class.java)
+        // Never transparently replay payment, refund, void or other financial writes.
+        createValidatedRetrofit(
+            baseUrl,
+            httpClient.newBuilder().retryOnConnectionFailure(false).build(),
+            GsonBuilder().serializeNulls().create()
+        ).create(FinanceApi::class.java)
 
     fun createFaithApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): FaithApi =
         createValidatedRetrofit(baseUrl, httpClient).create(FaithApi::class.java)

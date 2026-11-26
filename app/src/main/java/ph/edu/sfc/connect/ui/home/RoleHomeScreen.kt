@@ -103,6 +103,8 @@ import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
 import ph.edu.sfc.connect.ui.finance.FinanceScreen
 import ph.edu.sfc.connect.ui.finance.FinanceViewModel
+import ph.edu.sfc.connect.ui.finance.FinanceOperationsScreen
+import ph.edu.sfc.connect.ui.finance.FinanceOperationsViewModel
 import ph.edu.sfc.connect.ui.faith.FaithFormationScreen
 import ph.edu.sfc.connect.ui.faith.FaithFormationViewModel
 import ph.edu.sfc.connect.ui.audit.AuditScreen
@@ -136,6 +138,7 @@ private object AppDestination {
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
     const val Finance = "finance"
+    const val FinanceOperations = "finance-operations"
     const val FaithFormation = "faith-formation"
     const val Audit = "audit"
     const val Network = "network"
@@ -355,6 +358,9 @@ fun RoleHomeScreen(
     val financeViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FinanceViewModel(repository = repositories?.finance)
     }
+    val financeOperationsViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        FinanceOperationsViewModel(repository = repositories?.finance)
+    }
     val faithFormationViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FaithFormationViewModel(repository = repositories?.faith)
     }
@@ -497,7 +503,14 @@ fun RoleHomeScreen(
                 )
             }
             composable(AppDestination.Finance) {
-                FinanceScreen(financeViewModel) { navController.popBackStack() }
+                FinanceScreen(
+                    viewModel = financeViewModel,
+                    onBack = { navController.popBackStack() },
+                    onManage = { navController.navigate(AppDestination.FinanceOperations) }
+                )
+            }
+            composable(AppDestination.FinanceOperations) {
+                FinanceOperationsScreen(financeOperationsViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.FaithFormation) {
                 FaithFormationScreen(faithFormationViewModel) { navController.popBackStack() }

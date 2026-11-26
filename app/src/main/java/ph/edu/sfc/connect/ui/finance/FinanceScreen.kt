@@ -24,7 +24,7 @@ private val FinanceMuted = Color(0xFF806E62)
 private val FinanceGold = Color(0xFFB68D4E)
 
 @Composable
-fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
+fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit, onManage: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "PH")) }
@@ -45,6 +45,9 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 }
             }
             Text("Live, read-only campus finance information.", color = FinanceMuted, fontSize = 12.sp)
+            TextButton(onClick = onManage) {
+                Text("Manage fee items and official receipts", color = FinanceBrown, fontWeight = FontWeight.SemiBold)
+            }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
