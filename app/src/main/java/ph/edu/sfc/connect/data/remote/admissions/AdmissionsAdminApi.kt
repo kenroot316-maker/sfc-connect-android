@@ -10,7 +10,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.DELETE
 import retrofit2.http.Query
 
-/** Read-only registrar desk transport; backend RBAC/tenant middleware is authoritative. */
+/** Authenticated admissions desk transport; server RBAC, audit, and tenant middleware are authoritative. */
 interface AdmissionsAdminApi {
     @GET("v1/admissions/windows")
     suspend fun windows(
