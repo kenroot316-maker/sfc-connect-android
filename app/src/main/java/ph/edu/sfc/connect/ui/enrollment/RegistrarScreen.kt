@@ -101,7 +101,7 @@ private fun EnrollmentCard(item: EnrollmentRecord) {
 }
 
 @Composable
-private fun LearnerProfileContent(profile: LearnerProfile, viewModel: RegistrarViewModel) {
+private fun androidx.compose.foundation.layout.ColumnScope.LearnerProfileContent(profile: LearnerProfile, viewModel: RegistrarViewModel) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item { ProfileCard("IDENTITY", listOf("Name: ${profile.displayName}", "LRN: ${profile.lrn ?: "Not recorded"}", "Status: ${profile.status}", "Sex: ${profile.sex ?: "Not recorded"}", "Birth date: ${profile.birthDate ?: "Not recorded"}", "Campus: ${profile.campusName ?: "Current campus"}", "Email: ${profile.email ?: "Not recorded"}", "Phone: ${profile.phone ?: "Not recorded"}", "Address: ${profile.address ?: "Not recorded"}")) }
         item { ProfileCard("CURRENT ENROLLMENT", listOf(profile.current ?: "No current enrollment")) }
@@ -120,7 +120,7 @@ private fun LearnerProfileContent(profile: LearnerProfile, viewModel: RegistrarV
 }
 
 @Composable
-private fun Sf1Content(report: Sf1Report) {
+private fun androidx.compose.foundation.layout.ColumnScope.Sf1Content(report: Sf1Report) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { ProfileCard("SCHOOL REGISTER", listOf(report.schoolName, "${report.levelType} • ${report.gradeLevel} • ${report.sectionName}", "Academic year: ${report.academicYear}", "Adviser: ${report.adviserName ?: "Not assigned"}", "Capacity: ${report.capacity}", "Summary: ${report.male} male • ${report.female} female • ${report.total} total")) }
         items(report.rows, key = { it.number }) { row ->
