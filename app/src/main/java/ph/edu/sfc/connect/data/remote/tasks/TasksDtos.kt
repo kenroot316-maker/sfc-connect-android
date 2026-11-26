@@ -31,3 +31,145 @@ data class FacultyTaskDto(
     val excused: Int = 0, val missing: Int = 0, val toGrade: Int = 0, val submitted: Int = 0,
     val started: Int = 0, val overdue: Boolean = false
 )
+
+
+/** Learner-safe task detail. The API intentionally omits answer keys and explanations. */
+data class StudentTaskDetailDto(
+    val task: StudentTaskDetailInfoDto,
+    val submission: StudentTaskOpenAttemptDto? = null,
+    val timing: StudentTaskTimingDto? = null,
+    val excused: Boolean = false,
+    val questions: List<StudentTaskQuestionDto> = emptyList()
+)
+
+data class StudentTaskDetailInfoDto(
+    val id: String,
+    val title: String,
+    val instructions: String? = null,
+    val kind: String? = null,
+    val component: String? = null,
+    val submissionMode: String? = null,
+    val subjectCode: String? = null,
+    val subjectName: String? = null,
+    val sectionName: String? = null,
+    val maxScore: Double? = null,
+    val timeLimitMinutes: Int? = null,
+    val maxAttempts: Int = 1,
+    val allowResubmit: Boolean = false,
+    val dueAt: String? = null,
+    val closesAt: String? = null,
+    val availableFrom: String? = null,
+    val rubric: Any? = null
+)
+
+data class StudentTaskOpenAttemptDto(
+    val id: String,
+    val attempt: Int = 1,
+    val status: String? = null,
+    val startedAt: String? = null,
+    val expiresAt: String? = null,
+    val textResponse: String? = null,
+    val attachmentIds: List<String> = emptyList()
+)
+
+data class StudentTaskTimingDto(
+    val open: Boolean = false,
+    val late: Boolean = false,
+    val penaltyPercent: Int = 0,
+    val reason: String? = null
+)
+
+data class StudentTaskQuestionDto(
+    val id: String,
+    val order: Int = 0,
+    val type: String,
+    val prompt: String,
+    val points: Double = 1.0,
+    val required: Boolean = true,
+    val options: List<StudentTaskOptionDto> = emptyList(),
+    val tolerance: Double? = null
+)
+
+data class StudentTaskOptionDto(
+    val id: String,
+    val label: String,
+    val order: Int? = null
+)
+
+data class StudentTaskAnswerInputDto(
+    val questionId: String,
+    val selectedOptionIds: List<String> = emptyList(),
+    val textAnswer: String? = null,
+    val numericAnswer: Double? = null,
+    val fileAssetIds: List<String> = emptyList()
+)
+
+data class StudentTaskWorkRequestDto(
+    val answers: List<StudentTaskAnswerInputDto> = emptyList(),
+    val textResponse: String? = null,
+    val attachmentIds: List<String> = emptyList()
+)
+
+data class StudentTaskStartResultDto(
+    val submissionId: String,
+    val attempt: Int,
+    val resumed: Boolean = false
+)
+
+data class StudentTaskAutosaveResultDto(
+    val saved: Int = 0,
+    val at: String? = null
+)
+
+data class StudentTaskSubmitResultDto(
+    val submissionId: String,
+    val status: String,
+    val submittedAt: String? = null,
+    val late: Boolean = false,
+    val penaltyApplied: Int? = null,
+    val autoScore: Double? = null,
+    val score: Double? = null,
+    val pendingManualGrading: Boolean = false,
+    val autoSubmitted: Boolean = false,
+    val note: String? = null
+)
+
+data class StudentTaskSubmissionHistoryDto(
+    val task: StudentTaskHistoryInfoDto,
+    val attempts: List<StudentTaskAttemptHistoryDto> = emptyList()
+)
+
+data class StudentTaskHistoryInfoDto(
+    val id: String,
+    val title: String,
+    val maxScore: Double? = null,
+    val kind: String? = null
+)
+
+data class StudentTaskAttemptHistoryDto(
+    val id: String,
+    val attempt: Int = 1,
+    val status: String? = null,
+    val score: Double? = null,
+    val autoScore: Double? = null,
+    val maxScore: Double? = null,
+    val feedback: String? = null,
+    val isLate: Boolean = false,
+    val penaltyApplied: Int? = null,
+    val submittedAt: String? = null,
+    val gradedAt: String? = null,
+    val gradedByName: String? = null,
+    val textResponse: String? = null,
+    val attachmentIds: List<String> = emptyList(),
+    val answers: List<StudentTaskAnswerHistoryDto> = emptyList()
+)
+
+data class StudentTaskAnswerHistoryDto(
+    val questionId: String,
+    val selectedOptionIds: List<String> = emptyList(),
+    val textAnswer: String? = null,
+    val numericAnswer: Double? = null,
+    val fileAssetIds: List<String> = emptyList(),
+    val awardedPoints: Double? = null,
+    val feedback: String? = null
+)
