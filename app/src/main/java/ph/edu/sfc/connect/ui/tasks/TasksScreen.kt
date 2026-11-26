@@ -354,10 +354,11 @@ private fun StudentTaskDetailScreen(
         activeAttempt,
         state.isAutosaving,
         state.isSubmittingTask,
-        state.isUploadingAttachment
+        state.isUploadingAttachment,
+        state.isHistoryReady
     ) {
         val expiresAt = detail?.submission?.expiresAt
-        if (!activeAttempt || expiresAt.isNullOrBlank()) {
+        if (!activeAttempt || !state.isHistoryReady || expiresAt.isNullOrBlank()) {
             remainingSeconds = null
             return@LaunchedEffect
         }
@@ -530,7 +531,7 @@ private fun StudentTaskDetailScreen(
                             StudentTaskQuestionCard(
                                 question = question,
                                 draft = state.answerDrafts[question.id] ?: TaskAnswerDraft(),
-                                enabled = !state.isSubmittingTask && !state.isUploadingAttachment,
+                                enabled = !state.isSubmittingTask && !state.isUploadingAttachment && !state.isAutosaving,
                                 onChange = { onAnswerChange(question.id, it) },
                                 onPickImage = { onPickImage(question.id) },
                                 onRemoveImage = { assetId -> onRemoveImage(question.id, assetId) }
