@@ -62,6 +62,9 @@ class TasksViewModel(
     private val role: String,
     private val mediaRepository: MediaRepository? = null
 ) : ViewModel() {
+    private val canManageOwnTeachingLoad = role in setOf(
+        "FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
+    )
     private val _uiState = MutableStateFlow(TasksUiState(isConfigured = repository != null))
     val uiState: StateFlow<TasksUiState> = _uiState.asStateFlow()
     private var autosaveJob: Job? = null
@@ -75,7 +78,7 @@ class TasksViewModel(
             )
             return
         }
-        if (role != "STUDENT" && role != "FACULTY") {
+        if (role != "STUDENT" && !canManageOwnTeachingLoad) {
             _uiState.value = _uiState.value.copy(
                 errorMessage = "Task lists are currently available for students and faculty accounts."
             )
@@ -128,7 +131,7 @@ class TasksViewModel(
         maxScoreText: String
     ) {
         val repo = repository ?: return
-        if (role != "FACULTY" || _uiState.value.isCreatingFacultyTask) return
+        if (!canManageOwnTeachingLoad || _uiState.value.isCreatingFacultyTask) return
         val current = _uiState.value
         val load = current.facultyLoads.firstOrNull { it.id == loadId }
         if (load == null) {
@@ -202,7 +205,7 @@ class TasksViewModel(
         val repo = repository ?: return
         val current = _uiState.value
         val task = current.facultyFeed?.tasks?.firstOrNull { it.id == taskId } ?: return
-        if (role != "FACULTY" || current.publishingFacultyTaskId != null) return
+        if (!canManageOwnTeachingLoad || current.publishingFacultyTaskId != null) return
         if (!task.status.equals("DRAFT", ignoreCase = true)) return
         if (task.kind.equals("QUIZ", ignoreCase = true) || task.submissionMode.equals("ONLINE", ignoreCase = true)) {
             _uiState.value = current.copy(
