@@ -268,7 +268,11 @@ fun RoleHomeScreen(
         )
     }
     val tasksViewModel = remember(user.userId, user.role, user.isOfflineSession) {
-        TasksViewModel(repository = repositories?.tasks, role = user.role)
+        TasksViewModel(
+            repository = repositories?.tasks,
+            role = user.role,
+            mediaRepository = repositories?.media
+        )
     }
     val attendanceViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FacultyAttendanceViewModel(
