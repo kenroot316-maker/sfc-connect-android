@@ -1,6 +1,5 @@
 package ph.edu.sfc.connect.data.remote.enrollment
 
-import ph.edu.sfc.connect.data.remote.enrollment.dto.*
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Header
