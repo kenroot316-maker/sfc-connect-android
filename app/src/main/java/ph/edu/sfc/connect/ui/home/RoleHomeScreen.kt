@@ -100,6 +100,8 @@ import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
 import ph.edu.sfc.connect.ui.finance.FinanceScreen
 import ph.edu.sfc.connect.ui.finance.FinanceViewModel
+import ph.edu.sfc.connect.ui.faith.FaithFormationScreen
+import ph.edu.sfc.connect.ui.faith.FaithFormationViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -124,6 +126,7 @@ private object AppDestination {
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
     const val Finance = "finance"
+    const val FaithFormation = "faith-formation"
 }
 
 private data class ServiceItem(
@@ -208,6 +211,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
             add(ServiceItem("Finance office", "Read campus collections and receivables", AppDestination.Finance, Icons.Outlined.AccountBalance))
+        }
+        if (user.role in setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
+            add(ServiceItem("Faith Formation", "Formation events, sacraments and service-hour overview", AppDestination.FaithFormation, Icons.Outlined.School))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
@@ -317,6 +323,9 @@ fun RoleHomeScreen(
     }
     val financeViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FinanceViewModel(repository = repositories?.finance)
+    }
+    val faithFormationViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        FaithFormationViewModel(repository = repositories?.faith)
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
@@ -443,6 +452,9 @@ fun RoleHomeScreen(
             }
             composable(AppDestination.Finance) {
                 FinanceScreen(financeViewModel) { navController.popBackStack() }
+            }
+            composable(AppDestination.FaithFormation) {
+                FaithFormationScreen(faithFormationViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Excuses) {
                 ExcusesScreen(
