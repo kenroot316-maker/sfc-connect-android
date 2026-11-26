@@ -21,5 +21,6 @@ data class Announcement(
     val pinned: Boolean,
     val publishedAt: String,
     val authorName: String,
-    val scope: String
+    val scope: String,
+    val suspensionDate: String? = null
 )
