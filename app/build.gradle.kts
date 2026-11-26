@@ -31,12 +31,25 @@ android {
         jvmTarget = "17"
     }
 
-    buildTypes {
-        debug {
+    flavorDimensions += "environment"
+    productFlavors {
+        create("qa") {
+            dimension = "environment"
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
             buildConfigField("String", "API_BASE_URL", "\"https://i-learn-qa-api.vercel.app/\"")
         }
+        create("live") {
+            dimension = "environment"
+            buildConfigField("String", "API_BASE_URL", "\"https://i-learn-api.vercel.app/\"")
+        }
+    }
+
+    buildTypes {
+        debug {
+            isDebuggable = true
+        }
         release {
-            buildConfigField("String", "API_BASE_URL", "\"\"")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
