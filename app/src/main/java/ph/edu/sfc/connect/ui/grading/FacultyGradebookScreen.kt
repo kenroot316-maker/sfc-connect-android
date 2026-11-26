@@ -111,10 +111,10 @@ fun FacultyGradebookScreen(viewModel: FacultyGradebookViewModel, onBack: () -> U
                         }
                         val summary = sheet.summary
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            SummaryTile("Students", summary?.total ?: sheet.rows.size)
-                            SummaryTile("Complete", summary?.complete ?: 0)
-                            SummaryTile("Passing", summary?.passing ?: 0)
-                            SummaryTile("Average", summary?.average?.toString() ?: "—")
+                            SummaryTile("Students", summary?.total ?: sheet.rows.size, Modifier.weight(1f))
+                            SummaryTile("Complete", summary?.complete ?: 0, Modifier.weight(1f))
+                            SummaryTile("Passing", summary?.passing ?: 0, Modifier.weight(1f))
+                            SummaryTile("Average", summary?.average?.toString() ?: "—", Modifier.weight(1f))
                         }
                         if (sheet.locked) {
                             Notice("LOCKED" + (sheet.lockedByName?.let { " by " + it } ?: "") + " • Score editing is disabled.", false)
@@ -227,9 +227,9 @@ private fun GradeLoadPicker(
 }
 
 @Composable
-private fun SummaryTile(label: String, value: Any) {
+private fun SummaryTile(label: String, value: Any, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(12.dp)
     ) {
