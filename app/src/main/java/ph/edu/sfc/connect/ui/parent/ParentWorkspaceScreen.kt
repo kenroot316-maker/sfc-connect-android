@@ -83,16 +83,103 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                     Text("${term.code} • GWA: ${term.gwa?.toString() ?: "—"}", color = ParentBrown, fontWeight = FontWeight.SemiBold)
                     term.subjects.forEach { subject -> Text("${subject.code} — ${subject.name}: ${subject.final?.toString() ?: "—"}", color = ParentMuted) }
                 }
-                SectionTitle("School finance")
-                Text("Assessed: ${money(detail.finance.assessmentTotal)}   Paid: ${money(detail.finance.paid)}",
-                    color = ParentBrown)
-                Text("Balance: ${money(detail.finance.balance)}", color = ParentBrown, fontWeight = FontWeight.Bold)
-                detail.finance.assessments.forEach { assessment ->
-                    Text("${assessment.academicYearCode ?: "Assessment"} • ${money(assessment.balance)} balance",
-                        color = ParentMuted)
+                val statement = state.selectedFinanceStatement
+                if (statement != null) {
+                    SectionTitle("Detailed student statement")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Assessed", color = ParentMuted, fontSize = 10.sp)
+                            Text(money(statement.totalAssessed), color = ParentBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Paid", color = ParentMuted, fontSize = 10.sp)
+                            Text(money(statement.totalPaidConfirmed), color = Color(0xFF55755B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Outstanding", color = ParentMuted, fontSize = 10.sp)
+                            Text(money(statement.totalOutstanding), color = ParentBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (statement.creditAdvance > 0.0) {
+                        Text("Credit / advance: ${money(statement.creditAdvance)}", color = ParentMuted, fontSize = 12.sp)
+                    }
+                    Text("ASSESSMENT LINE ITEMS", color = ParentMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    if (statement.items.isEmpty()) Text("No assessment line items are currently listed.", color = ParentMuted, fontSize = 12.sp)
+                    statement.items.forEach { item ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(item.name, color = ParentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(item.academicYearCode, color = ParentMuted, fontSize = 10.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Assessed ${money(item.amount)}", color = ParentMuted, fontSize = 10.sp)
+                                    Text("Paid ${money(item.paid)}", color = ParentMuted, fontSize = 10.sp)
+                                    Text("Due ${money(item.outstanding)}", color = ParentBrown, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    SectionTitle("Payment history & official receipts")
+                    if (statement.payments.isEmpty()) Text("No payment records are currently listed.", color = ParentMuted, fontSize = 12.sp)
+                    statement.payments.forEach { payment ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(payment.orNumber.ifBlank { "Payment record" }, color = ParentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(money(payment.amount), color = ParentBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text("${payment.method.replace('_', ' ')} • ${payment.status.replace('_', ' ')} • ${payment.paidAt.take(10)}",
+                                    color = ParentMuted, fontSize = 10.sp)
+                                payment.allocations.forEach { allocation ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(allocation.itemName, color = ParentMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        Text(money(allocation.amount), color = ParentBrown, fontSize = 11.sp)
+                                    }
+                                }
+                                if (payment.unallocated > 0.0) {
+                                    Text("Unallocated: ${money(payment.unallocated)}", color = ParentMuted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                    Text("Detailed statement is read-only. Payments, refunds and adjustments must use the authorized school finance process.",
+                        color = ParentMuted, fontSize = 11.sp)
+                } else {
+                    SectionTitle("School finance")
+                    Text("Assessed: ${money(detail.finance.assessmentTotal)}   Paid: ${money(detail.finance.paid)}",
+                        color = ParentBrown)
+                    Text("Balance: ${money(detail.finance.balance)}", color = ParentBrown, fontWeight = FontWeight.Bold)
+                    detail.finance.assessments.forEach { assessment ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(11.dp)) {
+                            Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${assessment.academicYearCode ?: "Assessment"} • Balance ${money(assessment.balance)}",
+                                    color = ParentBrown, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                assessment.items.forEach { item ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(item.name, color = ParentMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        Text(money(item.amount), color = ParentBrown, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    SectionTitle("Payment history")
+                    if (detail.finance.payments.isEmpty()) Text("No payment records are currently listed.", color = ParentMuted, fontSize = 12.sp)
+                    detail.finance.payments.forEach { payment ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(payment.orNumber.ifBlank { "Payment record" }, color = ParentBrown, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${payment.method.replace('_', ' ')} • ${payment.status.replace('_', ' ')} • ${payment.paidAt.take(10)}",
+                                    color = ParentMuted, fontSize = 10.sp)
+                            }
+                            Text(money(payment.amount), color = ParentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    state.financeStatementError?.let {
+                        Text(it, color = ParentMuted, fontSize = 11.sp)
+                    }
+                    Text("Finance information is read-only. Payment actions are not enabled in this app workspace.",
+                        color = ParentMuted, fontSize = 11.sp)
                 }
-                Text("Payment history is shown as read-only information. Payment actions are not enabled in this app workspace.",
-                    color = ParentMuted, fontSize = 12.sp)
             }
             Spacer(Modifier.height(12.dp))
         }
