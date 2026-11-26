@@ -4,6 +4,8 @@ import java.io.IOException
 import ph.edu.sfc.connect.data.remote.faith.FaithApi
 import ph.edu.sfc.connect.data.remote.faith.FaithEventDto
 import ph.edu.sfc.connect.data.remote.faith.FaithOverviewDto
+import ph.edu.sfc.connect.data.remote.faith.FaithSacramentDto
+import ph.edu.sfc.connect.data.remote.faith.FaithServiceLogDto
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
 import ph.edu.sfc.connect.domain.model.*
 import ph.edu.sfc.connect.domain.repository.FaithFormationRepository
@@ -23,6 +25,12 @@ class FaithFormationRepositoryImpl(
 
     override suspend fun loadEvents(): Result<List<FaithFormationEvent>> =
         request { token, campus -> api.events(token, campus).checked { rows -> rows.map(FaithEventDto::toDomain) } }
+
+    override suspend fun loadSacraments(): Result<List<FaithSacramentRecord>> =
+        request { token, campus -> api.sacraments(token, campus).checked { rows -> rows.map(FaithSacramentDto::toDomain) } }
+
+    override suspend fun loadServiceLogs(): Result<List<FaithServiceHourLog>> =
+        request { token, campus -> api.serviceLogs(token, campus).checked { rows -> rows.map(FaithServiceLogDto::toDomain) } }
 
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         if (role !in allowedRoles) return Result.failure(FaithFailure.Forbidden)
@@ -58,6 +66,29 @@ class FaithFormationRepositoryImpl(
 
     private fun FaithEventDto.toDomain() = FaithFormationEvent(
         id, title, kind, startsAt, endsAt, location, description, upcoming, attendanceCount
+    )
+
+    private fun FaithSacramentDto.toDomain() = FaithSacramentRecord(
+        id = id,
+        studentName = listOf(student.person.firstName, student.person.lastName).filter(String::isNotBlank).joinToString(" "),
+        lrn = student.lrn,
+        type = type,
+        churchName = churchName,
+        date = date,
+        officiant = officiant,
+        notes = notes
+    )
+
+    private fun FaithServiceLogDto.toDomain() = FaithServiceHourLog(
+        id = id,
+        studentName = listOf(student.person.firstName, student.person.lastName).filter(String::isNotBlank).joinToString(" "),
+        lrn = student.lrn,
+        date = date,
+        hours = hours,
+        description = description,
+        status = status,
+        reviewNote = reviewNote,
+        reviewerName = reviewedBy?.name
     )
 }
 
