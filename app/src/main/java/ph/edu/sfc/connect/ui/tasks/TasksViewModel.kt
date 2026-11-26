@@ -461,6 +461,12 @@ class TasksViewModel(
         val taskId = current.selectedStudentTaskId ?: return
         val detail = current.studentTaskDetail ?: return
         if (role != "STUDENT" || current.isSubmittingTask || current.isAutosaving || current.isUploadingAttachment) return
+        if (!current.isHistoryReady) {
+            _uiState.value = current.copy(
+                detailErrorMessage = "Wait until your saved answers have been restored before submitting."
+            )
+            return
+        }
         if (detail.submission?.status?.uppercase() != "IN_PROGRESS") {
             _uiState.value = current.copy(detailErrorMessage = "Start this task before submitting your work.")
             return
