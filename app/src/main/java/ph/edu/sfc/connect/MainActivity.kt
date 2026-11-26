@@ -74,6 +74,7 @@ import ph.edu.sfc.connect.data.repository.ElectionAdminRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AdmissionAdminRepositoryImpl
 import ph.edu.sfc.connect.data.repository.TasksRepositoryImpl
 import ph.edu.sfc.connect.data.repository.AttendanceRepositoryImpl
+import ph.edu.sfc.connect.data.repository.StaffAttendanceRepositoryImpl
 import ph.edu.sfc.connect.data.repository.GradingRepositoryImpl
 import ph.edu.sfc.connect.data.repository.ExcusesRepositoryImpl
 import ph.edu.sfc.connect.data.repository.MediaRepositoryImpl
@@ -225,6 +226,12 @@ private fun buildRoleWorkspaceRepositories(
                 role = user.role
             ),
             attendance = AttendanceRepositoryImpl(
+                api = ApiClientFactory.createAttendanceApi(baseUrl),
+                tokenStore = tokenStore,
+                campusId = user.campusId,
+                role = user.role
+            ),
+            staffAttendance = StaffAttendanceRepositoryImpl(
                 api = ApiClientFactory.createAttendanceApi(baseUrl),
                 tokenStore = tokenStore,
                 campusId = user.campusId,
