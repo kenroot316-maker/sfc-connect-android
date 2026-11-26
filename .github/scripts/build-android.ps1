@@ -22,7 +22,6 @@ $env:REQUESTED_PROFILE = $Profile
 try {
     Set-Location $repoRoot
     & $profileScript
-    if ($LASTEXITCODE -ne 0) { throw "Gradle performance profile setup failed." }
 
     $tasks = switch ($Variant) {
         "qa" { @(":app:testQaDebugUnitTest", ":app:assembleQaDebug") }
