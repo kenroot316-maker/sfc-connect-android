@@ -285,6 +285,9 @@ private fun StudentTaskDetailScreen(
     var remainingSeconds by androidx.compose.runtime.remember(detail?.submission?.expiresAt) {
         androidx.compose.runtime.mutableStateOf<Long?>(null)
     }
+    var autoSubmitTriggered by androidx.compose.runtime.remember(detail?.submission?.expiresAt) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
 
     LaunchedEffect(
         detail?.submission?.expiresAt,
@@ -307,7 +310,10 @@ private fun StudentTaskDetailScreen(
             if (seconds == 0L) {
                 // The API decides whether this is late or auto-submitted. Wait
                 // for any autosave request to finish before sending the final body.
-                if (!state.isAutosaving && !state.isSubmittingTask) onSubmit()
+                if (!autoSubmitTriggered && !state.isAutosaving && !state.isSubmittingTask) {
+                    autoSubmitTriggered = true
+                    onSubmit()
+                }
                 break
             }
             delay(1000L)
