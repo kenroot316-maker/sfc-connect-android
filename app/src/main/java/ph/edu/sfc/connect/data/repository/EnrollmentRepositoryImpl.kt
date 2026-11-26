@@ -1,6 +1,7 @@
 package ph.edu.sfc.connect.data.repository
 
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import com.google.gson.Gson
 import ph.edu.sfc.connect.data.remote.enrollment.*
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
@@ -79,6 +80,7 @@ class EnrollmentRepositoryImpl(
         val token = try { tokenStore.read() } catch (_: Exception) { null }
             ?: return Result.failure(EnrollmentFailure.SessionUnavailable)
         return try { block("Bearer $token", campus) }
+        catch (cancelled: CancellationException) { throw cancelled }
         catch (_: IOException) { Result.failure(EnrollmentFailure.NetworkUnavailable) }
         catch (_: Exception) { Result.failure(EnrollmentFailure.Unexpected) }
     }
