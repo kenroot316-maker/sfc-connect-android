@@ -2,6 +2,7 @@ package ph.edu.sfc.connect.ui.finance
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +20,10 @@ data class FinanceUiState(
     val collections: FinanceCollectionsReport? = null,
     val aging: FinanceAgingReport? = null,
     val section: FinanceSection = FinanceSection.OVERVIEW,
-    val error: String? = null
+    val error: String? = null,
+    val collectionDay: String = "",
+    val orFrom: String = "",
+    val orTo: String = ""
 )
 
 class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel() {
@@ -36,6 +40,7 @@ class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel()
     }
 
     fun refresh() = loadOverview()
+
     fun retryCurrent() {
         when (_state.value.section) {
             FinanceSection.OVERVIEW -> loadOverview()
@@ -44,19 +49,74 @@ class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel()
         }
     }
 
-    private fun loadOverview() = execute { it.loadOverview().map { data -> _state.value = _state.value.copy(overview = data) } }
-    private fun loadCollections() = execute { it.loadCollections().map { data -> _state.value = _state.value.copy(collections = data) } }
-    private fun loadAging() = execute { it.loadAging().map { data -> _state.value = _state.value.copy(aging = data) } }
+    fun updateCollectionDay(value: String) {
+        _state.value = _state.value.copy(collectionDay = value.take(10), error = null)
+    }
+
+    fun updateOrFrom(value: String) {
+        _state.value = _state.value.copy(orFrom = value.trim(), error = null)
+    }
+
+    fun updateOrTo(value: String) {
+        _state.value = _state.value.copy(orTo = value.trim(), error = null)
+    }
+
+    fun clearCollectionFilters() {
+        _state.value = _state.value.copy(collectionDay = "", orFrom = "", orTo = "", error = null)
+        loadCollections()
+    }
+
+    fun applyCollectionFilters() {
+        val current = _state.value
+        val day = current.collectionDay.trim()
+        if (day.isNotEmpty() && runCatching { LocalDate.parse(day) }.isFailure) {
+            _state.value = current.copy(error = "Enter a valid collection date in YYYY-MM-DD format.")
+            return
+        }
+        loadCollections()
+    }
+
+    private fun loadOverview() = execute { repository ->
+        repository.loadOverview().map { data ->
+            _state.value = _state.value.copy(overview = data)
+        }
+    }
+
+    private fun loadCollections() {
+        val filters = _state.value
+        execute { repository ->
+            repository.loadCollections(
+                day = filters.collectionDay.trim().takeIf(String::isNotEmpty),
+                orFrom = filters.orFrom.trim().takeIf(String::isNotEmpty),
+                orTo = filters.orTo.trim().takeIf(String::isNotEmpty)
+            ).map { data ->
+                _state.value = _state.value.copy(collections = data)
+            }
+        }
+    }
+
+    private fun loadAging() = execute { repository ->
+        repository.loadAging().map { data ->
+            _state.value = _state.value.copy(aging = data)
+        }
+    }
 
     private fun execute(request: suspend (FinanceRepository) -> Result<Unit>) {
         val source = repository
         if (source == null) {
-            _state.value = _state.value.copy(loading = false, error = "Finance service is not available in this session.")
+            _state.value = _state.value.copy(
+                loading = false,
+                error = "Finance service is not available in this session."
+            )
             return
         }
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            val result = try { request(source) } catch (e: Exception) { Result.failure(e) }
+            val result = try {
+                request(source)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
             _state.value = _state.value.copy(
                 loading = false,
                 error = result.exceptionOrNull()?.message
