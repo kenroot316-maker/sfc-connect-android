@@ -118,6 +118,11 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
     }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(state.facultyActionMessage) {
+        if (state.facultyActionMessage?.startsWith("Draft created") == true) {
+            showCreateFacultyTask = false
+        }
+    }
 
     if (role == "STUDENT" && state.selectedStudentTaskId != null) {
         StudentTaskDetailScreen(
@@ -347,7 +352,11 @@ private fun StudentTaskCard(task: StudentTaskDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FacultyTaskCard(task: FacultyTaskDto) {
+private fun FacultyTaskCard(
+    task: FacultyTaskDto,
+    isPublishing: Boolean = false,
+    onPublish: (() -> Unit)? = null
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
@@ -370,6 +379,14 @@ private fun FacultyTaskCard(task: FacultyTaskDto) {
                 Text(task.toGrade.toString() + " to grade", color = TaskInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Text(task.missing.toString() + " missing",
                     color = if (task.missing > 0) Color(0xFF9C4B38) else TaskMuted, fontSize = 12.sp)
+            }
+            if (onPublish != null && task.status.equals("DRAFT", ignoreCase = true)) {
+                Button(
+                    onClick = onPublish,
+                    enabled = !isPublishing,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
+                ) { Text(if (isPublishing) "Publishing…" else "Review & publish") }
             }
         }
     }
@@ -854,6 +871,195 @@ private fun StudentTaskQuestionCard(
                     ) { Text("Add image", color = TaskInk) }
                 }
                 else -> Text("This question type is not supported in the mobile answer editor yet.", color = TaskMuted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+
+
+@Composable
+private fun CreateFacultyTaskDialog(
+    loads: List<ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto>,
+    isCreating: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onCreate: (
+        loadId: String,
+        kind: String,
+        title: String,
+        instructions: String,
+        component: String,
+        submissionMode: String,
+        maxScore: String
+    ) -> Unit
+) {
+    var selectedLoadId by remember(loads) {
+        mutableStateOf(loads.firstOrNull()?.id.orEmpty())
+    }
+    var kind by remember { mutableStateOf("ASSIGNMENT") }
+    var title by remember { mutableStateOf("") }
+    var instructions by remember { mutableStateOf("") }
+    var component by remember(selectedLoadId, loads) {
+        mutableStateOf(
+            if (loads.firstOrNull { it.id == selectedLoadId }?.isBasicEd == false) "FINAL" else "WW"
+        )
+    }
+    var submissionMode by remember { mutableStateOf("TEXT") }
+    var maxScore by remember { mutableStateOf("100") }
+
+    val load = loads.firstOrNull { it.id == selectedLoadId }
+    val components = if (load?.isBasicEd == false) listOf("FINAL") else listOf("WW", "PT", "QA")
+    if (component !in components) component = components.first()
+
+    AlertDialog(
+        onDismissRequest = { if (!isCreating) onDismiss() },
+        title = { Text("Create task draft", color = TaskInk, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Text(
+                    "The server will allow creation only for a teaching load assigned to your account.",
+                    color = TaskMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                TaskChoiceField(
+                    label = "Assigned class / subject",
+                    value = load?.let { "${it.subjectCode} • ${it.sectionName} • ${it.termCode}" } ?: "No assigned load",
+                    options = loads.map { it.id to "${it.subjectCode} • ${it.sectionName} • ${it.termCode}" },
+                    enabled = !isCreating,
+                    onSelected = { selectedLoadId = it }
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Task title") },
+                    singleLine = true,
+                    enabled = !isCreating
+                )
+                OutlinedTextField(
+                    value = instructions,
+                    onValueChange = { instructions = it.take(8000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Instructions (optional)") },
+                    minLines = 3,
+                    enabled = !isCreating
+                )
+                TaskChoiceField(
+                    label = "Task type",
+                    value = kind,
+                    options = listOf(
+                        "ASSIGNMENT" to "Assignment",
+                        "ACTIVITY" to "Activity",
+                        "PROJECT" to "Project"
+                    ),
+                    enabled = !isCreating,
+                    onSelected = {
+                        kind = it
+                        submissionMode = if (it == "PROJECT") "FILE" else "TEXT"
+                    }
+                )
+                TaskChoiceField(
+                    label = "Submission method",
+                    value = submissionMode,
+                    options = listOf(
+                        "TEXT" to "Online written response",
+                        "FILE" to "Image/file submission (images only in mobile)",
+                        "PAPER" to "Paper submission",
+                        "NONE" to "No digital submission"
+                    ),
+                    enabled = !isCreating,
+                    onSelected = { submissionMode = it }
+                )
+                TaskChoiceField(
+                    label = "Grading component",
+                    value = component,
+                    options = components.map { it to it },
+                    enabled = !isCreating,
+                    onSelected = { component = it }
+                )
+                OutlinedTextField(
+                    value = maxScore,
+                    onValueChange = { raw ->
+                        if (raw.length <= 8 && raw.all { it.isDigit() || it == '.' }) maxScore = raw
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Maximum score") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    enabled = !isCreating
+                )
+                if (errorMessage != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8E8E4)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(errorMessage, Modifier.padding(11.dp), color = Color(0xFF8F332B), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                }
+                if (submissionMode == "FILE") {
+                    Text(
+                        "The current school API accepts JPEG, PNG and WebP images up to 5 MB. PDF and Office files are not supported by the current mobile upload flow.",
+                        color = TaskMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+                if (kind == "PROJECT" && submissionMode == "NONE") {
+                    Text("This project will not collect an online submission.", color = TaskMuted, fontSize = 11.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onCreate(selectedLoadId, kind, title, instructions, component, submissionMode, maxScore)
+                },
+                enabled = !isCreating && selectedLoadId.isNotBlank() && title.isNotBlank()
+            ) {
+                Text(if (isCreating) "Creating…" else "Create draft", color = TaskInk, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isCreating) {
+                Text("Cancel", color = TaskMuted)
+            }
+        },
+        containerColor = Color.White
+    )
+}
+
+@Composable
+private fun TaskChoiceField(
+    label: String,
+    value: String,
+    options: List<Pair<String, String>>,
+    enabled: Boolean,
+    onSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = TaskMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        androidx.compose.material3.OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled
+        ) {
+            Text(options.firstOrNull { it.first == value }?.second ?: value, color = TaskInk)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.second) },
+                    onClick = {
+                        expanded = false
+                        onSelected(option.first)
+                    }
+                )
             }
         }
     }
