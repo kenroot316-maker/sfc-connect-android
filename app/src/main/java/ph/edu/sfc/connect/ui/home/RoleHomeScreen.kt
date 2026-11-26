@@ -182,8 +182,8 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         if (canReadAdmissionsRole(user.role)) {
             add(ServiceItem("Admissions desk", "Review applications assigned to your role", AppDestination.AdmissionsAdmin, Icons.Outlined.FactCheck))
         }
-        if (destination == HomeDestination.ADMINISTRATION) {
-            add(ServiceItem("Election commission", "Election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
+        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")) {
+            add(ServiceItem("Election commission", "Campus election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
