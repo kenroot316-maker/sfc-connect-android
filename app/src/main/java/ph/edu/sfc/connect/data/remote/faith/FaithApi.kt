@@ -12,6 +12,18 @@ interface FaithApi {
         @Header("x-tenant-id") campusId: String
     ): Response<FaithOverviewDto>
 
+    @GET("v1/faith/sacraments")
+    suspend fun sacraments(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String
+    ): Response<List<FaithSacramentDto>>
+
+    @GET("v1/faith/service-logs")
+    suspend fun serviceLogs(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String
+    ): Response<List<FaithServiceLogDto>>
+
     @GET("v1/faith/events")
     suspend fun events(
         @Header("Authorization") bearerToken: String,
