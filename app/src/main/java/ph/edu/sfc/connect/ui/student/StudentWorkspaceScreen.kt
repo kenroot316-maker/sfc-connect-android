@@ -30,10 +30,10 @@ import java.text.DateFormat
 import java.util.Date
 import ph.edu.sfc.connect.domain.model.StudentGradeTerm
 
-private val StudentBrown = Color(0xFF4A3024)
-private val StudentMuted = Color(0xFF6B4938)
-private val StudentIvory = Color(0xFFF7F2E9)
-private val StudentGold = Color(0xFFC6A15B)
+private val StudentBrown = Color(0xFF3F2A20)
+private val StudentMuted = Color(0xFF735541)
+private val StudentIvory = Color(0xFFF8F5EF)
+private val StudentGold = Color(0xFFB68D4E)
 
 @Composable
 fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> Unit) {
