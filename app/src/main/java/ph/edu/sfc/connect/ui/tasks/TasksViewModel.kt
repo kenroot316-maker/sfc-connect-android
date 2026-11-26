@@ -2,20 +2,45 @@ package ph.edu.sfc.connect.ui.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTasksDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskAnswerInputDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmissionHistoryDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmitResultDto
+import ph.edu.sfc.connect.data.remote.tasks.StudentTaskWorkRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTasksDto
 import ph.edu.sfc.connect.domain.repository.TasksRepository
+
+data class TaskAnswerDraft(
+    val selectedOptionIds: List<String> = emptyList(),
+    val textAnswer: String? = null,
+    val numericAnswer: Double? = null
+)
 
 data class TasksUiState(
     val isLoading: Boolean = false,
     val isConfigured: Boolean = false,
     val errorMessage: String? = null,
     val studentFeed: StudentTasksDto? = null,
-    val facultyFeed: FacultyTasksDto? = null
+    val facultyFeed: FacultyTasksDto? = null,
+    val selectedStudentTaskId: String? = null,
+    val studentTaskDetail: StudentTaskDetailDto? = null,
+    val submissionHistory: StudentTaskSubmissionHistoryDto? = null,
+    val isDetailLoading: Boolean = false,
+    val isStartingTask: Boolean = false,
+    val isAutosaving: Boolean = false,
+    val isSubmittingTask: Boolean = false,
+    val detailErrorMessage: String? = null,
+    val taskStatusMessage: String? = null,
+    val textResponse: String = "",
+    val attachmentIds: List<String> = emptyList(),
+    val answerDrafts: Map<String, TaskAnswerDraft> = emptyMap()
 )
 
 class TasksViewModel(
@@ -24,6 +49,7 @@ class TasksViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(TasksUiState(isConfigured = repository != null))
     val uiState: StateFlow<TasksUiState> = _uiState.asStateFlow()
+    private var autosaveJob: Job? = null
 
     fun refresh() {
         val repo = repository
@@ -45,7 +71,12 @@ class TasksViewModel(
             if (role == "STUDENT") {
                 repo.loadStudentTasks().fold(
                     onSuccess = { feed ->
-                        _uiState.value = TasksUiState(isConfigured = true, studentFeed = feed)
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isConfigured = true,
+                            errorMessage = null,
+                            studentFeed = feed
+                        )
                     },
                     onFailure = { error ->
                         _uiState.value = _uiState.value.copy(
@@ -57,7 +88,12 @@ class TasksViewModel(
             } else {
                 repo.loadFacultyTasks().fold(
                     onSuccess = { feed ->
-                        _uiState.value = TasksUiState(isConfigured = true, facultyFeed = feed)
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isConfigured = true,
+                            errorMessage = null,
+                            facultyFeed = feed
+                        )
                     },
                     onFailure = { error ->
                         _uiState.value = _uiState.value.copy(
@@ -68,5 +104,248 @@ class TasksViewModel(
                 )
             }
         }
+    }
+
+    fun openStudentTask(taskId: String) {
+        openStudentTask(taskId, preserveStatusMessage = false)
+    }
+
+    private fun openStudentTask(taskId: String, preserveStatusMessage: Boolean) {
+        if (role != "STUDENT") return
+        val repo = repository ?: run {
+            _uiState.value = _uiState.value.copy(
+                detailErrorMessage = "Task data is not connected. Sign in and reconnect to the school service."
+            )
+            return
+        }
+        autosaveJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            selectedStudentTaskId = taskId,
+            studentTaskDetail = null,
+            submissionHistory = null,
+            isDetailLoading = true,
+            isStartingTask = false,
+            isAutosaving = false,
+            isSubmittingTask = false,
+            detailErrorMessage = null,
+            taskStatusMessage = if (preserveStatusMessage) _uiState.value.taskStatusMessage else null,
+            textResponse = "",
+            attachmentIds = emptyList(),
+            answerDrafts = emptyMap()
+        )
+        viewModelScope.launch {
+            repo.loadStudentTaskDetail(taskId).fold(
+                onSuccess = { detail ->
+                    _uiState.value = _uiState.value.copy(
+                        studentTaskDetail = detail,
+                        isDetailLoading = false,
+                        detailErrorMessage = null,
+                        textResponse = detail.submission?.textResponse.orEmpty(),
+                        attachmentIds = detail.submission?.attachmentIds.orEmpty()
+                    )
+                    loadStudentTaskSubmissionHistory(taskId)
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isDetailLoading = false,
+                        detailErrorMessage = error.message ?: "Unable to open this task."
+                    )
+                }
+            )
+        }
+    }
+
+    fun closeStudentTask() {
+        autosaveJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            selectedStudentTaskId = null,
+            studentTaskDetail = null,
+            submissionHistory = null,
+            isDetailLoading = false,
+            isStartingTask = false,
+            isAutosaving = false,
+            isSubmittingTask = false,
+            detailErrorMessage = null,
+            taskStatusMessage = null,
+            textResponse = "",
+            attachmentIds = emptyList(),
+            answerDrafts = emptyMap()
+        )
+    }
+
+    fun startStudentTask() {
+        val repo = repository ?: return
+        val taskId = _uiState.value.selectedStudentTaskId ?: return
+        if (role != "STUDENT" || _uiState.value.isStartingTask) return
+        _uiState.value = _uiState.value.copy(isStartingTask = true, detailErrorMessage = null)
+        viewModelScope.launch {
+            repo.startStudentTask(taskId).fold(
+                onSuccess = { result ->
+                    _uiState.value = _uiState.value.copy(
+                        isStartingTask = false,
+                        taskStatusMessage = if (result.resumed) {
+                            "Your saved attempt has been reopened."
+                        } else {
+                            "Your attempt has started. The server controls the deadline."
+                        }
+                    )
+                    openStudentTask(taskId, preserveStatusMessage = true)
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isStartingTask = false,
+                        detailErrorMessage = error.message ?: "Unable to start this task."
+                    )
+                }
+            )
+        }
+    }
+
+    fun updateTextResponse(value: String) {
+        _uiState.value = _uiState.value.copy(textResponse = value, taskStatusMessage = null)
+        scheduleAutosave()
+    }
+
+    fun updateAnswer(questionId: String, draft: TaskAnswerDraft) {
+        val current = _uiState.value
+        _uiState.value = current.copy(
+            answerDrafts = current.answerDrafts + (questionId to draft),
+            taskStatusMessage = null
+        )
+        scheduleAutosave()
+    }
+
+    fun saveStudentTaskProgress() {
+        autosaveJob?.cancel()
+        val taskId = _uiState.value.selectedStudentTaskId ?: return
+        viewModelScope.launch { saveProgress(taskId, showSavedMessage = true) }
+    }
+
+    private fun scheduleAutosave() {
+        val current = _uiState.value
+        val taskId = current.selectedStudentTaskId ?: return
+        if (current.studentTaskDetail?.submission?.status?.uppercase() != "IN_PROGRESS") return
+        autosaveJob?.cancel()
+        autosaveJob = viewModelScope.launch {
+            delay(AUTOSAVE_DEBOUNCE_MILLIS)
+            saveProgress(taskId, showSavedMessage = false)
+        }
+    }
+
+    private suspend fun saveProgress(taskId: String, showSavedMessage: Boolean) {
+        val repo = repository ?: return
+        val current = _uiState.value
+        if (current.selectedStudentTaskId != taskId ||
+            current.studentTaskDetail?.submission?.status?.uppercase() != "IN_PROGRESS" ||
+            current.isAutosaving || current.isSubmittingTask
+        ) return
+
+        _uiState.value = current.copy(isAutosaving = true, detailErrorMessage = null)
+        repo.autosaveStudentTask(taskId, workRequest(current)).fold(
+            onSuccess = {
+                _uiState.value = _uiState.value.copy(
+                    isAutosaving = false,
+                    taskStatusMessage = if (showSavedMessage) "Your progress was saved." else "Saved"
+                )
+            },
+            onFailure = { error ->
+                _uiState.value = _uiState.value.copy(
+                    isAutosaving = false,
+                    detailErrorMessage = error.message ?: "Unable to save your progress."
+                )
+            }
+        )
+    }
+
+    fun submitStudentTask() {
+        val repo = repository ?: return
+        val current = _uiState.value
+        val taskId = current.selectedStudentTaskId ?: return
+        val detail = current.studentTaskDetail ?: return
+        if (role != "STUDENT" || current.isSubmittingTask || current.isAutosaving) return
+        if (detail.submission?.status?.uppercase() != "IN_PROGRESS") {
+            _uiState.value = current.copy(detailErrorMessage = "Start this task before submitting your work.")
+            return
+        }
+        if (requiresFileUpload(detail) && current.attachmentIds.isEmpty() &&
+            current.answerDrafts.values.none { it.selectedOptionIds.isNotEmpty() }
+        ) {
+            _uiState.value = current.copy(
+                detailErrorMessage = "This task requires a file upload. Mobile file attachment is not available yet, so it cannot be safely submitted here."
+            )
+            return
+        }
+
+        autosaveJob?.cancel()
+        _uiState.value = current.copy(isSubmittingTask = true, detailErrorMessage = null)
+        viewModelScope.launch {
+            repo.submitStudentTask(taskId, workRequest(_uiState.value)).fold(
+                onSuccess = { result ->
+                    val message = result.note ?: when {
+                        result.pendingManualGrading -> "Your work was submitted for teacher review."
+                        else -> "Your work was submitted."
+                    }
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingTask = false,
+                        taskStatusMessage = message
+                    )
+                    openStudentTask(taskId, preserveStatusMessage = true)
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingTask = false,
+                        detailErrorMessage = error.message ?: "Unable to submit this task."
+                    )
+                }
+            )
+        }
+    }
+
+    private fun requiresFileUpload(detail: StudentTaskDetailDto): Boolean {
+        return detail.task.submissionMode.equals("FILE", ignoreCase = true) ||
+            detail.questions.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) }
+    }
+
+    private fun workRequest(state: TasksUiState): StudentTaskWorkRequestDto =
+        StudentTaskWorkRequestDto(
+            answers = state.answerDrafts.map { (questionId, answer) ->
+                StudentTaskAnswerInputDto(
+                    questionId = questionId,
+                    selectedOptionIds = answer.selectedOptionIds,
+                    textAnswer = answer.textAnswer,
+                    numericAnswer = answer.numericAnswer
+                )
+            },
+            textResponse = state.textResponse.takeIf { it.isNotBlank() },
+            attachmentIds = state.attachmentIds
+        )
+
+    private suspend fun loadStudentTaskSubmissionHistory(taskId: String) {
+        val repo = repository ?: return
+        repo.loadStudentTaskSubmissionHistory(taskId).onSuccess { history ->
+            val activeAttempt = history.attempts.firstOrNull {
+                it.status.equals("IN_PROGRESS", ignoreCase = true)
+            }
+            val drafts = activeAttempt?.answers?.associate { answer ->
+                answer.questionId to TaskAnswerDraft(
+                    selectedOptionIds = answer.selectedOptionIds,
+                    textAnswer = answer.textAnswer,
+                    numericAnswer = answer.numericAnswer
+                )
+            }.orEmpty()
+            val current = _uiState.value
+            if (current.selectedStudentTaskId == taskId) {
+                _uiState.value = current.copy(
+                    submissionHistory = history,
+                    answerDrafts = if (activeAttempt != null) drafts else current.answerDrafts,
+                    textResponse = activeAttempt?.textResponse ?: current.textResponse,
+                    attachmentIds = activeAttempt?.attachmentIds ?: current.attachmentIds
+                )
+            }
+        }
+    }
+
+    companion object {
+        private const val AUTOSAVE_DEBOUNCE_MILLIS = 900L
     }
 }
