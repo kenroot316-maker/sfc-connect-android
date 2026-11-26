@@ -40,15 +40,19 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
             _state.value = _state.value.copy(loading = true, error = null)
             val query = _state.value.query.trim().ifBlank { null }
             val level = _state.value.levelType.ifBlank { null }
-            val results = when (_state.value.activeTab) {
-                "enrollments" -> source.enrollments(query, level)
-                "candidates" -> source.candidates(query)
-                else -> source.directory(query, level)
-            }
-            _state.value = when (_state.value.activeTab) {
-                "enrollments" -> _state.value.copy(loading = false, enrollments = results.getOrDefault(emptyList()), error = results.exceptionOrNull()?.message)
-                "candidates" -> _state.value.copy(loading = false, candidates = results.getOrDefault(emptyList()), error = results.exceptionOrNull()?.message)
-                else -> _state.value.copy(loading = false, directory = results.getOrDefault(emptyList()), error = results.exceptionOrNull()?.message)
+            when (_state.value.activeTab) {
+                "enrollments" -> {
+                    val result = source.enrollments(query, level)
+                    _state.value = _state.value.copy(loading = false, enrollments = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message)
+                }
+                "candidates" -> {
+                    val result = source.candidates(query)
+                    _state.value = _state.value.copy(loading = false, candidates = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message)
+                }
+                else -> {
+                    val result = source.directory(query, level)
+                    _state.value = _state.value.copy(loading = false, directory = result.getOrDefault(emptyList()), error = result.exceptionOrNull()?.message)
+                }
             }
         }
     }
