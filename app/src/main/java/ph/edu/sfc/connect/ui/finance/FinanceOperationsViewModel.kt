@@ -13,6 +13,7 @@ data class FinanceOperationsUiState(
     val loading: Boolean = false,
     val saving: Boolean = false,
     val loadingAssessments: Boolean = false,
+    val loadingStudents: Boolean = false,
     val fees: List<FinanceFeeItem> = emptyList(),
     val students: List<FinanceStudentOption> = emptyList(),
     val assessments: List<FinanceAssessmentOption> = emptyList(),
@@ -33,13 +34,14 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
             return
         }
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
+            _state.value = _state.value.copy(loading = true, loadingStudents = true, error = null)
             val students = source.loadFinanceStudents()
             val fees = source.loadFeeItems()
             val payments = source.loadPayments(_state.value.paymentStatus)
             val errors = listOf(students.exceptionOrNull(), fees.exceptionOrNull(), payments.exceptionOrNull()).filterNotNull()
             _state.value = _state.value.copy(
                 loading = false,
+                loadingStudents = false,
                 students = students.getOrElse { _state.value.students },
                 fees = fees.getOrElse { _state.value.fees },
                 payments = payments.getOrElse { _state.value.payments },
@@ -51,6 +53,20 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
     fun selectPaymentStatus(status: String) {
         _state.value = _state.value.copy(paymentStatus = status, error = null)
         reloadPayments()
+    }
+
+    fun searchStudents(query: String) {
+        val source = repository ?: return
+        val term = query.trim().take(100).takeIf(String::isNotEmpty)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loadingStudents = true, error = null)
+            val result = source.loadFinanceStudents(term)
+            _state.value = _state.value.copy(
+                loadingStudents = false,
+                students = result.getOrElse { emptyList() },
+                error = result.exceptionOrNull()?.message
+            )
+        }
     }
 
     fun loadAssessments(studentId: String) {

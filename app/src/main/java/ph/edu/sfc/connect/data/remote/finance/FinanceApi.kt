@@ -24,7 +24,7 @@ interface FinanceApi {
     suspend fun aging(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String): Response<AgingReportDto>
 
     @GET("v1/students")
-    suspend fun financeStudents(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String): Response<List<FinanceStudentDto>>
+    suspend fun financeStudents(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Query("q") query: String? = null): Response<List<FinanceStudentDto>>
 
     @GET("v1/finance/fee-items")
     suspend fun feeItems(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Query("active") active: Boolean? = null): Response<List<FinanceFeeItemDto>>

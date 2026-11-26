@@ -281,6 +281,7 @@ private fun FeeItemEditorDialog(item: FinanceFeeItem?, saving: Boolean, onDismis
 
 @Composable
 private fun FinancePaymentEntryDialog(state: FinanceOperationsUiState, viewModel: FinanceOperationsViewModel, saving: Boolean, onDismiss: () -> Unit, onReview: (FinancePaymentInput, String) -> Unit) {
+    var studentQuery by remember { mutableStateOf("") }
     var studentId by remember { mutableStateOf("") }
     var assessmentId by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -308,11 +309,33 @@ private fun FinancePaymentEntryDialog(state: FinanceOperationsUiState, viewModel
         title = { Text("Record payment") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 540.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = studentQuery,
+                        onValueChange = { studentQuery = it },
+                        label = { Text("Search by learner name or LRN") },
+                        singleLine = true,
+                        enabled = !saving && !state.loadingStudents,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        enabled = !saving && !state.loadingStudents,
+                        onClick = { viewModel.searchStudents(studentQuery) }
+                    ) { Text(if (state.loadingStudents) "…" else "Search") }
+                }
+                Text(
+                    if (state.loadingStudents) "Searching campus directory…" else "Showing up to 100 campus matches. Search to find older learners.",
+                    color = OpsMuted,
+                    fontSize = 9.sp
+                )
                 Box {
-                    OutlinedButton(onClick = { studentMenu = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { studentMenu = true }, enabled = !saving && !state.loadingStudents, modifier = Modifier.fillMaxWidth()) {
                         Text(selectedStudent?.let { it.displayName + (it.lrn?.let { lrn -> " · $lrn" } ?: "") } ?: "Select student")
                     }
                     DropdownMenu(expanded = studentMenu, onDismissRequest = { studentMenu = false }) {
+                        if (state.students.isEmpty()) {
+                            DropdownMenuItem(text = { Text("No matching learners. Search again.") }, onClick = { studentMenu = false }, enabled = false)
+                        }
                         state.students.forEach { student ->
                             DropdownMenuItem(text = { Text(student.displayName + (student.lrn?.let { " · $it" } ?: "")) }, onClick = {
                                 studentId = student.id; studentMenu = false; assessmentId = ""; amount = ""; allowOverpayment = false

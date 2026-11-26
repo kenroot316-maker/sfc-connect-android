@@ -54,9 +54,9 @@ class FinanceRepositoryImpl(
             }
         }
 
-    override suspend fun loadFinanceStudents(): Result<List<FinanceStudentOption>> =
+    override suspend fun loadFinanceStudents(query: String?): Result<List<FinanceStudentOption>> =
         financeRequest(financeOnly = true) { token, campus ->
-            api.financeStudents(token, campus).checked { rows ->
+            api.financeStudents(token, campus, query?.trim()?.take(100)?.takeIf(String::isNotEmpty)).checked { rows ->
                 rows.map { FinanceStudentOption(it.id, it.lrn, it.person.firstName, it.person.lastName) }
             }
         }

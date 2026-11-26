@@ -8,7 +8,7 @@ interface FinanceRepository {
     suspend fun loadCollections(day: String? = null, orFrom: String? = null, orTo: String? = null): Result<FinanceCollectionsReport>
     suspend fun loadAging(): Result<FinanceAgingReport>
 
-    suspend fun loadFinanceStudents(): Result<List<FinanceStudentOption>>
+    suspend fun loadFinanceStudents(query: String? = null): Result<List<FinanceStudentOption>>
     suspend fun loadFeeItems(activeOnly: Boolean? = null): Result<List<FinanceFeeItem>>
     suspend fun saveFeeItem(id: String?, input: FinanceFeeItemInput): Result<FinanceFeeItem>
     suspend fun loadAssessments(studentId: String): Result<List<FinanceAssessmentOption>>
