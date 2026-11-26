@@ -115,7 +115,75 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
                         }
                     }
                 }
-                state.finance?.let { finance ->
+                state.financeStatement?.let { statement ->
+                    item {
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(15.dp)) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("SCHOOL FINANCE • DETAILED STATEMENT", color = StudentBrown, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.7.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Assessed", color = StudentMuted, fontSize = 10.sp)
+                                        Text(money(statement.totalAssessed), color = StudentBrown, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Paid", color = StudentMuted, fontSize = 10.sp)
+                                        Text(money(statement.totalPaidConfirmed), color = Color(0xFF55755B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Outstanding", color = StudentMuted, fontSize = 10.sp)
+                                        Text(money(statement.totalOutstanding), color = StudentBrown, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                if (statement.creditAdvance > 0.0) {
+                                    Text("Credit / advance: ${money(statement.creditAdvance)}", color = StudentMuted, fontSize = 11.sp)
+                                }
+                                Text("Assessment items: ${statement.items.size} • Payment records: ${statement.payments.size}",
+                                    color = StudentMuted, fontSize = 11.sp)
+                                Text("Finance records are read-only. Payment actions are completed through the authorized school finance office.",
+                                    color = StudentMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                            }
+                        }
+                    }
+                    if (statement.items.isNotEmpty()) {
+                        item { Text("ASSESSMENT LINE ITEMS", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        items(statement.items) { item ->
+                            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(item.name, color = StudentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(item.academicYearCode, color = StudentMuted, fontSize = 10.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Assessed ${money(item.amount)}", color = StudentMuted, fontSize = 10.sp)
+                                        Text("Paid ${money(item.paid)}", color = StudentMuted, fontSize = 10.sp)
+                                        Text("Due ${money(item.outstanding)}", color = StudentBrown, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("PAYMENT HISTORY & RECEIPTS", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    if (statement.payments.isEmpty()) item { Text("No payment records are currently listed.", color = StudentMuted, fontSize = 12.sp) }
+                    items(statement.payments) { payment ->
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(payment.orNumber.ifBlank { "Payment record" }, color = StudentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(money(payment.amount), color = StudentBrown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                                Text("${payment.method.replace('_', ' ')} • ${payment.status.replace('_', ' ')} • ${payment.paidAt.take(10)}",
+                                    color = StudentMuted, fontSize = 10.sp)
+                                payment.allocations.forEach { allocation ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(allocation.itemName, color = StudentMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        Text(money(allocation.amount), color = StudentBrown, fontSize = 11.sp)
+                                    }
+                                }
+                                if (payment.unallocated > 0.0) {
+                                    Text("Unallocated: ${money(payment.unallocated)}", color = StudentMuted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                } ?: state.finance?.let { finance ->
                     item {
                         Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(15.dp)) {
                             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -154,21 +222,24 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
                             }
                         }
                     }
-                }
-                state.finance?.payments?.takeIf { it.isNotEmpty() }?.let { payments ->
-                    item { Text("PAYMENT HISTORY", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    items(payments) { payment ->
-                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
-                            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(payment.orNumber.ifBlank { "Payment record" }, color = StudentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(payment.method + " • " + payment.status + " • " + payment.paidAt.take(10), color = StudentMuted, fontSize = 10.sp)
-                                    payment.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = StudentMuted, fontSize = 10.sp) }
+                    finance.payments.takeIf { it.isNotEmpty() }?.let { payments ->
+                        item { Text("PAYMENT HISTORY", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        items(payments) { payment ->
+                            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(payment.orNumber.ifBlank { "Payment record" }, color = StudentBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(payment.method + " • " + payment.status + " • " + payment.paidAt.take(10), color = StudentMuted, fontSize = 10.sp)
+                                        payment.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = StudentMuted, fontSize = 10.sp) }
+                                    }
+                                    Text(money(payment.amount), color = StudentBrown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
-                                Text(money(payment.amount), color = StudentBrown, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
+                }
+                state.financeStatementError?.let { message ->
+                    item { Text(message, color = StudentMuted, fontSize = 11.sp, lineHeight = 16.sp) }
                 }
                 state.grades?.let { grades ->
                     item { Text("MY GRADES", color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
