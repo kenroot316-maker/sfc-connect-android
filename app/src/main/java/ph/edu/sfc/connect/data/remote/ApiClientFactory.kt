@@ -10,6 +10,7 @@ import ph.edu.sfc.connect.data.remote.elections.ElectionAdminApi
 import ph.edu.sfc.connect.data.remote.communication.CommunicationApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsApi
 import ph.edu.sfc.connect.data.remote.admissions.AdmissionsAdminApi
+import ph.edu.sfc.connect.data.remote.tasks.TasksApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -101,6 +102,9 @@ object ApiClientFactory {
 
     fun createElectionAdminApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ElectionAdminApi =
         createValidatedRetrofit(baseUrl, httpClient).create(ElectionAdminApi::class.java)
+
+    fun createTasksApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): TasksApi =
+        createValidatedRetrofit(baseUrl, httpClient).newBuilder().build().create(TasksApi::class.java)
 
     private fun createValidatedRetrofit(baseUrl: String, httpClient: OkHttpClient): Retrofit {
         val uri = URI(baseUrl)
