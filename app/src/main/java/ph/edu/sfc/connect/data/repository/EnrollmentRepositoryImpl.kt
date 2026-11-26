@@ -35,6 +35,16 @@ class EnrollmentRepositoryImpl(
         }
     }
 
+    override suspend fun createEnrollment(studentId: String, sectionId: String) = writeRequest { bearer, campus ->
+        if (studentId.isBlank() || sectionId.isBlank()) return@writeRequest Result.failure(EnrollmentFailure.InvalidRequest)
+        api.createEnrollment(bearer, campus, CreateEnrollmentRequestDto(studentId, sectionId)).checked { it.toDomain() }
+    }
+
+    override suspend fun updateEnrollment(enrollmentId: String, status: String?, sectionId: String?, note: String?) = writeRequest { bearer, campus ->
+        if (enrollmentId.isBlank() || (status.isNullOrBlank() && sectionId.isNullOrBlank())) return@writeRequest Result.failure(EnrollmentFailure.InvalidRequest)
+        api.updateEnrollment(bearer, campus, enrollmentId, UpdateEnrollmentRequestDto(status?.takeIf(String::isNotBlank), sectionId?.takeIf(String::isNotBlank), note?.take(280))).checked { it.toDomain() }
+    }
+
     override suspend fun profile(studentId: String) = request { bearer, campus ->
         if (studentId.isBlank()) return@request Result.failure(EnrollmentFailure.InvalidRequest)
         api.profile(bearer, campus, studentId).checked { it.toDomain() }
@@ -51,6 +61,15 @@ class EnrollmentRepositoryImpl(
             ?: return Result.failure(EnrollmentFailure.CampusContextRequired)
         val token = try { tokenStore.read() } catch (_: Exception) { null }
             ?: return Result.failure(EnrollmentFailure.SessionUnavailable)
+        return try { block("Bearer $token", campus) }
+        catch (_: IOException) { Result.failure(EnrollmentFailure.NetworkUnavailable) }
+        catch (_: Exception) { Result.failure(EnrollmentFailure.Unexpected) }
+    }
+
+    private suspend fun <T> writeRequest(block: suspend (String, String) -> Result<T>): Result<T> {
+        if (!canWriteEnrollmentRole(role)) return Result.failure(EnrollmentFailure.Forbidden)
+        val campus = campusId?.takeIf(String::isNotBlank) ?: return Result.failure(EnrollmentFailure.CampusContextRequired)
+        val token = try { tokenStore.read() } catch (_: Exception) { null } ?: return Result.failure(EnrollmentFailure.SessionUnavailable)
         return try { block("Bearer $token", campus) }
         catch (_: IOException) { Result.failure(EnrollmentFailure.NetworkUnavailable) }
         catch (_: Exception) { Result.failure(EnrollmentFailure.Unexpected) }
@@ -95,6 +114,10 @@ class EnrollmentRepositoryImpl(
         summary.male, summary.female, summary.total
     )
 }
+
+internal fun canWriteEnrollmentRole(role: String): Boolean = role in setOf(
+    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"
+)
 
 internal fun canReadEnrollmentRole(role: String): Boolean = role in setOf(
     "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
