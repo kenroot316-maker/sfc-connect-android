@@ -419,7 +419,9 @@ private fun StudentTaskDetailScreen(
                             Button(
                                 onClick = { showSubmitConfirmation = true },
                                 modifier = Modifier.weight(1f),
-                                enabled = !state.isAutosaving && !state.isSubmittingTask && !fileUploadRequired && detail.timing?.open == true,
+                                // Let the server decide late/timed-out submission policy. The API may accept
+                                // the last autosaved answers after a timer expires.
+                                enabled = !state.isAutosaving && !state.isSubmittingTask && !fileUploadRequired,
                                 colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
                             ) {
                                 Text(if (state.isSubmittingTask) "Submitting…" else "Submit work")
