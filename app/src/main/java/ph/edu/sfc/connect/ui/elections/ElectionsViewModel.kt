@@ -11,6 +11,7 @@ import ph.edu.sfc.connect.domain.model.ElectionReceipt
 import ph.edu.sfc.connect.domain.model.ElectionSummary
 import ph.edu.sfc.connect.domain.model.VerifiedElectionBallot
 import ph.edu.sfc.connect.domain.repository.ElectionsRepository
+import ph.edu.sfc.connect.data.security.ElectionReceiptStore
 
 data class ElectionsState(
     val configured: Boolean = false, val loading: Boolean = false, val error: String? = null,
@@ -20,10 +21,24 @@ data class ElectionsState(
     val verified: VerifiedElectionBallot? = null, val receiptInput: String = ""
 )
 
-class ElectionsViewModel(private val repository: ElectionsRepository? = null, private val role: String) : ViewModel() {
+class ElectionsViewModel(
+    private val repository: ElectionsRepository? = null,
+    private val role: String,
+    private val receiptStore: ElectionReceiptStore? = null
+) : ViewModel() {
     private val allowed = role in setOf("STUDENT", "FACULTY", "PARENT")
-    private val _state = MutableStateFlow(ElectionsState(configured = repository != null && allowed))
+    private val _state = MutableStateFlow(
+        ElectionsState(configured = repository != null && allowed)
+    )
     val state: StateFlow<ElectionsState> = _state.asStateFlow()
+
+    init {
+        val savedReceipts = runCatching { receiptStore?.read().orEmpty() }.getOrDefault(emptyList())
+        _state.value = _state.value.copy(
+            receipts = savedReceipts,
+            receipt = savedReceipts.lastOrNull()
+        )
+    }
 
     fun refresh() {
         if (!allowed) { _state.value = _state.value.copy(error = "Voting is available only to eligible student, faculty, or parent accounts."); return }
@@ -72,12 +87,26 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
             val result = repo.cast(ballot.id, _state.value.selections)
             val latest = _state.value
             val newReceipt = result.getOrNull()
+            val updatedReceipts = if (newReceipt == null) {
+                latest.receipts
+            } else {
+                (latest.receipts.filterNot { it.electionId == newReceipt.electionId } + newReceipt)
+            }
+            val receiptSaveFailure = if (newReceipt != null) {
+                runCatching { receiptStore?.save(updatedReceipts) }.exceptionOrNull()
+            } else {
+                null
+            }
             _state.value = latest.copy(
                 loading = false,
                 ballot = if (newReceipt != null) latest.ballot?.copy(hasVoted = true) else latest.ballot,
                 receipt = newReceipt ?: latest.receipt,
-                receipts = if (newReceipt == null) latest.receipts else latest.receipts + newReceipt,
-                error = result.exceptionOrNull()?.message
+                receipts = updatedReceipts,
+                error = result.exceptionOrNull()?.message ?: if (receiptSaveFailure != null) {
+                    "Your ballot was submitted, but the receipt could not be saved securely on this device. Copy it before leaving this screen."
+                } else {
+                    null
+                }
             )
             if (result.isSuccess) {
                 refresh()
@@ -119,5 +148,8 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
     }
 
     fun back() { _state.value = _state.value.copy(ballot = null, selections = emptyMap(), verified = null, receiptInput = "", error = null) }
-    fun clear() { _state.value = ElectionsState(configured = repository != null && allowed) }
+    fun clear() {
+        runCatching { receiptStore?.clear() }
+        _state.value = ElectionsState(configured = repository != null && allowed)
+    }
 }
