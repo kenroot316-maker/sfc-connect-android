@@ -19,6 +19,7 @@ import ph.edu.sfc.connect.data.remote.excuses.ExcusesApi
 import ph.edu.sfc.connect.data.remote.media.MediaApi
 import ph.edu.sfc.connect.data.remote.finance.FinanceApi
 import ph.edu.sfc.connect.data.remote.faith.FaithApi
+import ph.edu.sfc.connect.data.remote.audit.AuditApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -135,6 +136,9 @@ object ApiClientFactory {
 
     fun createFaithApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): FaithApi =
         createValidatedRetrofit(baseUrl, httpClient).create(FaithApi::class.java)
+
+    fun createAuditApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AuditApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(AuditApi::class.java)
 
     fun createMediaApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): MediaApi =
         createValidatedRetrofit(
