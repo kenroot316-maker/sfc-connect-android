@@ -297,7 +297,10 @@ private fun StudentTaskDetailScreen(
                     Text("LEARNING", color = TaskMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Text("Task details", color = TaskInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(onClick = onBack) { Text("Back", color = TaskInk) }
+                OutlinedButton(
+                    onClick = onBack,
+                    enabled = !state.isAutosaving && !state.isSubmittingTask && !state.isStartingTask
+                ) { Text(if (state.isAutosaving) "Saving…" else "Back", color = TaskInk) }
             }
 
             state.detailErrorMessage?.let { message ->
