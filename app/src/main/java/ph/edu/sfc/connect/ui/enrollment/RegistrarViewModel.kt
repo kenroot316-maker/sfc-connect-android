@@ -24,7 +24,7 @@ data class RegistrarUiState(
     val activeTab: String = "directory",
     val sections: List<ph.edu.sfc.connect.domain.model.AcademicSection> = emptyList(),
     val writeBusy: Boolean = false,
-    val writeMessage: String? = null
+    val writeMessage: String? = null,\n    val sf1CsvContent: String? = null
 )
 
 class RegistrarViewModel(private val repository: EnrollmentRepository?, private val academicRepository: AcademicDataRepository?, private val role: String) : ViewModel() {
@@ -86,7 +86,29 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
             _state.value = _state.value.copy(loading = false, sf1 = result.getOrNull(), error = result.exceptionOrNull()?.message)
         }
     }
-    fun closeSf1() { _state.value = _state.value.copy(sf1 = null) }
+    fun closeSf1() { _state.value = _state.value.copy(sf1 = null) }\n\n    fun exportSf1Csv() {
+        val source = repository ?: return
+        val sectionId = _state.value.sectionIdInput
+        if (sectionId.isBlank()) { _state.value = _state.value.copy(error = "Choose a section before exporting SF1."); return }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null, writeMessage = null, sf1CsvContent = null)
+            val result = source.sf1Csv(sectionId)
+            _state.value = _state.value.copy(
+                loading = false,
+                sf1CsvContent = result.getOrNull(),
+                error = result.exceptionOrNull()?.message
+            )
+        }
+    }
+
+    fun finishSf1CsvExport(saved: Boolean) {
+        _state.value = _state.value.copy(
+            sf1CsvContent = null,
+            writeMessage = if (saved) "SF1 CSV file saved." else "SF1 CSV export was cancelled or could not be saved."
+        )
+    }
+
+
 
     fun enrollCandidate(studentId: String, sectionId: String) {
         if (!canWrite) { _state.value = _state.value.copy(error = "Only Registrar and campus/network administrators can enroll learners."); return }
