@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -337,7 +338,7 @@ private fun MetricBar(label: String, value: Int) {
         Surface(Modifier.fillMaxWidth(), color = Color(0xFFEDE6DC), shape = androidx.compose.foundation.shape.RoundedCornerShape(50)) {
             Box(Modifier.fillMaxWidth().padding(2.dp)) {
                 Surface(
-                    Modifier.fillMaxWidth(safe / 100f).padding(vertical = 1.dp).size(height = 7.dp, width = 1.dp),
+                    Modifier.fillMaxWidth(safe / 100f).padding(vertical = 1.dp).height(7.dp),
                     color = GovGold,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
                 ) {}
