@@ -175,7 +175,9 @@ class AdmissionAdminRepositoryImpl(
             ?: return Result.failure(AdmissionAdminFailure.SessionUnavailable)
         return try {
             block("Bearer $token", campus)
-        } catch (cancelled: CancellationException) {\n            throw cancelled\n        } catch (_: IOException) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
             Result.failure(AdmissionAdminFailure.NetworkUnavailable)
         } catch (_: Exception) {
             Result.failure(AdmissionAdminFailure.Unexpected)
@@ -186,7 +188,8 @@ class AdmissionAdminRepositoryImpl(
         if (!isSuccessful) return Result.failure(when (code()) {
             401 -> AdmissionAdminFailure.SessionExpired
             403 -> AdmissionAdminFailure.Forbidden
-            404 -> AdmissionAdminFailure.NotFound\n            409 -> AdmissionAdminFailure.Conflict
+            404 -> AdmissionAdminFailure.NotFound
+            409 -> AdmissionAdminFailure.Conflict
             429 -> AdmissionAdminFailure.TooManyRequests
             in 500..599 -> AdmissionAdminFailure.ServiceUnavailable
             else -> AdmissionAdminFailure.RequestRejected
@@ -198,7 +201,11 @@ class AdmissionAdminRepositoryImpl(
 
 private fun String?.clean(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
-internal fun canWriteAdmissionsRole(role: String): Boolean = role in setOf(\n    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"\n)\n\ninternal fun canReadAdmissionsRole(role: String): Boolean = role in setOf(
+internal fun canWriteAdmissionsRole(role: String): Boolean = role in setOf(
+    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"
+)
+
+internal fun canReadAdmissionsRole(role: String): Boolean = role in setOf(
     "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
 )
 
@@ -207,7 +214,8 @@ sealed class AdmissionAdminFailure(message: String) : Exception(message) {
     data object SessionUnavailable : AdmissionAdminFailure("Your session is unavailable. Sign in again.")
     data object SessionExpired : AdmissionAdminFailure("Your session has expired. Sign in again.")
     data object Forbidden : AdmissionAdminFailure("Your account is not permitted to view the admissions desk.")
-    data object NotFound : AdmissionAdminFailure("The requested admissions record was not found.")\n    data object Conflict : AdmissionAdminFailure("This admissions action conflicts with the current application or checklist state.")
+    data object NotFound : AdmissionAdminFailure("The requested admissions record was not found.")
+    data object Conflict : AdmissionAdminFailure("This admissions action conflicts with the current application or checklist state.")
     data object TooManyRequests : AdmissionAdminFailure("Please wait before trying again.")
     data object ServiceUnavailable : AdmissionAdminFailure("The admissions service is temporarily unavailable.")
     data object NetworkUnavailable : AdmissionAdminFailure("Unable to connect. Check your internet connection.")
