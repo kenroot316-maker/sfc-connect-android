@@ -66,7 +66,7 @@ screen or disabled button is never a security boundary.
 - A Retrofit client factory now requires an HTTPS base URL with no embedded credentials, query, or fragment. The caller must provide the base URL; none is hard-coded.
 - Session tokens are encrypted with AES-GCM using a non-exportable Android Keystore key. Private app preferences contain only the IV and ciphertext. A Keystore key invalidation or corrupt ciphertext clears the local session.
 - The authentication repository implements login, current-user lookup, and local sign-out. It never logs credentials or response bodies; 401 on current-user lookup clears the local session. Sign-out is local only because the inspected API has no remote logout endpoint.
-- No live API base URL or production request is configured. The app remains disconnected until an approved non-production HTTPS origin and test account are available.
+- The QA and Live variants now provide separate explicit API origins. Live authentication uses the production school API; QA uses isolated QA. Production login and transactional mobile workflows still require real-account/device verification.
 - The repository does not implement token refresh because the inspected API exposes no refresh endpoint.
 - A screen-level `SignInViewModel` exposes immutable loading/error/authenticated-user state through `StateFlow`. It refuses sign-in unless both a repository and explicit enabled configuration are supplied, clears the submitted password buffer, and delegates enabled sign-in to the repository. The sign-in form is wired to this ViewModel, but the composition root still injects no repository and explicitly disables sign-in.
 
@@ -715,7 +715,7 @@ available.
 
 ## Current environment wiring — 26 November 2026
 
-This section supersedes earlier milestone notes that described the app as disconnected.
+This section supersedes earlier milestone notes that described the app as disconnected; those notes are retained as milestone history only.
 
 - The `qa` product flavor targets `https://i-learn-qa-api.vercel.app/` and installs as `ph.edu.sfc.connect.qa` / **SFC Connect QA**.
 - The `live` product flavor targets `https://i-learn-api.vercel.app/` and installs as `ph.edu.sfc.connect` / **SFC Connect**.
