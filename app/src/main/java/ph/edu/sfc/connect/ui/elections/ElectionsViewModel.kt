@@ -39,6 +39,7 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
     }
 
     fun open(electionId: String) {
+        if (_state.value.loading) return
         val repo = repository ?: return
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null, ballot = null, selections = emptyMap(), receipt = null, verified = null)
@@ -51,6 +52,7 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
 
     fun toggle(positionId: String, candidateId: String) {
         val ballot = _state.value.ballot ?: return
+        if (!ballot.open || ballot.hasVoted || _state.value.loading || _state.value.receipt != null) return
         val position = ballot.positions.firstOrNull { it.id == positionId } ?: return
         val current = _state.value.selections[positionId].orEmpty()
         val next = if (candidateId in current) current - candidateId
@@ -59,8 +61,10 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
     }
 
     fun submitVote() {
+        val current = _state.value
+        if (current.loading || current.receipt != null) return
         val repo = repository ?: return
-        val ballot = _state.value.ballot ?: return
+        val ballot = current.ballot ?: return
         if (!ballot.open || ballot.hasVoted) return
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
@@ -74,6 +78,7 @@ class ElectionsViewModel(private val repository: ElectionsRepository? = null, pr
     fun setReceipt(value: String) { _state.value = _state.value.copy(receiptInput = value, verified = null) }
 
     fun verifyReceipt() {
+        if (_state.value.loading) return
         val repo = repository ?: return
         val ballot = _state.value.ballot ?: return
         val receipt = _state.value.receiptInput.trim()
