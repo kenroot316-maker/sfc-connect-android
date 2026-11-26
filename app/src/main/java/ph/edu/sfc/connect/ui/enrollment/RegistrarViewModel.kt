@@ -110,6 +110,24 @@ class RegistrarViewModel(private val repository: EnrollmentRepository?, private 
         }
     }
 
+    fun batchEnrollCandidates(studentIds: List<String>, sectionId: String) {
+        if (!canWrite) { _state.value = _state.value.copy(error = "Your role cannot enroll learners."); return }
+        if (studentIds.isEmpty() || sectionId.isBlank()) { _state.value = _state.value.copy(error = "Select learners and a destination section."); return }
+        val source = repository ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(writeBusy = true, writeMessage = null, error = null)
+            val result = source.batchEnroll(studentIds, sectionId)
+            _state.value = _state.value.copy(
+                writeBusy = false,
+                writeMessage = result.getOrNull()?.let {
+                    "Batch complete for ${it.sectionName}: ${it.createdCount} enrolled, ${it.skipped.size} skipped."
+                },
+                error = result.exceptionOrNull()?.message
+            )
+            if (result.isSuccess) refresh()
+        }
+    }
+
     fun reassignEnrollment(enrollmentId: String, sectionId: String) {
         if (!canWrite) { _state.value = _state.value.copy(error = "Your role cannot reassign learners."); return }
         if (sectionId.isBlank()) { _state.value = _state.value.copy(error = "Choose a destination section."); return }
