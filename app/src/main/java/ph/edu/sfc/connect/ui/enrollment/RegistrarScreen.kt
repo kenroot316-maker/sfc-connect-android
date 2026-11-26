@@ -21,6 +21,7 @@ private val RegistrarGold = Color(0xFFB68D4E)
 @Composable
 fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = RegistrarIvory) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -86,7 +87,7 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun RegistrarCard(title: String, subtitle: String, detail: String, onClick: (() -> Unit)? = null) {
-    Card(Modifier.fillMaxWidth(), onClick = onClick ?: {}, enabled = onClick != null, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(onClick = onClick ?: {}, modifier = Modifier.fillMaxWidth(), enabled = onClick != null, colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = RegistrarBrown, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = RegistrarBrown.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
