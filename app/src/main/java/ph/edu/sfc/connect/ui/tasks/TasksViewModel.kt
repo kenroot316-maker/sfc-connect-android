@@ -16,11 +16,13 @@ import ph.edu.sfc.connect.data.remote.tasks.StudentTaskSubmitResultDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskWorkRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTasksDto
 import ph.edu.sfc.connect.domain.repository.TasksRepository
+import ph.edu.sfc.connect.domain.repository.MediaRepository
 
 data class TaskAnswerDraft(
     val selectedOptionIds: List<String> = emptyList(),
     val textAnswer: String? = null,
-    val numericAnswer: Double? = null
+    val numericAnswer: Double? = null,
+    val fileAssetIds: List<String> = emptyList()
 )
 
 data class TasksUiState(
@@ -38,6 +40,7 @@ data class TasksUiState(
     val isStartingTask: Boolean = false,
     val isAutosaving: Boolean = false,
     val isSubmittingTask: Boolean = false,
+    val isUploadingAttachment: Boolean = false,
     val detailErrorMessage: String? = null,
     val taskStatusMessage: String? = null,
     val textResponse: String = "",
@@ -48,7 +51,8 @@ data class TasksUiState(
 
 class TasksViewModel(
     private val repository: TasksRepository?,
-    private val role: String
+    private val role: String,
+    private val mediaRepository: MediaRepository? = null
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(TasksUiState(isConfigured = repository != null))
     val uiState: StateFlow<TasksUiState> = _uiState.asStateFlow()
@@ -132,6 +136,7 @@ class TasksViewModel(
             isStartingTask = false,
             isAutosaving = false,
             isSubmittingTask = false,
+            isUploadingAttachment = false,
             detailErrorMessage = null,
             taskStatusMessage = if (preserveStatusMessage) _uiState.value.taskStatusMessage else null,
             textResponse = "",
@@ -173,7 +178,7 @@ class TasksViewModel(
             clearSelectedStudentTask()
             return
         }
-        if (current.isAutosaving || current.isSubmittingTask) {
+        if (current.isAutosaving || current.isSubmittingTask || current.isUploadingAttachment) {
             _uiState.value = current.copy(
                 detailErrorMessage = "Your current save or submission is still processing. Wait for it to finish before leaving this task."
             )
@@ -232,13 +237,13 @@ class TasksViewModel(
         if (role != "STUDENT" || _uiState.value.isStartingTask) return
         val detail = _uiState.value.studentTaskDetail ?: return
         val mode = detail.task.submissionMode.orEmpty()
-        if (mode.equals("FILE", ignoreCase = true) ||
-            mode.equals("PAPER", ignoreCase = true) ||
-            mode.equals("NONE", ignoreCase = true) ||
-            detail.questions.any { it.type.equals("FILE_UPLOAD", ignoreCase = true) }
-        ) {
+        if (mode.equals("PAPER", ignoreCase = true) || mode.equals("NONE", ignoreCase = true)) {
             _uiState.value = _uiState.value.copy(
-                detailErrorMessage = "This task requires a file or non-digital submission. Use the I-LEARN web portal or follow your teacher's paper instructions."
+                detailErrorMessage = if (mode.equals("PAPER", ignoreCase = true)) {
+                    "This task is submitted on paper. Follow your teacher's paper instructions."
+                } else {
+                    "This task does not require a digital submission."
+                }
             )
             return
         }
@@ -285,6 +290,84 @@ class TasksViewModel(
         scheduleAutosave()
     }
 
+    fun setTaskAttachmentError(message: String) {
+        _uiState.value = _uiState.value.copy(detailErrorMessage = message)
+    }
+
+    fun uploadStudentTaskImage(
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+        targetQuestionId: String? = null
+    ) {
+        val current = _uiState.value
+        val taskId = current.selectedStudentTaskId
+        val detail = current.studentTaskDetail
+        val uploader = mediaRepository
+        if (role != "STUDENT" || taskId == null || detail == null) return
+        if (current.isUploadingAttachment || current.isAutosaving || current.isSubmittingTask) return
+        if (detail.submission?.status?.uppercase() != "IN_PROGRESS") {
+            setTaskAttachmentError("Start this task before attaching an image.")
+            return
+        }
+        if (targetQuestionId == null &&
+            !detail.task.submissionMode.equals("FILE", ignoreCase = true)
+        ) {
+            setTaskAttachmentError("This task does not accept task-level file attachments.")
+            return
+        }
+        if (targetQuestionId != null) {
+            val question = detail.questions.firstOrNull { it.id == targetQuestionId }
+            if (question?.type?.equals("FILE_UPLOAD", ignoreCase = true) != true) {
+                setTaskAttachmentError("This question does not accept image attachments.")
+                return
+            }
+        }
+        if (uploader == null) {
+            setTaskAttachmentError("Secure image upload is not connected in this build.")
+            return
+        }
+
+        _uiState.value = current.copy(
+            isUploadingAttachment = true,
+            detailErrorMessage = null,
+            taskStatusMessage = null
+        )
+        viewModelScope.launch {
+            uploader.uploadTaskSubmissionImage(fileName, mimeType, bytes).fold(
+                onSuccess = { asset ->
+                    val latest = _uiState.value
+                    if (latest.selectedStudentTaskId == taskId) {
+                        val updated = if (targetQuestionId == null) {
+                            latest.copy(attachmentIds = latest.attachmentIds + asset.id)
+                        } else {
+                            val draft = latest.answerDrafts[targetQuestionId] ?: TaskAnswerDraft()
+                            latest.copy(
+                                answerDrafts = latest.answerDrafts + (
+                                    targetQuestionId to draft.copy(fileAssetIds = draft.fileAssetIds + asset.id)
+                                )
+                            )
+                        }
+                        _uiState.value = updated.copy(
+                            isUploadingAttachment = false,
+                            taskStatusMessage = "Image uploaded. Your task progress will be saved automatically.",
+                            editRevision = updated.editRevision + 1
+                        )
+                        scheduleAutosave()
+                    }
+                },
+                onFailure = { error ->
+                    if (_uiState.value.selectedStudentTaskId == taskId) {
+                        _uiState.value = _uiState.value.copy(
+                            isUploadingAttachment = false,
+                            detailErrorMessage = error.message ?: "Unable to upload this image."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
     fun saveStudentTaskProgress() {
         autosaveJob?.cancel()
         val taskId = _uiState.value.selectedStudentTaskId ?: return
@@ -307,7 +390,7 @@ class TasksViewModel(
         val current = _uiState.value
         if (current.selectedStudentTaskId != taskId ||
             current.studentTaskDetail?.submission?.status?.uppercase() != "IN_PROGRESS" ||
-            current.isAutosaving || current.isSubmittingTask
+            current.isAutosaving || current.isSubmittingTask || current.isUploadingAttachment
         ) return
 
         _uiState.value = current.copy(isAutosaving = true, detailErrorMessage = null)
@@ -351,9 +434,24 @@ class TasksViewModel(
             _uiState.value = current.copy(detailErrorMessage = "Start this task before submitting your work.")
             return
         }
-        if (requiresFileUpload(detail)) {
+        if (current.isUploadingAttachment) {
+            _uiState.value = current.copy(detailErrorMessage = "Wait for the image upload to finish before submitting.")
+            return
+        }
+        if (detail.task.submissionMode.equals("FILE", ignoreCase = true) && current.attachmentIds.isEmpty()) {
             _uiState.value = current.copy(
-                detailErrorMessage = "This task requires a file upload. Mobile file attachment is not available yet, so it cannot be safely submitted here."
+                detailErrorMessage = "Attach at least one JPEG, PNG or WebP image before submitting this file task."
+            )
+            return
+        }
+        val missingRequiredImage = detail.questions.firstOrNull { question ->
+            question.type.equals("FILE_UPLOAD", ignoreCase = true) &&
+                question.required &&
+                current.answerDrafts[question.id]?.fileAssetIds.isNullOrEmpty()
+        }
+        if (missingRequiredImage != null) {
+            _uiState.value = current.copy(
+                detailErrorMessage = "Attach an image to required file question ${missingRequiredImage.order} before submitting."
             )
             return
         }
@@ -399,7 +497,8 @@ class TasksViewModel(
                     questionId = questionId,
                     selectedOptionIds = answer.selectedOptionIds,
                     textAnswer = answer.textAnswer,
-                    numericAnswer = answer.numericAnswer
+                    numericAnswer = answer.numericAnswer,
+                    fileAssetIds = answer.fileAssetIds
                 )
             },
             textResponse = state.textResponse,
@@ -427,7 +526,8 @@ class TasksViewModel(
                     answer.questionId to TaskAnswerDraft(
                         selectedOptionIds = answer.selectedOptionIds,
                         textAnswer = answer.textAnswer,
-                        numericAnswer = answer.numericAnswer
+                        numericAnswer = answer.numericAnswer,
+                        fileAssetIds = answer.fileAssetIds
                     )
                 }.orEmpty()
                 val current = _uiState.value
