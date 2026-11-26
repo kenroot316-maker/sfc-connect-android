@@ -25,7 +25,13 @@ class AdminUsersRepositoryImpl(
     private val canCreateOrUpdate = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN")
     private val canReset = role in setOf("SUPER_ADMIN", "HR_OFFICER", "CAMPUS_ADMIN")
 
-    override suspend fun listUsers(query: String?, role: String?, active: Boolean?): Result<List<AdminUser>> {
+    override suspend fun listUsers(
+        query: String?,
+        role: String?,
+        active: Boolean?,
+        take: Int,
+        skip: Int
+    ): Result<List<AdminUser>> {
         if (!canRead) return Result.failure(AdminUsersFailure.Forbidden)
         return request { bearer, campus ->
             api.listUsers(
@@ -33,7 +39,9 @@ class AdminUsersRepositoryImpl(
                 campus,
                 query.clean(),
                 role.clean(),
-                active?.toString()
+                active?.toString(),
+                take.coerceIn(1, 300),
+                skip.coerceIn(0, 100000)
             ).checked { rows -> rows.map { it.toDomain() } }
         }
     }
