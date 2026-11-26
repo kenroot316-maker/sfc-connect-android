@@ -14,6 +14,17 @@ interface SchoolDataRepository {
     suspend fun markNotificationRead(id: String): Result<Int>
     suspend fun markAllNotificationsRead(): Result<Int>
     suspend fun announcements(limit: Int = 50): Result<List<Announcement>>
+    suspend fun publishAnnouncement(
+        title: String,
+        body: String,
+        audience: List<String>,
+        pinned: Boolean
+    ): Result<Announcement>
+    suspend fun publishSuspension(
+        date: String,
+        reason: String,
+        levels: List<String>
+    ): Result<Announcement>
 }
 
 data class NotificationPage(
