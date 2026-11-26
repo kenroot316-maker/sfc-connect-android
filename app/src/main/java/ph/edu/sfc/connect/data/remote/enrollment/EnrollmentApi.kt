@@ -1,0 +1,57 @@
+package ph.edu.sfc.connect.data.remote.enrollment
+
+import ph.edu.sfc.connect.data.remote.enrollment.dto.*
+import retrofit2.Response
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** Campus-scoped registrar/SIS reads. Server-side tenant and role guards are authoritative. */
+interface EnrollmentApi {
+    @GET("v1/enrollment/students")
+    suspend fun directory(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Query("q") query: String? = null,
+        @Query("levelType") levelType: String? = null,
+        @Query("gradeLevel") gradeLevel: String? = null,
+        @Query("status") status: String? = null,
+        @Query("limit") limit: Int = 200
+    ): Response<List<EnrollmentDirectoryRowDto>>
+
+    @GET("v1/enrollment")
+    suspend fun enrollments(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Query("academicYearId") academicYearId: String? = null,
+        @Query("sectionId") sectionId: String? = null,
+        @Query("levelType") levelType: String? = null,
+        @Query("status") status: String? = null,
+        @Query("q") query: String? = null,
+        @Query("limit") limit: Int = 200
+    ): Response<List<EnrollmentRecordDto>>
+
+    @GET("v1/enrollment/candidates")
+    suspend fun candidates(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Query("academicYearId") academicYearId: String? = null,
+        @Query("q") query: String? = null,
+        @Query("limit") limit: Int = 100
+    ): Response<EnrollmentCandidatesDto>
+
+    @GET("v1/enrollment/students/{id}")
+    suspend fun profile(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") studentId: String
+    ): Response<LearnerProfileDto>
+
+    @GET("v1/enrollment/sf1")
+    suspend fun sf1(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Query("sectionId") sectionId: String
+    ): Response<Sf1ReportDto>
+}
