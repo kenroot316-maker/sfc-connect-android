@@ -711,3 +711,27 @@ submit the application. Unit tests cover identical records, single-field
 differences, blank-versus-populated fields, and broad field coverage.
 Android build and tests remain unverified until a complete runner result is
 available.
+
+
+## Current environment wiring — 26 November 2026
+
+This section supersedes earlier milestone notes that described the app as disconnected.
+
+- The `qa` product flavor targets `https://i-learn-qa-api.vercel.app/` and installs as `ph.edu.sfc.connect.qa` / **SFC Connect QA**.
+- The `live` product flavor targets `https://i-learn-api.vercel.app/` and installs as `ph.edu.sfc.connect` / **SFC Connect**.
+- The main activity now constructs authentication, admissions, and role-workspace repositories from the selected flavor's API base URL. A Live build therefore signs in against the production I-LEARN auth service; it does not use QA credentials or data.
+- The production API health endpoint `GET /v1/health/live` and database readiness endpoint `GET /v1/health/ready` both returned HTTP 200 on 26 November 2026; the latter reported `db: up`. This is an availability check only, not proof that each mobile workflow has been end-to-end tested.
+- The production API deployment is one commit behind the source branch inspected on 26 November 2026; the only intervening commit was a browser route-check test change. The mobile client must still tolerate endpoint-level authorization and validation errors.
+- Current mobile modules already have real API adapters/repository boundaries for authentication, announcements and notifications, academic catalogue, student portal, parent portal, elections and election administration, and admissions review. Availability of an adapter does not imply every corresponding web feature has been completed in mobile UI.
+- Important remaining backend features requiring native mobile implementation and integration include faculty attendance and gradebook workflows, tasks and assessments, finance and statements, enrollment and learner records, excuse letters, staff/user administration, profile changes, audit/network/tenancy controls, media upload handling, and the remaining campus-specific settings and feature gates.
+- The existing communication client covers announcements and notifications; it is not yet a full real-time peer-to-peer chat implementation. Do not present it as live chat.
+- Production operations must be user-initiated, reviewed, and confirmed in the UI. Automated CI stays on QA and unit tests; do not run production mutations as a test. Mock GCash/Maya flows must remain disabled in the Live environment.
+
+### CI tasks and artifacts
+
+The Windows self-hosted runner builds and tests:
+
+- `gradle :app:testQaDebugUnitTest :app:testLiveDebugUnitTest`
+- `gradle :app:assembleQaDebug :app:assembleLiveDebug`
+
+It uploads `sfc-connect-qa-debug` and `sfc-connect-live-debug` separately. The Live debug APK is suitable for direct phone installation for controlled school-account testing. It is debug-signed and is not the final store/release signing configuration.
