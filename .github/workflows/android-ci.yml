@@ -47,7 +47,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-          cache-disabled: true
+          # Keep Gradle's user-home cache between CI runs on this self-hosted runner.
+          cache-disabled: false
 
       - name: Verify Gradle configuration
         shell: cmd
@@ -55,11 +56,11 @@ jobs:
 
       - name: Run unit tests
         shell: cmd
-        run: gradle --no-daemon --stacktrace --refresh-dependencies :app:testDebugUnitTest
+        run: gradle --stacktrace :app:testDebugUnitTest
 
       - name: Assemble debug APK
         shell: cmd
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --stacktrace :app:assembleDebug
 
       - name: Upload debug APK
         if: success()
