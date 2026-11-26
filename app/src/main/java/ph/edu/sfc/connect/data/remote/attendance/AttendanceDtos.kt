@@ -152,3 +152,170 @@ data class StaffAttendanceScanMarkDto(
     val timeIn: String? = null,
     val timeOut: String? = null
 )
+
+
+/** Session lists are campus-scoped; FACULTY visibility is further filtered by the API. */
+data class AttendanceSessionListDto(
+    val date: String = "",
+    val isToday: Boolean = false,
+    val sessions: List<AttendanceSessionListItemDto> = emptyList()
+)
+
+data class AttendanceSessionListItemDto(
+    val id: String = "",
+    val status: String = "",
+    val mode: String = "",
+    val sectionId: String = "",
+    val sectionName: String = "",
+    val gradeLevel: String = "",
+    val levelType: String = "",
+    val loadId: String? = null,
+    val subjectCode: String? = null,
+    val subjectName: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val graceMinutes: Int = 15,
+    val openedAt: String? = null,
+    val openedByName: String? = null,
+    val closedAt: String? = null,
+    val marked: Int = 0
+)
+
+data class AttendanceOpenSessionRequestDto(
+    val loadId: String? = null,
+    val sectionId: String? = null,
+    val date: String? = null,
+    val graceMinutes: Int = 15,
+    val startsAt: String? = null,
+    val endsAt: String? = null
+)
+
+data class AttendanceSessionBoardDto(
+    val session: AttendanceSessionDetailsDto,
+    val rows: List<AttendanceSessionRowDto> = emptyList(),
+    val scans: List<AttendanceSessionScanDto> = emptyList(),
+    val summary: AttendanceSessionSummaryDto? = null,
+    val created: Boolean? = null
+)
+
+data class AttendanceSessionDetailsDto(
+    val id: String = "",
+    val status: String = "",
+    val mode: String = "",
+    val date: String = "",
+    val sectionId: String = "",
+    val sectionName: String = "",
+    val gradeLevel: String = "",
+    val levelType: String = "",
+    val program: String? = null,
+    val loadId: String? = null,
+    val subjectCode: String? = null,
+    val subjectName: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val graceMinutes: Int = 15,
+    val openedAt: String? = null,
+    val openedByName: String? = null,
+    val closedAt: String? = null
+)
+
+data class AttendanceSessionRowDto(
+    val enrollmentId: String = "",
+    val studentId: String = "",
+    val lrn: String? = null,
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val middleName: String? = null,
+    val sex: String? = null,
+    val status: String? = null,
+    val timeIn: String? = null,
+    val timeOut: String? = null,
+    val minutesLate: Int? = null,
+    val note: String? = null,
+    val scanned: Boolean = false
+) {
+    val displayName: String
+        get() = listOfNotNull(lastName, firstName, middleName)
+            .filter(String::isNotBlank)
+            .joinToString(", ")
+            .ifBlank { "Learner" }
+}
+
+data class AttendanceSessionScanDto(
+    val id: String = "",
+    val kind: String = "",
+    val result: String = "",
+    val idValue: String = "",
+    val scannedAt: String? = null,
+    val deviceLabel: String? = null,
+    val scannedByName: String? = null,
+    val personName: String? = null
+)
+
+data class AttendanceSessionSummaryDto(
+    val total: Int = 0,
+    val marked: Int = 0,
+    val unmarked: Int = 0,
+    val present: Int = 0,
+    val late: Int = 0,
+    val absent: Int = 0,
+    val excused: Int = 0,
+    val rate: Double? = null
+)
+
+data class AttendanceSessionScanRequestDto(
+    val sessionId: String,
+    val idValue: String,
+    val kind: String,
+    val deviceLabel: String = "SFC Connect Android"
+)
+
+data class AttendanceSessionScanResponseDto(
+    val result: String = "",
+    val applied: Boolean = false,
+    val message: String = "",
+    val scannedAt: String? = null,
+    val kind: String = "",
+    val scanId: String? = null,
+    val person: AttendanceSessionScanPersonDto? = null,
+    val mark: AttendanceSessionScanMarkDto? = null
+)
+
+data class AttendanceSessionScanPersonDto(
+    val kind: String? = null,
+    val name: String? = null,
+    val reference: String? = null
+)
+
+data class AttendanceSessionScanMarkDto(
+    val status: String? = null,
+    val minutesLate: Int? = null,
+    val timeIn: String? = null,
+    val timeOut: String? = null
+)
+
+data class AttendanceScanLogDto(
+    val from: String = "",
+    val to: String = "",
+    val scans: List<AttendanceScanLogEntryDto> = emptyList(),
+    val summary: AttendanceScanLogSummaryDto? = null
+)
+
+data class AttendanceScanLogEntryDto(
+    val id: String = "",
+    val kind: String = "",
+    val result: String = "",
+    val idValue: String = "",
+    val scannedAt: String? = null,
+    val deviceLabel: String? = null,
+    val personName: String? = null,
+    val scannedByName: String? = null,
+    val sessionId: String? = null,
+    val sectionName: String? = null
+)
+
+data class AttendanceScanLogSummaryDto(
+    val total: Int = 0,
+    val accepted: Int = 0,
+    val rejected: Int = 0
+)
