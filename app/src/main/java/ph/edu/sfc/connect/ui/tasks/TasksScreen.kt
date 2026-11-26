@@ -24,6 +24,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskQuestionDto
 
@@ -63,6 +66,8 @@ private val TaskGold = Color(0xFFB68D4E)
 fun TasksScreen(viewModel: TasksViewModel, role: String) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showCreateFacultyTask by remember { mutableStateOf(false) }
+    var taskAwaitingPublishConfirmation by remember { mutableStateOf<String?>(null) }
     var uploadTargetQuestionId by remember { mutableStateOf<String?>(null) }
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -147,7 +152,21 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                 Icon(Icons.Outlined.Assignment, contentDescription = "Tasks", tint = TaskGold)
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (role == "FACULTY") {
+                    Button(
+                        onClick = {
+                            viewModel.clearFacultyActionMessages()
+                            showCreateFacultyTask = true
+                        },
+                        enabled = !state.isLoading && state.facultyLoads.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(containerColor = TaskInk)
+                    ) { Text("Create task") }
+                }
                 OutlinedButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
                     Icon(Icons.Outlined.Refresh, contentDescription = null, tint = TaskInk)
                     Text("  Refresh", color = TaskInk)
@@ -162,6 +181,18 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                     Text(message, Modifier.padding(14.dp), color = TaskMuted, fontSize = 13.sp, lineHeight = 19.sp)
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+            if (role == "FACULTY") {
+                state.facultyActionError?.let { message ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF8E8E4)), shape = RoundedCornerShape(13.dp)) {
+                        Text(message, Modifier.padding(12.dp), color = Color(0xFF8F332B), fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
+                state.facultyActionMessage?.let { message ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1E8)), shape = RoundedCornerShape(13.dp)) {
+                        Text(message, Modifier.padding(12.dp), color = Color(0xFF466B4A), fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
             }
             if (state.isLoading) {
                 Column(Modifier.fillMaxWidth().padding(30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -200,17 +231,70 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
                     }
                     Spacer(Modifier.height(12.dp))
                     if (feed.tasks.isEmpty()) {
-                        EmptyTasks("No tasks have been created for your assigned teaching loads.")
+                        EmptyTasks("No tasks have been created for your assigned teaching loads. Create a draft for one of your teaching loads.")
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(feed.tasks, key = { it.id }) { task -> FacultyTaskCard(task) }
+                            items(feed.tasks, key = { it.id }) { task ->
+                                FacultyTaskCard(
+                                    task = task,
+                                    isPublishing = state.publishingFacultyTaskId == task.id,
+                                    onPublish = if (task.status.equals("DRAFT", ignoreCase = true)) {
+                                        { taskAwaitingPublishConfirmation = task.id }
+                                    } else null
+                                )
+                            }
                         }
                     }
                 } else if (state.errorMessage == null) {
                     EmptyTasks("Your task centre will appear here.")
                 }
+                if (state.facultyLoads.isEmpty() && !state.isLoadingFacultyLoads) {
+                    Text("No teaching loads are assigned to this account. Task authoring is available only for your own assigned classes.", color = TaskMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                }
             }
         }
+    }
+
+    if (showCreateFacultyTask) {
+        CreateFacultyTaskDialog(
+            loads = state.facultyLoads,
+            isCreating = state.isCreatingFacultyTask,
+            errorMessage = state.facultyActionError,
+            onDismiss = { if (!state.isCreatingFacultyTask) showCreateFacultyTask = false },
+            onCreate = { loadId, kind, title, instructions, component, mode, maxScore ->
+                viewModel.createFacultyTask(loadId, kind, title, instructions, component, mode, maxScore)
+            }
+        )
+    }
+
+    taskAwaitingPublishConfirmation?.let { taskId ->
+        AlertDialog(
+            onDismissRequest = { if (state.publishingFacultyTaskId == null) taskAwaitingPublishConfirmation = null },
+            title = { Text("Publish this task?", color = TaskInk, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Publishing makes this task available to eligible learners in the selected class. Check the title, instructions, submission mode and score first. Quiz authoring is not yet available in this app.",
+                    color = TaskMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.publishFacultyTask(taskId)
+                        taskAwaitingPublishConfirmation = null
+                    },
+                    enabled = state.publishingFacultyTaskId == null
+                ) { Text(if (state.publishingFacultyTaskId == taskId) "Publishing…" else "Publish", color = TaskInk, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskAwaitingPublishConfirmation = null }, enabled = state.publishingFacultyTaskId == null) {
+                    Text("Review first", color = TaskMuted)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
