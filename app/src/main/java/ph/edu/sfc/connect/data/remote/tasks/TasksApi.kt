@@ -65,6 +65,42 @@ interface TasksApi {
         @Path("id") taskId: String
     ): Response<FacultyTaskActionResultDto>
 
+    @GET("v1/tasks/{id}")
+    suspend fun facultyTaskDetail(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<FacultyTaskAuthorDetailDto>
+
+    @PATCH("v1/tasks/{id}")
+    suspend fun updateFacultyTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String,
+        @Body body: UpdateFacultyTaskRequestDto
+    ): Response<FacultyTaskActionResultDto>
+
+    @POST("v1/tasks/{id}/archive")
+    suspend fun archiveFacultyTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<FacultyTaskActionResultDto>
+
+    @POST("v1/tasks/{id}/unarchive")
+    suspend fun unarchiveFacultyTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<FacultyTaskActionResultDto>
+
+    @POST("v1/tasks/{id}/duplicate")
+    suspend fun duplicateFacultyTask(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") taskId: String
+    ): Response<FacultyTaskActionResultDto>
+
     @GET("v1/student/tasks/{id}")
     suspend fun studentTaskDetail(
         @Header("Authorization") bearerToken: String,

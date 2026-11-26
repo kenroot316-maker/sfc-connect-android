@@ -207,6 +207,33 @@ data class FacultyTaskActionResultDto(
     val ok: Boolean? = null
 )
 
+/** Author-only detail projection. Gson ignores the extra question/rubric fields not needed by this dialog. */
+data class FacultyTaskAuthorDetailDto(
+    val task: FacultyTaskAuthorInfoDto,
+    val canAuthor: Boolean = false
+)
+
+data class FacultyTaskAuthorInfoDto(
+    val id: String,
+    val title: String,
+    val instructions: String? = null,
+    val kind: String? = null,
+    val status: String? = null,
+    val component: String? = null,
+    val submissionMode: String? = null,
+    val loadId: String? = null,
+    val maxScore: Double? = null
+)
+
+/** Only fields the teacher changed are sent; omitted values remain server-owned. */
+data class UpdateFacultyTaskRequestDto(
+    val title: String,
+    val instructions: String,
+    val component: String,
+    val submissionMode: String,
+    val maxScore: Double? = null
+)
+
 
 /** Teacher/oversight board projection; answer keys and private learner data are not included. */
 data class FacultyTaskBoardDto(
@@ -328,11 +355,19 @@ data class FacultyTaskGradingAnswerDto(
 
 
 /** A teacher's grading submission request. The server remains authoritative for load ownership and score bounds. */
+data class GradeTaskAnswerInputDto(
+    val questionId: String,
+    val awardedPoints: Double,
+    val feedback: String? = null
+)
+
+/** Per-question marks and an optional overall mark are submitted together. */
 data class GradeTaskSubmissionRequestDto(
     val score: Double,
     val feedback: String? = null,
     @SerializedName("return")
-    val returnToLearner: Boolean = false
+    val returnToLearner: Boolean = false,
+    val answers: List<GradeTaskAnswerInputDto> = emptyList()
 )
 
 /** Result returned after a submission is graded. */
