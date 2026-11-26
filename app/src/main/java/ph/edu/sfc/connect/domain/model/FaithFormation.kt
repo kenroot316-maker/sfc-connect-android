@@ -22,3 +22,26 @@ data class FaithFormationEvent(
     val upcoming: Boolean,
     val attendanceCount: Int
 )
+
+data class FaithSacramentRecord(
+    val id: String,
+    val studentName: String,
+    val lrn: String?,
+    val type: String,
+    val churchName: String?,
+    val date: String?,
+    val officiant: String?,
+    val notes: String?
+)
+
+data class FaithServiceHourLog(
+    val id: String,
+    val studentName: String,
+    val lrn: String?,
+    val date: String,
+    val hours: Double,
+    val description: String,
+    val status: String,
+    val reviewNote: String?,
+    val reviewerName: String?
+)
