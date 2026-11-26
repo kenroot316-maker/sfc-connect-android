@@ -44,8 +44,32 @@ class ParentPortalRepositoryImpl(
                         ParentAssessment(item.academicYear?.code, item.total, item.paid, item.balance,
                             item.items.map { ParentAssessmentItem(it.name, it.amount) })
                     },
-                    f.payments.map { ParentPayment(it.orNumber, it.amount, it.method, it.status, it.paidAt) })
-                ParentChildDetail(profile, grades, attendance, finance)
+                    f.payments.map { ParentPayment(
+                        orNumber = it.orNumber,
+                        amount = it.amount,
+                        method = it.method,
+                        status = it.status,
+                        paidAt = it.paidAt,
+                        id = it.id,
+                        reference = it.reference,
+                        note = it.note
+                    ) })
+                val scheduleDto = dto.schedule
+                val schedule = StudentScheduleData(
+                    termCode = scheduleDto?.term?.code,
+                    sectionName = scheduleDto?.section?.name,
+                    rows = scheduleDto?.rows.orEmpty().map { row ->
+                        StudentScheduleClass(
+                            code = row.code,
+                            subject = row.subject,
+                            facultyName = row.facultyName,
+                            entries = row.schedule.map { entry ->
+                                StudentScheduleEntry(entry.day, entry.start, entry.end, entry.room)
+                            }
+                        )
+                    }
+                )
+                ParentChildDetail(profile, grades, attendance, finance, schedule)
             }
         }
     }
