@@ -365,3 +365,11 @@ fun AdmissionRequirementsDialog(
         )
     }
 }
+
+@Composable
+fun NoticeCard(message: String, success: Boolean) {
+    val tint = if (success) LifecycleGreen else LifecycleRed
+    Surface(Modifier.fillMaxWidth(), color = tint.copy(alpha = 0.09f), shape = RoundedCornerShape(10.dp)) {
+        Text(message, Modifier.padding(12.dp), color = tint, fontSize = 12.sp)
+    }
+}
