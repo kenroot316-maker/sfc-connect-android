@@ -4,6 +4,9 @@ import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Path
+import retrofit2.http.Body
+import retrofit2.http.PATCH
+import retrofit2.http.POST
 import retrofit2.http.Query
 
 /** Campus-scoped registrar/SIS reads. Server-side tenant and role guards are authoritative. */
@@ -46,6 +49,21 @@ interface EnrollmentApi {
         @Header("x-tenant-id") campusId: String,
         @Path("id") studentId: String
     ): Response<LearnerProfileDto>
+
+    @POST("v1/enrollment")
+    suspend fun createEnrollment(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Body body: CreateEnrollmentRequestDto
+    ): Response<EnrollmentRecordDto>
+
+    @PATCH("v1/enrollment/{id}")
+    suspend fun updateEnrollment(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Path("id") enrollmentId: String,
+        @Body body: UpdateEnrollmentRequestDto
+    ): Response<EnrollmentRecordDto>
 
     @GET("v1/enrollment/sf1")
     suspend fun sf1(
