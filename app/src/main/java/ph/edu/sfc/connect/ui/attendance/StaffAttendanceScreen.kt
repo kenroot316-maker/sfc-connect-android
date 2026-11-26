@@ -57,7 +57,6 @@ fun StaffAttendanceScreen(viewModel: StaffAttendanceViewModel, onBack: () -> Uni
             when (state.tab) {
                 StaffAttendanceTab.MY_RECORD -> MyStaffAttendanceContent(
                     month = state.month,
-                    date = state.date,
                     report = state.monthRecord,
                     scanKind = viewModel.suggestedScanKind(),
                     canScan = viewModel.canScanSelf(),
@@ -72,6 +71,7 @@ fun StaffAttendanceScreen(viewModel: StaffAttendanceViewModel, onBack: () -> Uni
                     staff = state.dayOverview?.summary?.staff ?: 0,
                     recorded = state.dayOverview?.summary?.recorded ?: 0,
                     notRecorded = state.dayOverview?.summary?.notIn ?: 0,
+                    loaded = state.dayOverview != null,
                     onPreviousDay = { viewModel.changeDate(-1) },
                     onNextDay = { viewModel.changeDate(1) },
                     nextDisabled = state.date >= currentManilaDateForUi()
@@ -99,7 +99,6 @@ fun StaffAttendanceScreen(viewModel: StaffAttendanceViewModel, onBack: () -> Uni
 @Composable
 private fun ColumnScope.MyStaffAttendanceContent(
     month: String,
-    date: String,
     report: ph.edu.sfc.connect.data.remote.attendance.StaffAttendanceMonthDto?,
     scanKind: String?,
     canScan: Boolean,
@@ -130,7 +129,7 @@ private fun ColumnScope.MyStaffAttendanceContent(
                 StaffMetric("Absent", report.summary?.absent ?: 0, StaffRed)
                 StaffMetric("Excused", report.summary?.excused ?: 0, StaffMuted)
             }
-            Text((report.summary?.recorded ?: report.rows.size).toString() + " recorded day(s) • " + report.days + " scheduled day(s)", color = StaffMuted, fontSize = 11.sp)
+            Text((report.summary?.recorded ?: report.rows.size).toString() + " recorded day(s) • " + report.days + " calendar day(s) in this month", color = StaffMuted, fontSize = 11.sp)
         }
     }
     if (month == currentManilaMonthForUi()) {
@@ -145,7 +144,7 @@ private fun ColumnScope.MyStaffAttendanceContent(
             canScan -> StaffNotice("Your check-in and check-out scans are already recorded for today.", true)
             else -> StaffNotice("You can review your own attendance here. Your role is not authorized to use the staff scan station.", false)
         }
-        report.rows.firstOrNull { it.date == date }?.let { StaffTodayRecord(it) }
+        report.rows.firstOrNull { it.date == currentManilaDateForUi() }?.let { StaffTodayRecord(it) }
     }
     Text("Daily records", color = StaffInk, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     if (report.rows.isEmpty()) {
@@ -164,6 +163,7 @@ private fun ColumnScope.CampusStaffAttendanceContent(
     staff: Int,
     recorded: Int,
     notRecorded: Int,
+    loaded: Boolean,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     nextDisabled: Boolean
@@ -185,7 +185,7 @@ private fun ColumnScope.CampusStaffAttendanceContent(
     }
     Text("Not recorded is not the same as absent. A person is absent only when the attendance record explicitly says so.", color = StaffMuted, fontSize = 11.sp)
     if (rows.isEmpty()) {
-        StaffEmpty("Loading campus staff attendance…")
+        StaffEmpty(if (loaded) "No active staff accounts were returned for this campus and date." else "Loading campus staff attendance…")
     } else {
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(rows, key = { it.userId }) { row ->
