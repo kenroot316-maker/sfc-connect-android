@@ -108,3 +108,15 @@ Role predicates found in Android source:
 - Related Retrofit APIs, ViewModels and Compose screens under `ui/{academic,admissions,attendance,communication,elections,excuses,faculty,grading,parent,student,tasks}`.
 
 **This matrix is a static audit artifact. It does not certify every feature as implemented, tested, QA verified or production verified.**
+
+
+## 2026-11-26 implementation update — M17 task workflows
+
+The Android branch now has learner task detail/start/autosave/submit/history and image-only task attachments in source. It also adds a first faculty/leadership authoring slice:
+- The task service catalog now exposes Task Centre to `FACULTY`, `SUPER_ADMIN`, `CAMPUS_ADMIN`, `REGISTRAR`, `PRINCIPAL`, `DEAN`, but the API returns only tasks/loads owned by the authenticated user's assigned teaching loads.
+- Non-quiz draft creation is supported for Assignment, Activity and Project.
+- Component choices are constrained in the UI to WW/PT/QA for Basic Ed and FINAL for College; the backend enforces the same rules.
+- Draft publishing is a separate confirmed server operation. Quiz/ONLINE publish is blocked in the app until the question builder exists.
+- Still missing: task edit, archive/unarchive/duplicate, question builder, board/CSV, grading queue/manual grading, accommodations/bulk, gradebook push and analytics.
+
+This is implementation status only. Latest matching CI and isolated QA role/tenant tests remain pending; no task was created or published in production.
