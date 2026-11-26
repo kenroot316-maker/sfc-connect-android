@@ -50,36 +50,49 @@ The web API exposes a substantially richer M17 task lifecycle than the Android i
 - Basic Ed task components are WW/PT/QA; College tasks feed FINAL only. Gradebook push uses the grading service and its lock/authorization rules.
 - Task questions freeze after learners have answered; the service prevents editing question structure or submission mode in ways that would invalidate stored answers.
 
-## Android implementation inspected
+## Android implementation — updated 2026-11-26
 
-- `TasksApi.kt` declares only:
-  - `GET /v1/student/tasks`
-  - `GET /v1/tasks`
-- `TasksRepositoryImpl.kt` calls only those two list methods. It checks local role string (STUDENT/FACULTY), reads the encrypted bearer token and sends `x-tenant-id` from the server-returned authenticated user's campus ID.
-- `TasksViewModel.kt` loads one student feed or one faculty feed. It does not expose task detail, authoring, question builder, board, grading, override, bulk, export, analytics, autosave, submit, attempts or gradebook push operations.
-- `TasksScreen.kt` shows counters and task cards, but the inspected student/faculty task cards have no click action and there is no task-detail route in the current app navigation. A learner therefore cannot open an assignment/quiz to work on it from this screen.
-- The faculty task centre is a read-only list, not a task-authoring or grading workflow. The UI has a refresh action only.
-- No offline task editing/submission queue is present; this is appropriate for sensitive timed/graded operations unless a carefully designed safe offline protocol is separately approved.
+The first Android source crosswalk above was accurate at the time of the initial pass, but learner-side implementation has since advanced.
 
-## Parity classification
+Current learner implementation in the working branch:
+- `TasksApi.kt` now declares list, learner detail, start/resume, autosave, submit and attempt-history operations.
+- `TasksRepositoryImpl.kt` implements those operations for the authenticated `STUDENT` role, using bearer token and the server-returned campus context.
+- `TasksViewModel.kt` handles detail loading, saved-answer restoration, answer state, revision-aware debounced autosave, flush-on-back, submit, server-time expiry, history and feedback. It does not queue sensitive work offline.
+- `TasksScreen.kt` has clickable student task cards, learner-safe detail view, supported quiz/answer controls, explicit submit confirmation, server-expiry countdown, auto-submit request after the server-issued deadline, and attempt history.
+- Task answer history must load successfully before editing or submitting is enabled. The backend's response projection omits answer keys and question explanations.
+- The authenticated media pipeline now supports JPEG, PNG and WebP image attachments only (5 MB each). Android supports task-level FILE images and question-level FILE_UPLOAD images, links server asset IDs through autosave/submit, allows image removal, and enforces the DTO limits (20 task-level IDs, 10 per question). PDF and Office files remain unsupported by the backend and are not claimed as mobile supported.
+- Faculty task UI remains a read-only list. No faculty task authoring, question builder, board, grading, override, bulk actions, gradebook bridge, CSV export or analytics has been added.
+- No parent/teacher/oversight learner-task view has been added.
+- No offline task edit/submission queue is present; this is intentional for timed/graded sensitive operations.
+
+The server remains authoritative for learner identity, enrollment, eligibility, start/expiry time, submission acceptance, late penalties and grading. Client timers are for display and to request submission; they do not decide the result.
+
+## Updated parity classification
 
 | Workflow | Current Android status | Evidence / gap |
 |---|---|---|
-| Student task to-do list | Partially wired | GET list, summary counts and cards present; no card navigation |
-| Student task detail / safe quiz projection | Not started | No API method, repository method, ViewModel state or screen |
-| Start/resume timed attempt | Not started | No POST start method or attempt UI |
-| Answer editor / autosave | Not started | No PATCH autosave or local draft interaction |
-| Submit / attempt history / feedback | Not started | No submit or submission-history API/UI |
-| Faculty teaching-load picker | Not started | No GET loads method or picker UI |
-| Faculty task list | Partially wired | GET list, counts and cards; no detail navigation |
-| Task authoring/edit/publish/archive/duplicate | Not started | No API or UI workflow |
-| Quiz question/option builder | Not started | No API or UI workflow |
-| Teacher board and CSV export | Not started | No API or UI workflow |
-| Manual grading and feedback | Not started | No API or UI workflow |
-| Student overrides and bulk actions | Not started | No API or UI workflow |
-| Gradebook push preview and commit | Not started | No API or UI workflow |
-| Task analytics | Not started | No API or UI workflow |
-| Parent/teacher/oversight learner task read | Not started | No API or UI workflow |
+| Student task to-do list | Wired, QA pending | GET list, summary counts and clickable cards |
+| Student task detail / safe quiz projection | Implemented in source, CI/QA pending | GET detail; answer key and explanation omitted by web service |
+| Start/resume timed attempt | Implemented in source, CI/QA pending | Server-stamped start, attempt/resume |
+| Answer editor | Implemented in source, CI/QA pending | Supported question types; FILE_UPLOAD uses image attachments only |
+| Autosave | Implemented in source, CI/QA pending | Debounced, revision-aware save; flush-on-back |
+| Submit / attempt history / feedback | Implemented in source, CI/QA pending | Explicit confirm, submit, history and result read |
+| Timed auto-submit request | Implemented in source, CI/QA pending | Countdown from server expiry; server determines final outcome |
+| Image attachment upload/removal | Implemented in source, CI/QA pending | Authenticated TASK_SUBMISSION JPEG/PNG/WebP only; max 5 MB |
+| PDF/Office attachments | Not supported by backend | Must not be presented as supported in the native client |
+| Faculty teaching-load picker | Not started | No GET loads picker in native UI |
+| Faculty task list | Partially wired | GET list, counts and cards only |
+| Task authoring/edit/publish/archive/duplicate | Not started | No native authoring workflow |
+| Quiz question/option builder | Not started | No native builder |
+| Teacher board and CSV export | Not started | No board/export workflow |
+| Manual grading and feedback | Not started | No task grading workflow |
+| Student overrides and bulk actions | Not started | No native workflow |
+| Gradebook push preview and commit | Not started | No native gradebook bridge |
+| Task analytics | Not started | No native analytics |
+| Parent/teacher/oversight learner task read | Not started | No native learner-progress view |
+
+Detailed media constraints and QA test plan: `docs/android-media-coursework-attachment-crosswalk-pass-9.md`.
+
 
 ## Implementation sequence recommended
 
