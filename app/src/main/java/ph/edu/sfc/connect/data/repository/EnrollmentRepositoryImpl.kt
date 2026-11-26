@@ -40,6 +40,18 @@ class EnrollmentRepositoryImpl(
         api.createEnrollment(bearer, campus, CreateEnrollmentRequestDto(studentId, sectionId)).checked { it.toDomain() }
     }
 
+    override suspend fun batchEnroll(studentIds: List<String>, sectionId: String) = writeRequest { bearer, campus ->
+        val ids = studentIds.map(String::trim).filter(String::isNotEmpty).distinct()
+        if (ids.isEmpty() || sectionId.isBlank()) return@writeRequest Result.failure(EnrollmentFailure.InvalidRequest)
+        api.batchEnroll(bearer, campus, BatchEnrollmentRequestDto(ids, sectionId)).checked { response ->
+            BatchEnrollmentResult(
+                sectionName = response.section.name,
+                createdCount = response.created.size,
+                skipped = response.skipped.map { "${it.studentId}: ${it.reason}" }
+            )
+        }
+    }
+
     override suspend fun updateEnrollment(enrollmentId: String, status: String?, sectionId: String?, note: String?) = writeRequest { bearer, campus ->
         if (enrollmentId.isBlank() || (status.isNullOrBlank() && sectionId.isNullOrBlank())) return@writeRequest Result.failure(EnrollmentFailure.InvalidRequest)
         api.updateEnrollment(bearer, campus, enrollmentId, UpdateEnrollmentRequestDto(status?.takeIf(String::isNotBlank), sectionId?.takeIf(String::isNotBlank), note?.take(280))).checked { it.toDomain() }
