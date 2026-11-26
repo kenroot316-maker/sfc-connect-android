@@ -88,6 +88,8 @@ import ph.edu.sfc.connect.ui.student.StudentWorkspaceScreen
 import ph.edu.sfc.connect.ui.student.StudentWorkspaceViewModel
 import ph.edu.sfc.connect.ui.tasks.TasksScreen
 import ph.edu.sfc.connect.ui.tasks.TasksViewModel
+import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceScreen
+import ph.edu.sfc.connect.ui.attendance.FacultyAttendanceViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -108,6 +110,7 @@ private object AppDestination {
     const val ElectionAdmin = "election-admin"
     const val AdmissionsAdmin = "admissions-admin"
     const val Tasks = "tasks"
+    const val Attendance = "attendance"
 }
 
 private data class ServiceItem(
@@ -149,6 +152,9 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
 
         if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY)) {
             add(ServiceItem("Assignments & tasks", "View coursework, quizzes and due dates", AppDestination.Tasks, Icons.Outlined.Assignment))
+        }
+        if (destination == HomeDestination.FACULTY) {
+            add(ServiceItem("Class attendance", "Open rosters and record daily roll call", AppDestination.Attendance, Icons.Outlined.FactCheck))
         }
 
         if (destination in setOf(HomeDestination.STUDENT, HomeDestination.FACULTY, HomeDestination.PARENT)) {
@@ -237,6 +243,13 @@ fun RoleHomeScreen(
     }
     val tasksViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         TasksViewModel(repository = repositories?.tasks, role = user.role)
+    }
+    val attendanceViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        FacultyAttendanceViewModel(
+            academicRepository = repositories?.academic,
+            attendanceRepository = repositories?.attendance,
+            role = user.role
+        )
     }
     val services = remember(user.userId, user.role) { serviceItems(user) }
 
@@ -348,6 +361,12 @@ fun RoleHomeScreen(
             }
             composable(AppDestination.Tasks) {
                 TasksScreen(viewModel = tasksViewModel, role = user.role)
+            }
+            composable(AppDestination.Attendance) {
+                FacultyAttendanceScreen(
+                    viewModel = attendanceViewModel,
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
     }
