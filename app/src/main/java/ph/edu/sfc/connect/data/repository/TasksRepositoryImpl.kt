@@ -31,6 +31,11 @@ class TasksRepositoryImpl(
         return request { token, campus -> api.facultyTasks(token, campus).checked() }
     }
 
+    override suspend fun loadFacultyTaskBoard(taskId: String): Result<FacultyTaskBoardDto> {
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.facultyTaskBoard(token, campus, taskId).checked() }
+    }
+
     override suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>> {
         if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.facultyTaskLoads(token, campus).checked() }
