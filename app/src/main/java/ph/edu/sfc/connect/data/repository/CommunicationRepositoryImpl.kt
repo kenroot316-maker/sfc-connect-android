@@ -2,6 +2,8 @@ package ph.edu.sfc.connect.data.repository
 
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.communication.CommunicationApi
+import ph.edu.sfc.connect.data.remote.communication.CreateAnnouncementRequestDto
+import ph.edu.sfc.connect.data.remote.communication.CreateSuspensionAnnouncementRequestDto
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
 import ph.edu.sfc.connect.domain.model.Announcement
 import ph.edu.sfc.connect.domain.repository.NotificationPage
