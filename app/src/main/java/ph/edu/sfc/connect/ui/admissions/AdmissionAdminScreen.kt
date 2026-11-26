@@ -156,7 +156,7 @@ private fun AdmissionApplicationCard(item: AdmissionApplicationSummary, onClick:
 }
 
 @Composable
-private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean) {
+private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean, canWrite: Boolean, busy: Boolean, viewModel: AdmissionAdminViewModel) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             InfoCard("APPLICANT", listOfNotNull(
@@ -202,7 +202,7 @@ private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetai
             ))
         }
         item { Text("DOCUMENT CHECKLIST", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-        items(detail.documents, key = { it.id }) { AdmissionAdminDocumentCard(it) }
+        items(detail.documents, key = { it.id }) { AdmissionDocumentReviewCard(it, canWrite, busy, viewModel) }
         item { Text("APPLICATION ACTIVITY", color = Brown, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
         items(detail.events, key = { it.id }) { event ->
             InfoCard(event.label.ifBlank { event.kind }, listOfNotNull(event.at, event.note, event.actorName))
