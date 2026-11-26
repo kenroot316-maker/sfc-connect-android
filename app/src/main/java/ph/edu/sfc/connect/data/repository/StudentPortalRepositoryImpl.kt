@@ -19,7 +19,8 @@ class StudentPortalRepositoryImpl(
             val s = dto.student ?: throw StudentPortalFailure.InvalidResponse
             StudentPortalData(s.firstName, s.lastName, s.lrn, s.campus?.name,
                 s.enrollment?.section?.name, s.enrollment?.section?.gradeLevel,
-                s.enrollment?.section?.levelType, s.enrollment?.academicYear?.code)
+                s.enrollment?.section?.levelType, s.enrollment?.academicYear?.code,
+                studentId = s.id.takeIf(String::isNotBlank))
         }
     }
 
