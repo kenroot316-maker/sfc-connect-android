@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.domain.model.*
+import ph.edu.sfc.connect.domain.repository.FinanceRepository
 import ph.edu.sfc.connect.domain.repository.StudentPortalRepository
 
 data class StudentWorkspaceState(
@@ -23,10 +24,13 @@ data class StudentWorkspaceState(
     val attendance: StudentAttendanceData? = null,
     val finance: StudentFinanceData? = null,
     val isCached: Boolean = false,
-    val lastSyncedAtMillis: Long? = null
+    val lastSyncedAtMillis: Long? = null,
+    val financeStatement: StudentFinanceStatement? = null,
+    val financeStatementError: String? = null
 ) {
     val hasRecords: Boolean
-        get() = profile != null || schedule != null || grades != null || attendance != null || finance != null
+        get() = profile != null || schedule != null || grades != null || attendance != null ||
+            finance != null || financeStatement != null
 }
 
 private data class StudentWorkspaceCacheSnapshot(
@@ -34,14 +38,16 @@ private data class StudentWorkspaceCacheSnapshot(
     val schedule: StudentScheduleData?,
     val grades: StudentGradesData?,
     val attendance: StudentAttendanceData?,
-    val finance: StudentFinanceData? = null
+    val finance: StudentFinanceData? = null,
+    val financeStatement: StudentFinanceStatement? = null
 )
 
 class StudentWorkspaceViewModel(
     private val repository: StudentPortalRepository? = null,
     private val role: String,
     private val offlineStore: EncryptedOfflineStore? = null,
-    private val cacheNamespace: String? = null
+    private val cacheNamespace: String? = null,
+    private val financeRepository: FinanceRepository? = null
 ) : ViewModel() {
     private val gson = Gson()
     private val isStudent = role == "STUDENT"
@@ -68,6 +74,7 @@ class StudentWorkspaceViewModel(
             grades = snapshot.grades,
             attendance = snapshot.attendance,
             finance = snapshot.finance,
+            financeStatement = snapshot.financeStatement,
             isCached = true,
             lastSyncedAtMillis = saved.savedAtMillis
         )
@@ -113,15 +120,42 @@ class StudentWorkspaceViewModel(
             val grades = results[2].getOrNull() as? StudentGradesData ?: previous.grades
             val attendance = results[3].getOrNull() as? StudentAttendanceData ?: previous.attendance
             val finance = results[4].getOrNull() as? StudentFinanceData ?: previous.finance
-            val hasRecords = profile != null || schedule != null || grades != null || attendance != null || finance != null
-            val syncedAt = if (successCount > 0) System.currentTimeMillis() else previous.lastSyncedAtMillis
 
-            if (successCount > 0 && hasRecords) {
+            // The profile ID is returned by I-LEARN after resolving the signed-in
+            // student's identity from the authenticated session. Never use userId here.
+            val studentId = profile?.studentId?.takeIf(String::isNotBlank)
+            val statementResult = if (studentId != null && financeRepository != null) {
+                runCatching { financeRepository.loadStatement(studentId) }.getOrNull()
+            } else {
+                null
+            }
+            val financeStatement = statementResult?.getOrNull() ?: previous.financeStatement
+            val financeStatementError = when {
+                financeRepository == null -> previous.financeStatementError
+                studentId == null -> "A linked student record is not available for detailed finance lookup."
+                statementResult?.isFailure == true -> statementResult.exceptionOrNull()?.message
+                    ?: "Detailed finance statement is temporarily unavailable."
+                else -> null
+            }
+
+            val hasRecords = profile != null || schedule != null || grades != null || attendance != null ||
+                finance != null || financeStatement != null
+            val syncedAt = if (successCount > 0 || statementResult?.isSuccess == true) {
+                System.currentTimeMillis()
+            } else {
+                previous.lastSyncedAtMillis
+            }
+
+            if ((successCount > 0 || statementResult?.isSuccess == true) && hasRecords) {
                 runCatching {
                     val namespace = cacheNamespace ?: return@runCatching
                     offlineStore?.write(
                         namespace,
-                        gson.toJson(StudentWorkspaceCacheSnapshot(profile, schedule, grades, attendance, finance))
+                        gson.toJson(
+                            StudentWorkspaceCacheSnapshot(
+                                profile, schedule, grades, attendance, finance, financeStatement
+                            )
+                        )
                     )
                 }
             }
@@ -134,6 +168,8 @@ class StudentWorkspaceViewModel(
                 grades = grades,
                 attendance = attendance,
                 finance = finance,
+                financeStatement = financeStatement,
+                financeStatementError = financeStatementError,
                 isCached = failures.isNotEmpty() && hasRecords,
                 lastSyncedAtMillis = syncedAt,
                 errorMessage = failures.firstOrNull()?.exceptionOrNull()?.message
