@@ -130,9 +130,17 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
             state = state,
             onBack = viewModel::closeFacultyGradingQueue,
             onRefresh = viewModel::refreshFacultyGradingQueue,
-            onGrade = { submissionId, score, feedback, returnToLearner ->
+            onGrade = { submissionId, score, feedback, returnToLearner, questionScores, questionFeedback ->
                 state.selectedGradingTaskId?.let { taskId ->
-                    viewModel.gradeFacultySubmission(taskId, submissionId, score, feedback, returnToLearner)
+                    viewModel.gradeFacultySubmission(
+                        taskId,
+                        submissionId,
+                        score,
+                        feedback,
+                        returnToLearner,
+                        questionScores,
+                        questionFeedback
+                    )
                 }
             }
         )
@@ -1215,7 +1223,7 @@ private fun FacultyTaskGradingQueueScreen(
     state: TasksUiState,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onGrade: (String, String, String, Boolean) -> Unit
+    onGrade: (String, String, String, Boolean, Map<String, String>, Map<String, String>) -> Unit
 ) {
     val queue = state.facultyGradingQueue
     Surface(Modifier.fillMaxSize(), color = TaskPaper) {
@@ -1295,21 +1303,76 @@ private fun FacultyTaskGradingQueueScreen(
                                     if (item.attachmentIds.isNotEmpty()) {
                                         Text("${item.attachmentIds.size} task attachment(s) submitted", color = TaskMuted, fontSize = 11.sp)
                                     }
-                                    item.answers.forEach { answer ->
-                                        val question = queue.questions.firstOrNull { it.id == answer.questionId }
-                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(question?.prompt ?: "Question", color = TaskInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            val selectedLabels = question?.options
-                                                ?.filter { it.id in answer.selectedOptionIds }
-                                                ?.joinToString { it.label }
+                                    var questionScores by remember(item.submissionId) {
+                                        mutableStateOf(
+                                            item.answers.mapNotNull { answer ->
+                                                answer.awardedPoints?.let { answer.questionId to it.toString() }
+                                            }.toMap()
+                                        )
+                                    }
+                                    var questionFeedback by remember(item.submissionId) {
+                                        mutableStateOf(
+                                            item.answers.mapNotNull { answer ->
+                                                answer.feedback?.let { answer.questionId to it }
+                                            }.toMap()
+                                        )
+                                    }
+                                    queue.questions.forEach { question ->
+                                        val answer = item.answers.firstOrNull { it.questionId == question.id }
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(
+                                                question.prompt,
+                                                color = TaskInk,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            val selectedLabels = question.options
+                                                .filter { it.id in answer?.selectedOptionIds.orEmpty() }
+                                                .joinToString { it.label }
                                             val response = when {
                                                 !selectedLabels.isNullOrBlank() -> selectedLabels
-                                                !answer.textAnswer.isNullOrBlank() -> answer.textAnswer
-                                                answer.numericAnswer != null -> answer.numericAnswer.toString()
-                                                answer.fileAssetIds.isNotEmpty() -> "${answer.fileAssetIds.size} file attachment(s)"
+                                                !answer?.textAnswer.isNullOrBlank() -> answer?.textAnswer.orEmpty()
+                                                answer?.numericAnswer != null -> answer.numericAnswer.toString()
+                                                answer?.fileAssetIds?.isNotEmpty() == true -> "${answer.fileAssetIds.size} file attachment(s)"
                                                 else -> "No answer recorded"
                                             }
                                             Text(response, color = TaskMuted, fontSize = 12.sp, lineHeight = 17.sp)
+
+                                            val requiresManualMark = answer != null && (
+                                                question.type.equals("LONG_TEXT", ignoreCase = true) ||
+                                                question.type.equals("FILE_UPLOAD", ignoreCase = true) ||
+                                                answer.awardedPoints == null
+                                            )
+                                            if (requiresManualMark) {
+                                                OutlinedTextField(
+                                                    value = questionScores[question.id].orEmpty(),
+                                                    onValueChange = {
+                                                        questionScores = questionScores + (question.id to it)
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("Points awarded (0–${question.points})") },
+                                                    singleLine = true,
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    enabled = state.gradingSubmissionId == null
+                                                )
+                                                OutlinedTextField(
+                                                    value = questionFeedback[question.id].orEmpty(),
+                                                    onValueChange = {
+                                                        questionFeedback = questionFeedback + (question.id to it)
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("Feedback for this answer (optional)") },
+                                                    minLines = 1,
+                                                    maxLines = 3,
+                                                    enabled = state.gradingSubmissionId == null
+                                                )
+                                            } else if (answer?.awardedPoints != null) {
+                                                Text(
+                                                    "Auto-marked: ${answer.awardedPoints} / ${question.points}",
+                                                    color = TaskMuted,
+                                                    fontSize = 11.sp
+                                                )
+                                            }
                                         }
                                     }
                                     var scoreText by remember(item.submissionId, item.score, item.autoScore, item.manualPoints) {
@@ -1348,7 +1411,7 @@ private fun FacultyTaskGradingQueueScreen(
                                     }
                                     Button(
                                         onClick = {
-                                            onGrade(item.submissionId, scoreText, feedbackText, returnToLearner)
+                                            onGrade(item.submissionId, scoreText, feedbackText, returnToLearner, questionScores, questionFeedback)
                                         },
                                         enabled = state.gradingSubmissionId == null,
                                         colors = ButtonDefaults.buttonColors(containerColor = TaskInk),
