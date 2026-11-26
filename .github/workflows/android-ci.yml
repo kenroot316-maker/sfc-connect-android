@@ -107,7 +107,7 @@ jobs:
 
       - name: Verify QA APK artifact
         if: always()
-        shell: pwsh
+        shell: powershell
         run: |
           $first = '${{ steps.upload_qa.outcome }}'
           $retry = '${{ steps.retry_upload_qa.outcome }}'
@@ -145,7 +145,7 @@ jobs:
 
       - name: Verify Live APK artifact
         if: always()
-        shell: pwsh
+        shell: powershell
         run: |
           $first = '${{ steps.upload_live.outcome }}'
           $retry = '${{ steps.retry_upload_live.outcome }}'
