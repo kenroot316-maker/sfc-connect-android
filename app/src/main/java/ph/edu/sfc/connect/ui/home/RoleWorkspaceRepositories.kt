@@ -9,6 +9,7 @@ import ph.edu.sfc.connect.domain.repository.SchoolDataRepository
 import ph.edu.sfc.connect.domain.repository.StudentPortalRepository
 import ph.edu.sfc.connect.domain.repository.TasksRepository
 import ph.edu.sfc.connect.domain.repository.AttendanceRepository
+import ph.edu.sfc.connect.domain.repository.GradingRepository
 
 /**
  * Authenticated, role-scoped adapters created from the selected QA or Live API session.
@@ -24,5 +25,6 @@ data class RoleWorkspaceRepositories(
     val electionAdmin: ElectionAdminRepository? = null,
     val admissionsAdmin: AdmissionAdminRepository? = null,
     val tasks: TasksRepository? = null,
-    val attendance: AttendanceRepository? = null
+    val attendance: AttendanceRepository? = null,
+    val grading: GradingRepository? = null
 )
