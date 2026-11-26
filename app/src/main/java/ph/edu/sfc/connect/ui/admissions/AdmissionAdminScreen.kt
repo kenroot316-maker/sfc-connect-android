@@ -20,6 +20,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +45,8 @@ private val Gold = Color(0xFFB68D4E)
 fun AdmissionAdminScreen(viewModel: AdmissionAdminViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val detail = state.selectedApplication
+    var requirementsWindowId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = Ivory) {
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -158,6 +164,7 @@ private fun AdmissionApplicationCard(item: AdmissionApplicationSummary, onClick:
 @Composable
 private fun ColumnScope.AdmissionDetailContent(detail: AdmissionApplicationDetail, loading: Boolean, canWrite: Boolean, busy: Boolean, viewModel: AdmissionAdminViewModel) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (canWrite) item { AdmissionsDecisionPanel(detail, canWrite, busy, viewModel) }
         item {
             InfoCard("APPLICANT", listOfNotNull(
                 "Name: ${listOfNotNull(detail.firstName, detail.middleName, detail.lastName).joinToString(" ")}",
