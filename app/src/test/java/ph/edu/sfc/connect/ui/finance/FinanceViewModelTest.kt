@@ -29,4 +29,26 @@ class FinanceViewModelTest {
         assertEquals(FinanceSection.AGING, viewModel.state.value.section)
         assertNotNull(viewModel.state.value.error)
     }
+
+    @Test
+    fun invalidCollectionDateIsRejectedBeforeRequestingData() {
+        val viewModel = FinanceViewModel(repository = null)
+
+        viewModel.updateCollectionDay("not-a-date")
+        viewModel.applyCollectionFilters()
+
+        assertEquals("not-a-date", viewModel.state.value.collectionDay)
+        assertTrue(viewModel.state.value.error?.contains("valid collection date") == true)
+    }
+
+    @Test
+    fun collectionReceiptRangeInputsAreRetained() {
+        val viewModel = FinanceViewModel(repository = null)
+
+        viewModel.updateOrFrom("OR-0010")
+        viewModel.updateOrTo("OR-0020")
+
+        assertEquals("OR-0010", viewModel.state.value.orFrom)
+        assertEquals("OR-0020", viewModel.state.value.orTo)
+    }
 }
