@@ -21,6 +21,9 @@ private val RegistrarGold = Color(0xFFB68D4E)
 @Composable
 fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var candidateToEnroll by remember { mutableStateOf<EnrollmentCandidate?>(null) }
+    var enrollmentToUpdate by remember { mutableStateOf<EnrollmentRecord?>(null) }
+    var pendingStatus by remember { mutableStateOf("DROPPED") }
     LaunchedEffect(viewModel) { viewModel.refresh(); viewModel.loadSections() }
     Surface(Modifier.fillMaxSize(), color = RegistrarIvory) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -62,14 +65,20 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = RegistrarGold)
                     when (state.activeTab) {
                         "enrollments" -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.enrollments, key = { it.id }) { EnrollmentCard(it) }
+                            items(state.enrollments, key = { it.id }) { item -> EnrollmentCard(item, viewModel.canWriteRecords()) { enrollmentToUpdate = item; pendingStatus = item.status } }
                             if (state.enrollments.isEmpty() && !state.loading) item { EmptyRegistrar("No enrollment records returned for these filters.") }
                         }
-                        "candidates" -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        "candidates" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionPicker(state.sections, state.sectionIdInput, viewModel::updateSectionId)
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.candidates, key = { it.id }) { candidate ->
-                                RegistrarCard(candidate.name, "LRN: ${candidate.lrn ?: "Not recorded"} • ${candidate.sex ?: "Sex not recorded"}", "No enrollment for the selected academic year")
+                                Column {
+                                    RegistrarCard(candidate.name, "LRN: ${candidate.lrn ?: "Not recorded"} • ${candidate.sex ?: "Sex not recorded"}", "No enrollment for the selected academic year")
+                                    if (viewModel.canWriteRecords()) OutlinedButton(onClick = { candidateToEnroll = candidate }, enabled = state.sectionIdInput.isNotBlank() && !state.writeBusy, modifier = Modifier.fillMaxWidth()) { Text("Enroll in selected section") }
+                                }
                             }
                             if (state.candidates.isEmpty() && !state.loading) item { EmptyRegistrar("No unenrolled learner candidates found.") }
+                            }
                         }
                         else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.directory, key = { it.id }) { learner ->
@@ -80,7 +89,59 @@ fun RegistrarScreen(viewModel: RegistrarViewModel, onBack: () -> Unit) {
                     }
                 }
             }
+            state.writeMessage?.let { Text(it, color = Color(0xFF236B45), style = MaterialTheme.typography.bodySmall) }
+            if (state.writeBusy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = RegistrarGold)
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+    candidateToEnroll?.let { candidate ->
+        val section = state.sections.firstOrNull { it.id == state.sectionIdInput }
+        AlertDialog(
+            onDismissRequest = { candidateToEnroll = null },
+            title = { Text("Confirm learner enrollment") },
+            text = { Text("Enroll ${candidate.name} into ${section?.name ?: "the selected section"} for the selected academic year? The server will validate campus scope, duplicates and section capacity.") },
+            confirmButton = { TextButton(onClick = { viewModel.enrollCandidate(candidate.id, state.sectionIdInput); candidateToEnroll = null }, enabled = !state.writeBusy) { Text("Confirm enrollment") } },
+            dismissButton = { TextButton(onClick = { candidateToEnroll = null }) { Text("Cancel") } }
+        )
+    }
+    enrollmentToUpdate?.let { enrollment ->
+        AlertDialog(
+            onDismissRequest = { enrollmentToUpdate = null },
+            title = { Text("Change enrollment status") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Learner: ${enrollment.learnerName}")
+                    Text("Current status: ${enrollment.status}")
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { expanded = true }) { Text(pendingStatus) }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            listOf("ENROLLED", "TRANSFERRED_OUT", "DROPPED", "GRADUATED").forEach { status ->
+                                DropdownMenuItem(text = { Text(status) }, onClick = { pendingStatus = status; expanded = false })
+                            }
+                        }
+                    }
+                    Text("This action is recorded in the school audit log.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { viewModel.changeEnrollmentStatus(enrollment.id, pendingStatus); enrollmentToUpdate = null }, enabled = !state.writeBusy) { Text("Confirm change") } },
+            dismissButton = { TextButton(onClick = { enrollmentToUpdate = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun SectionPicker(sections: List<ph.edu.sfc.connect.domain.model.AcademicSection>, selectedId: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            val selected = sections.firstOrNull { it.id == selectedId }
+            Text(selected?.let { "${it.levelType} • ${it.gradeLevel} • ${it.name}" } ?: "Choose enrollment section", color = RegistrarBrown)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            sections.forEach { section ->
+                DropdownMenuItem(text = { Text("${section.levelType} • ${section.gradeLevel} • ${section.name}") }, onClick = { onSelect(section.id); expanded = false })
+            }
         }
     }
 }
@@ -97,8 +158,11 @@ private fun RegistrarCard(title: String, subtitle: String, detail: String, onCli
 }
 
 @Composable
-private fun EnrollmentCard(item: EnrollmentRecord) {
-    RegistrarCard(item.learnerName, "LRN: ${item.lrn ?: "Not recorded"} • ${item.status}", "${item.levelType} / ${item.gradeLevel} • ${item.sectionName} • ${item.academicYear}")
+private fun EnrollmentCard(item: EnrollmentRecord, canWrite: Boolean, onChangeStatus: () -> Unit) {
+    Column {
+        RegistrarCard(item.learnerName, "LRN: ${item.lrn ?: "Not recorded"} • ${item.status}", "${item.levelType} / ${item.gradeLevel} • ${item.sectionName} • ${item.academicYear}")
+        if (canWrite) OutlinedButton(onClick = onChangeStatus, modifier = Modifier.fillMaxWidth()) { Text("Change status") }
+    }
 }
 
 @Composable
