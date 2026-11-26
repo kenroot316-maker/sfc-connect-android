@@ -152,3 +152,39 @@ The parent portal's child IDs remain server-checked against the guardian relatio
 - Campus administrators and principals remain scoped by server-side campus visibility; network roles retain server-side network visibility. The app does not attempt to broaden server permissions.
 - Added view-model tests for unavailable repository handling and filter retention.
 - CSV export and audit-detail diff presentation remain future work. No audit mutations are exposed.
+
+
+# Corrective status update — 2026-11-26
+
+This addendum supersedes the stale "Android implementation" and "Parity" statements in sections 2 and 3 above. Those sections describe an earlier inspection snapshot and must not be used as the current status.
+
+## Faith Formation — current Android status
+
+The current branch contains:
+- Authenticated read-only calls to `GET /v1/faith/overview`, `/events`, `/sacraments`, and `/service-logs`.
+- Domain DTOs and repository mapping for overview, events, sacrament records, and service-hour logs.
+- A Faith Formation screen and role navigation.
+- Local role visibility limited to `FFC`, `SUPER_ADMIN`, and `CAMPUS_ADMIN`.
+
+The web controller confirms exactly those three roles in `FAITH_ROLES`. Every endpoint also calls the campus Faith feature gate. The Android app does not replace either server-side check. Writes (event CRUD, attendance, sacrament CRUD, service-log submission/review) and report export are not implemented in this mobile slice.
+
+## Governance Audit — current Android status
+
+The current branch contains:
+- Authenticated read-only `GET /v1/audit`.
+- Supported filters `q`, `entity`, `action`, `campusId`, and `limit`.
+- A 200-row default mobile feed, bounded by the backend's 500-row interactive endpoint maximum.
+- Role visibility for `SUPER_ADMIN`, `CAMPUS_ADMIN`, `HR_OFFICER`, and `PRINCIPAL`.
+- A searchable activity feed with actor/action/entity metadata and newest-first presentation.
+
+The I-LEARN controller confirms the same roles and filter names. The service enforces campus-only rows for Campus Admin/Principal and network visibility for Super Admin/HR Officer. The Android client sends the encrypted session bearer token and campus context; the API remains authoritative. CSV export and audit-detail diff presentation are not yet implemented in Android.
+
+## HR / Network / User / Tenancy parity
+
+No dedicated Android HR, network dashboard, user administration, organization/campus management, or campus feature-flag workspace is claimed as implemented in this pass. These remain future modules and must be built against their actual I-LEARN controllers, DTOs, permission rules, and QA tests.
+
+## Verification
+
+The exact PR head at the time of this inspection was `da4f42ae458b017595dc4ee046a7613090abfcfa`. GitHub reported no pull-request workflow run for that commit. The Android CI workflow is configured to run on pull requests and requires a self-hosted Windows x64 runner with labels `self-hosted`, `Windows`, `X64`, and `sfc-android`. This documentation-only commit is intended to cause a fresh PR validation; a successful build must be confirmed from the resulting run before calling the current source verified.
+
+No production data, account, finance transaction, or database schema was modified by this documentation update.
