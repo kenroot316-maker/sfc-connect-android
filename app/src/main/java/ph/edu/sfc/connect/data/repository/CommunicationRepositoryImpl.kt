@@ -86,7 +86,7 @@ class CommunicationRepositoryImpl(
     override suspend fun publishSuspension(
         date: String,
         reason: String,
-        levels: List<String>
+        levels: List<String>?
     ): Result<Announcement> = withToken { bearer ->
         api.createSuspensionAnnouncement(
             bearerToken = bearer,
