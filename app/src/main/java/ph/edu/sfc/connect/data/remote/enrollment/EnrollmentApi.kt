@@ -57,6 +57,13 @@ interface EnrollmentApi {
         @Body body: CreateEnrollmentRequestDto
     ): Response<EnrollmentRecordDto>
 
+    @POST("v1/enrollment/batch")
+    suspend fun batchEnroll(
+        @Header("Authorization") bearer: String,
+        @Header("x-tenant-id") campusId: String,
+        @Body body: BatchEnrollmentRequestDto
+    ): Response<BatchEnrollmentResultDto>
+
     @PATCH("v1/enrollment/{id}")
     suspend fun updateEnrollment(
         @Header("Authorization") bearer: String,
