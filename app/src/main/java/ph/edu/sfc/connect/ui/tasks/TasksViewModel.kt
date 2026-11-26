@@ -40,7 +40,8 @@ data class TasksUiState(
     val taskStatusMessage: String? = null,
     val textResponse: String = "",
     val attachmentIds: List<String> = emptyList(),
-    val answerDrafts: Map<String, TaskAnswerDraft> = emptyMap()
+    val answerDrafts: Map<String, TaskAnswerDraft> = emptyMap(),
+    val editRevision: Long = 0
 )
 
 class TasksViewModel(
@@ -258,7 +259,11 @@ class TasksViewModel(
     }
 
     fun updateTextResponse(value: String) {
-        _uiState.value = _uiState.value.copy(textResponse = value, taskStatusMessage = null)
+        _uiState.value = _uiState.value.copy(
+            textResponse = value,
+            taskStatusMessage = null,
+            editRevision = _uiState.value.editRevision + 1
+        )
         scheduleAutosave()
     }
 
@@ -266,7 +271,8 @@ class TasksViewModel(
         val current = _uiState.value
         _uiState.value = current.copy(
             answerDrafts = current.answerDrafts + (questionId to draft),
-            taskStatusMessage = null
+            taskStatusMessage = null,
+            editRevision = current.editRevision + 1
         )
         scheduleAutosave()
     }
@@ -299,16 +305,30 @@ class TasksViewModel(
         _uiState.value = current.copy(isAutosaving = true, detailErrorMessage = null)
         repo.autosaveStudentTask(taskId, workRequest(current)).fold(
             onSuccess = {
-                _uiState.value = _uiState.value.copy(
-                    isAutosaving = false,
-                    taskStatusMessage = if (showSavedMessage) "Your progress was saved." else "Saved"
-                )
+                val latest = _uiState.value
+                if (latest.selectedStudentTaskId == taskId) {
+                    val editedDuringSave = latest.editRevision != current.editRevision
+                    _uiState.value = latest.copy(
+                        isAutosaving = false,
+                        taskStatusMessage = if (showSavedMessage && !editedDuringSave) {
+                            "Your progress was saved."
+                        } else {
+                            "Saved"
+                        }
+                    )
+                    // A learner may keep typing while the request is in flight.
+                    // Persist that newer revision after this request completes.
+                    if (editedDuringSave) scheduleAutosave()
+                }
             },
             onFailure = { error ->
-                _uiState.value = _uiState.value.copy(
-                    isAutosaving = false,
-                    detailErrorMessage = error.message ?: "Unable to save your progress."
-                )
+                val latest = _uiState.value
+                if (latest.selectedStudentTaskId == taskId) {
+                    _uiState.value = latest.copy(
+                        isAutosaving = false,
+                        detailErrorMessage = error.message ?: "Unable to save your progress."
+                    )
+                }
             }
         )
     }
