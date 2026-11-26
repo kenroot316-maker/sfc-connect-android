@@ -31,8 +31,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -44,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import java.io.ByteArrayOutputStream
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskQuestionDto
@@ -56,6 +63,56 @@ private val TaskGold = Color(0xFFB68D4E)
 @Composable
 fun TasksScreen(viewModel: TasksViewModel, role: String) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var uploadTargetQuestionId by remember { mutableStateOf<String?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val mimeType = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+            val extension = when (mimeType) {
+                "image/jpeg" -> "jpg"
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                else -> null
+            }
+            if (extension == null) {
+                viewModel.setTaskAttachmentError("Choose a JPEG, PNG or WebP image. Other file types are not accepted by the current school media API.")
+            } else {
+                val bytes = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (output.size() + count > 5 * 1024 * 1024) {
+                                throw IllegalArgumentException("Images must be 5 MB or smaller.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalStateException("Unable to read the selected image.")
+                }.getOrElse { error ->
+                    viewModel.setTaskAttachmentError(error.message ?: "Unable to read the selected image.")
+                    null
+                }
+                if (bytes != null) {
+                    viewModel.uploadStudentTaskImage(
+                        fileName = "task-image-${System.currentTimeMillis()}.$extension",
+                        mimeType = mimeType,
+                        bytes = bytes,
+                        targetQuestionId = uploadTargetQuestionId
+                    )
+                }
+            }
+        }
+    }
+    fun openImagePicker(questionId: String? = null) {
+        uploadTargetQuestionId = questionId
+        imagePicker.launch("image/*")
+    }
+
     LaunchedEffect(Unit) { viewModel.refresh() }
 
     if (role == "STUDENT" && state.selectedStudentTaskId != null) {
@@ -66,6 +123,7 @@ fun TasksScreen(viewModel: TasksViewModel, role: String) {
             onStart = viewModel::startStudentTask,
             onTextResponseChange = viewModel::updateTextResponse,
             onAnswerChange = viewModel::updateAnswer,
+            onPickImage = ::openImagePicker,
             onSave = viewModel::saveStudentTaskProgress,
             onSubmit = viewModel::submitStudentTask
         )
