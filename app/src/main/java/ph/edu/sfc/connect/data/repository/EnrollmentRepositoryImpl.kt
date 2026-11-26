@@ -23,9 +23,9 @@ class EnrollmentRepositoryImpl(
                 .checked { rows -> rows.map { it.toDomain() } }
         }
 
-    override suspend fun enrollments(query: String?, levelType: String?, status: String?) =
+    override suspend fun enrollments(query: String?, levelType: String?, status: String?, academicYearId: String?) =
         request { bearer, campus ->
-            api.enrollments(bearer, campus, levelType = levelType.clean(), status = status.clean(), query = query.clean())
+            api.enrollments(bearer, campus, academicYearId = academicYearId.clean(), levelType = levelType.clean(), status = status.clean(), query = query.clean())
                 .checked { rows -> rows.map { it.toDomain() } }
         }
 
