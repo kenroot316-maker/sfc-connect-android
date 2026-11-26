@@ -230,7 +230,7 @@ class AdminGovernanceRepositoryImpl(
     private fun String?.clean() = this?.trim()?.takeIf(String::isNotEmpty)
 
     companion object {
-        private const val MAX_CSV_CHARS = 5_000_000
+        private const val MAX_CSV_CHARS = 512_000
     }
 }
 
