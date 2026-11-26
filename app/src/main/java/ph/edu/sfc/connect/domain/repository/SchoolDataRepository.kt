@@ -14,6 +14,8 @@ interface SchoolDataRepository {
     suspend fun markNotificationRead(id: String): Result<Int>
     suspend fun markAllNotificationsRead(): Result<Int>
     suspend fun announcements(limit: Int = 50): Result<List<Announcement>>
+    /** Current active class-suspension announcement, or null when none is active. */
+    suspend fun activeSuspension(): Result<Announcement?> = Result.success(null)
 }
 
 data class NotificationPage(
