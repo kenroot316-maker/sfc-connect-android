@@ -18,7 +18,9 @@ interface AdminUsersApi {
         @Header("x-tenant-id") campusId: String?,
         @Query("q") query: String?,
         @Query("role") role: String?,
-        @Query("active") active: String?
+        @Query("active") active: String?,
+        @Query("take") take: Int = 300,
+        @Query("skip") skip: Int = 0
     ): Response<List<AdminUserDto>>
 
     @POST("v1/users")
