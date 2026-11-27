@@ -13,7 +13,7 @@ class ExcusesRepositoryImpl(
     private val role: String
 ) : ExcusesRepository {
     override suspend fun loadMyLetters(): Result<ExcuseListDto> {
-        if (role != "PARENT") return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canUseParentPortal(role)) return Result.failure(ExcusesFailure.Forbidden)
         return request { token, campus -> api.mine(token, campus).checked() }
     }
 
@@ -37,7 +37,7 @@ class ExcusesRepositoryImpl(
     }
 
     override suspend fun decide(letterId: String, status: String, note: String?): Result<DecideExcuseResultDto> {
-        if (role !in reviewerRoles) return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canReviewExcuses(role)) return Result.failure(ExcusesFailure.Forbidden)
         if (letterId.isBlank() || status !in setOf("APPROVED", "REJECTED")) {
             return Result.failure(ExcusesFailure.InvalidInput)
         }
