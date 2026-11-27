@@ -38,6 +38,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up full JDK 17 (compiler toolchain)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Verify JDK and available build resources
         shell: bash
         run: |

@@ -57,7 +57,17 @@ $release = Invoke-RestMethod -Method Post -Uri "$apiUrl/repos/$repository/releas
 if ($null -eq $release.id -or [string]::IsNullOrWhiteSpace($release.upload_url)) {
     throw "GitHub created no usable draft release record."
 }
-$uploadBase = [regex]::Replace([string]$release.upload_url, '\{\?.*
+$uploadTemplate = [string]$release.upload_url
+$braceIndex = $uploadTemplate.IndexOf("{")
+$uploadBase = if ($braceIndex -ge 0) {
+    $uploadTemplate.Substring(0, $braceIndex)
+} else {
+    $uploadTemplate
+}
+$uploadBase = $uploadBase.TrimEnd("/")
+if ([string]::IsNullOrWhiteSpace($uploadBase) -or -not $uploadBase.StartsWith("https://uploads.github.com/", [StringComparison]::OrdinalIgnoreCase)) {
+    throw "GitHub returned an invalid Release asset upload endpoint."
+}
 foreach ($path in @($qaPath, $livePath, $manifestPath)) {
     $file = Get-Item -LiteralPath $path
     $name = [Uri]::EscapeDataString($file.Name)
