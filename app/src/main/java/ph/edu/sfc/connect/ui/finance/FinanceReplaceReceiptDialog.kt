@@ -34,8 +34,9 @@ internal fun FinanceReplaceReceiptDialog(
     val outstanding = state.assessments
         .filter { it.studentId == original.studentId }
         .sumOf { it.outstanding }
-    val exceedsOutstanding = original.amount > outstanding + 0.005
-    val canProceed = !state.loadingAssessments &&
+    val balanceLoadedForStudent = state.assessmentsStudentId == original.studentId
+    val exceedsOutstanding = balanceLoadedForStudent && original.amount > outstanding + 0.005
+    val canProceed = balanceLoadedForStudent && !state.loadingAssessments &&
         (!exceedsOutstanding || allowOverpayment) &&
         note.isNotBlank()
 
@@ -67,13 +68,18 @@ internal fun FinanceReplaceReceiptDialog(
                 if (state.loadingAssessments) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("Checking current outstanding balance…", color = OpsMuted, fontSize = 10.sp)
-                } else {
+                } else if (balanceLoadedForStudent) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Current outstanding", color = OpsMuted, fontSize = 10.sp)
                         Text(ReissueMoney.format(outstanding), color = OpsBrown, fontWeight = FontWeight.Bold)
                     }
+                } else {
+                    Text("The current balance could not be verified. Replacement is disabled until the assessment lookup succeeds.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                    TextButton(enabled = !state.loadingAssessments, onClick = { viewModel.loadAssessments(original.studentId) }) {
+                        Text("Retry balance lookup")
+                    }
                 }
-                if (exceedsOutstanding && !state.loadingAssessments) {
+                if (exceedsOutstanding && !state.loadingAssessments && balanceLoadedForStudent) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF5E6))) {
                         Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(

@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import ph.edu.sfc.connect.domain.model.FinanceAgingReport
 import ph.edu.sfc.connect.domain.model.FinanceCollectionsReport
 

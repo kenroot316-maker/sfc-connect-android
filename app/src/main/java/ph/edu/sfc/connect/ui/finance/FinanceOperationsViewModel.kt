@@ -26,6 +26,7 @@ data class FinanceOperationsUiState(
     val fees: List<FinanceFeeItem> = emptyList(),
     val students: List<FinanceStudentOption> = emptyList(),
     val assessments: List<FinanceAssessmentOption> = emptyList(),
+    val assessmentsStudentId: String? = null,
     val payments: List<FinancePaymentRecord> = emptyList(),
     val paymentStatus: String = "ALL",
     val error: String? = null,
@@ -201,15 +202,28 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
     }
 
     fun loadAssessments(studentId: String) {
-        val source = repository ?: return
+        val source = repository ?: run {
+            _state.value = _state.value.copy(
+                assessments = emptyList(), assessmentsStudentId = null, loadingAssessments = false,
+                error = "Finance service is not available in this session."
+            )
+            return
+        }
         if (studentId.isBlank()) {
-            _state.value = _state.value.copy(assessments = emptyList(), loadingAssessments = false)
+            _state.value = _state.value.copy(assessments = emptyList(), assessmentsStudentId = null, loadingAssessments = false)
             return
         }
         viewModelScope.launch {
-            _state.value = _state.value.copy(assessments = emptyList(), loadingAssessments = true, error = null)
+            _state.value = _state.value.copy(
+                assessments = emptyList(), assessmentsStudentId = null, loadingAssessments = true, error = null
+            )
             val result = source.loadAssessments(studentId)
-            _state.value = _state.value.copy(loadingAssessments = false, assessments = result.getOrElse { emptyList() }, error = result.exceptionOrNull()?.message)
+            _state.value = _state.value.copy(
+                loadingAssessments = false,
+                assessments = result.getOrElse { emptyList() },
+                assessmentsStudentId = studentId.takeIf { result.isSuccess },
+                error = result.exceptionOrNull()?.message
+            )
         }
     }
 
