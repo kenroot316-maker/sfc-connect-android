@@ -121,6 +121,5 @@ sealed class AcademicFailure(message: String) : Exception(message) {
     data object Unexpected : AcademicFailure("Something went wrong. Please try again.")
 }
 
-internal fun canReadAcademicCatalogueRole(role: String): Boolean = role in setOf(
-    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY"
-)
+internal fun canReadAcademicCatalogueRole(role: String): Boolean =
+    RoleAccessPolicy.canReadAcademicCatalogue(role)
