@@ -24,7 +24,7 @@ if ($first -ne "success" -and $retry -ne "success") {
 
     $hash = (Get-FileHash -LiteralPath $expectedFile -Algorithm SHA256).Hash
     $message = "$label APK missing from GitHub Actions artifacts. The validated local copy remains at $expectedFile (SHA256 $hash)."
-    Write-Error $message
+    Write-Warning $message
     if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
         Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value @(
             "### $label APK delivery: failed",

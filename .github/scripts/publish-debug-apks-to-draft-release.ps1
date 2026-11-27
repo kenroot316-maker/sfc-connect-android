@@ -49,7 +49,7 @@ foreach ($path in @($qaPath, $livePath)) {
     $file = Get-Item -LiteralPath $path
     $name = [Uri]::EscapeDataString($file.Name)
     $uri = "$uploadBase?name=$name"
-    $asset = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -InFile $file.FullName -ContentType "application/vnd.android.package-archive"
+    $asset = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -InFile $file.FullName -ContentType "application/octet-stream"
     if ($asset.state -ne "uploaded" -or [int64]$asset.size -ne [int64]$file.Length) {
         throw "GitHub Release asset upload did not verify for $($file.Name)."
     }
