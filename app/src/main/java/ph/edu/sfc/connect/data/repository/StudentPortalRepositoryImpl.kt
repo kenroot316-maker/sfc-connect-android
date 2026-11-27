@@ -75,7 +75,7 @@ class StudentPortalRepositoryImpl(
     }
 
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
-        if (role != "STUDENT") return Result.failure(StudentPortalFailure.Forbidden)
+        if (!RoleAccessPolicy.canUseStudentPortal(role)) return Result.failure(StudentPortalFailure.Forbidden)
         val campus = campusId?.takeIf(String::isNotBlank)
             ?: return Result.failure(StudentPortalFailure.CampusContextRequired)
         val token = try { tokenStore.read() } catch (_: Exception) { null }
