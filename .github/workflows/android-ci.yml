@@ -116,7 +116,7 @@ jobs:
 
       - name: Upload live school-system APK
         id: upload_live
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
