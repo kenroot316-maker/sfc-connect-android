@@ -98,6 +98,12 @@ jobs:
         shell: cmd
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-apk-installability.ps1"
 
+      - name: Retain verified QA and Live APKs on self-hosted runner
+        id: retain_local_apks
+        if: success()
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\retain-local-apk-artifacts.ps1"
+
       - name: Upload isolated QA APK
         id: upload_qa
         if: success()
@@ -132,6 +138,7 @@ jobs:
           FIRST_UPLOAD: ${{ steps.upload_qa.outcome }}
           RETRY_UPLOAD: ${{ steps.retry_upload_qa.outcome }}
           ARTIFACT_LABEL: QA
+          LOCAL_ARTIFACT_DIRECTORY: ${{ steps.retain_local_apks.outputs.directory }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
 
       - name: Upload live school-system APK
@@ -168,6 +175,7 @@ jobs:
           FIRST_UPLOAD: ${{ steps.upload_live.outcome }}
           RETRY_UPLOAD: ${{ steps.retry_upload_live.outcome }}
           ARTIFACT_LABEL: Live
+          LOCAL_ARTIFACT_DIRECTORY: ${{ steps.retain_local_apks.outputs.directory }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
 
       - name: Stop Gradle daemons
