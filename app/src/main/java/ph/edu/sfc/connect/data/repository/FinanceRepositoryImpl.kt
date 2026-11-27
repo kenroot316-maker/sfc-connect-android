@@ -163,7 +163,8 @@ class FinanceRepositoryImpl(
             return Result.failure(FinanceFailure.InvalidInput)
         }
         val body = FinanceRecordPaymentWriteDto(input.studentId, input.assessmentId?.takeIf(String::isNotBlank), input.amount,
-            input.method, input.reference?.trim()?.takeIf(String::isNotEmpty), input.note?.trim()?.takeIf(String::isNotEmpty), input.allowOverpayment)
+            input.method, input.reference?.trim()?.takeIf(String::isNotEmpty), input.note?.trim()?.takeIf(String::isNotEmpty), input.allowOverpayment,
+            input.reissueOfId?.trim()?.takeIf(String::isNotEmpty))
         return financeRequest(financeOnly = true) { token, campus ->
             api.recordPayment(token, campus, body).checked { p ->
                 FinanceRecordedReceipt(p.id, p.studentId, p.orNumber, p.amount, p.method, p.status, p.paidAt,

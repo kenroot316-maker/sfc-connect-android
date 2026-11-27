@@ -45,7 +45,7 @@ data class FinanceAdminPaymentDto(
     val receivedBy: FinanceReceivedByDto?, val voidedByName: String?, val voidedAt: String?, val voidReason: String?,
     val allocations: List<FinancePaymentAllocationDto> = emptyList()
 )
-data class FinanceRecordPaymentWriteDto(val studentId: String, val assessmentId: String?, val amount: Double, val method: String, val reference: String?, val note: String?, val allowOverpayment: Boolean)
+data class FinanceRecordPaymentWriteDto(val studentId: String, val assessmentId: String?, val amount: Double, val method: String, val reference: String?, val note: String?, val allowOverpayment: Boolean, val reissueOfId: String? = null)
 data class FinanceRecordedPaymentDto(val id: String, val studentId: String, val orNumber: String, val amount: Double, val method: String, val status: String, val reference: String?, val note: String?, val paidAt: String, val allocations: List<FinancePaymentAllocationDto> = emptyList(), val unallocated: Double)
 data class FinanceNoteWriteDto(val note: String)
 data class FinanceReasonWriteDto(val reason: String)

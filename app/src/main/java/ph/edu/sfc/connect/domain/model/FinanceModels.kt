@@ -45,5 +45,5 @@ data class FinancePaymentRecord(
     val paidAt: String, val receivedByName: String?, val assessmentLabel: String?,
     val allocations: List<FinanceReceiptAllocation>, val voidedByName: String?, val voidedAt: String?, val voidReason: String?
 )
-data class FinancePaymentInput(val studentId: String, val assessmentId: String?, val amount: Double, val method: String, val reference: String?, val note: String?, val allowOverpayment: Boolean)
+data class FinancePaymentInput(val studentId: String, val assessmentId: String?, val amount: Double, val method: String, val reference: String?, val note: String?, val allowOverpayment: Boolean, val reissueOfId: String? = null)
 data class FinanceRecordedReceipt(val id: String, val studentId: String, val orNumber: String, val amount: Double, val method: String, val status: String, val paidAt: String, val allocations: List<FinanceReceiptAllocation>, val unallocated: Double)

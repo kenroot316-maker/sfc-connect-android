@@ -42,6 +42,7 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
     var assessmentDialog by remember { mutableStateOf(false) }
     var bulkAssessmentDialog by remember { mutableStateOf(false) }
     var statementDialog by remember { mutableStateOf(false) }
+    var replacementPayment by remember { mutableStateOf<FinancePaymentRecord?>(null) }
     var reviewInput by remember { mutableStateOf<FinancePaymentInput?>(null) }
     var reviewStudentName by remember { mutableStateOf("") }
     var confirmPayment by remember { mutableStateOf(false) }
@@ -180,7 +181,16 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
                                             OutlinedButton(enabled = !state.saving, onClick = { actionPayment = payment; action = OpsPaymentAction.VOID }) { Text("Void OR", fontSize = 10.sp) }
                                         }
                                         "REFUNDED" -> Text("Refund recorded", color = OpsMuted, fontSize = 10.sp)
-                                        "VOIDED" -> Text("Voided · retained for audit", color = OpsMuted, fontSize = 10.sp)
+                                        "VOIDED" -> {
+                                            Text("Voided · retained for audit", color = OpsMuted, fontSize = 10.sp)
+                                            OutlinedButton(
+                                                enabled = !state.saving,
+                                                onClick = {
+                                                    viewModel.clearFeedback()
+                                                    replacementPayment = payment
+                                                }
+                                            ) { Text("Replace OR", fontSize = 10.sp) }
+                                        }
                                     }
                                 }
                                 if (payment.allocations.isNotEmpty()) {
@@ -215,6 +225,20 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
             viewModel.clearStudentStatement()
             statementDialog = false
         })
+    }
+    if (replacementPayment != null) {
+        val original = replacementPayment!!
+        FinanceReplaceReceiptDialog(
+            state = state,
+            viewModel = viewModel,
+            original = original,
+            onDismiss = { if (!state.saving) replacementPayment = null },
+            onIssued = { saved ->
+                reviewStudentName = original.studentName
+                receipt = saved
+                replacementPayment = null
+            }
+        )
     }
     if (paymentDialog) {
         FinancePaymentEntryDialog(state, viewModel, state.saving, onDismiss = { if (!state.saving) paymentDialog = false }) { input, studentName ->

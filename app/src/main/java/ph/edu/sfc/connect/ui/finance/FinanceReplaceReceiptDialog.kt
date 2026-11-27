@@ -1,0 +1,144 @@
+package ph.edu.sfc.connect.ui.finance
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Locale
+import ph.edu.sfc.connect.domain.model.FinancePaymentInput
+import ph.edu.sfc.connect.domain.model.FinancePaymentRecord
+import ph.edu.sfc.connect.domain.model.FinanceRecordedReceipt
+
+private val ReissueMoney = NumberFormat.getCurrencyInstance(Locale("en", "PH"))
+
+@Composable
+internal fun FinanceReplaceReceiptDialog(
+    state: FinanceOperationsUiState,
+    viewModel: FinanceOperationsViewModel,
+    original: FinancePaymentRecord,
+    onDismiss: () -> Unit,
+    onIssued: (FinanceRecordedReceipt) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var note by remember(original.id) {
+        mutableStateOf("Replacement for voided OR ${original.orNumber}")
+    }
+    var allowOverpayment by remember(original.id) { mutableStateOf(false) }
+    var review by remember(original.id) { mutableStateOf(false) }
+    val outstanding = state.assessments
+        .filter { it.studentId == original.studentId }
+        .sumOf { it.outstanding }
+    val exceedsOutstanding = original.amount > outstanding + 0.005
+    val canProceed = !state.loadingAssessments &&
+        (!exceedsOutstanding || allowOverpayment) &&
+        note.isNotBlank()
+
+    LaunchedEffect(original.id) {
+        viewModel.loadAssessments(original.studentId)
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!state.saving) onDismiss() },
+        title = { Text(if (review) "Confirm replacement OR" else "Replace voided official receipt") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("OR ${original.orNumber}", color = OpsBrown, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${original.studentName} · ${original.lrn ?: "LRN not recorded"}", color = OpsMuted, fontSize = 11.sp)
+                Text(
+                    "The original OR is already VOIDED and will remain in the audit trail. This action issues a new OR for the same recorded payment; it does not mean collecting the funds again.",
+                    color = OpsMuted,
+                    fontSize = 10.sp
+                )
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Original amount", color = OpsMuted, fontSize = 10.sp)
+                    Text(ReissueMoney.format(original.amount), color = OpsBrown, fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Original method", color = OpsMuted, fontSize = 10.sp)
+                    Text(original.method.replace('_', ' '), color = OpsBrown, fontWeight = FontWeight.Bold)
+                }
+                if (state.loadingAssessments) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Checking current outstanding balance…", color = OpsMuted, fontSize = 10.sp)
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Current outstanding", color = OpsMuted, fontSize = 10.sp)
+                        Text(ReissueMoney.format(outstanding), color = OpsBrown, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (exceedsOutstanding && !state.loadingAssessments) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF5E6))) {
+                        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "The original amount is now higher than the outstanding balance. The difference will become student credit/advance.",
+                                color = OpsMuted,
+                                fontSize = 10.sp
+                            )
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = allowOverpayment, onCheckedChange = { allowOverpayment = it }, enabled = !state.saving)
+                                Text("Allow the excess as account credit", color = OpsBrown, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(300) },
+                    label = { Text("Replacement note") },
+                    minLines = 2,
+                    enabled = !state.saving,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (review) {
+                    Text(
+                        "A fresh campus OR number will be minted. The new payment will be CONFIRMED and allocated against the student's currently outstanding fee items. No automatic retry is performed.",
+                        color = OpsBrown,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp) }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !state.saving && canProceed,
+                onClick = {
+                    if (!review) {
+                        review = true
+                    } else {
+                        val input = FinancePaymentInput(
+                            studentId = original.studentId,
+                            assessmentId = null,
+                            amount = original.amount,
+                            method = original.method,
+                            reference = original.reference,
+                            note = note.trim(),
+                            allowOverpayment = allowOverpayment,
+                            reissueOfId = original.id
+                        )
+                        scope.launch {
+                            val receipt = viewModel.recordPayment(input)
+                            if (receipt != null) onIssued(receipt)
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)
+            ) {
+                Text(if (state.saving) "Issuing…" else if (review) "Issue replacement OR" else "Review replacement")
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !state.saving, onClick = { if (review) review = false else onDismiss() }) {
+                Text(if (review) "Back" else "Cancel")
+            }
+        }
+    )
+}
