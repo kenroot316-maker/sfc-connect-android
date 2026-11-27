@@ -65,7 +65,7 @@ jobs:
             env | sort | grep -E '^(ANDROID|JAVA_HOME|GRADLE_USER_HOME)=' || true
             echo
             echo "Known SDK directories:"
-            for path in "$HOME/Android/Sdk" "$HOME/android-sdk" "/opt/android-sdk" "$ANDROID_HOME"; do
+            for path in "$HOME/Android/Sdk" "$HOME/android-sdk" "/opt/android-sdk" "${ANDROID_HOME:-}"; do
               if [ -n "$path" ] && [ -d "$path" ]; then
                 echo "$path"
                 find "$path" -maxdepth 2 -type d | head -n 40
