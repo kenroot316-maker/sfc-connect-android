@@ -216,8 +216,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_API_URL: ${{ github.api_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: RUN_ID_PLACEHOLDER
-          GITHUB_RUN_ATTEMPT: RUN_ATTEMPT_PLACEHOLDER
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_SHA: ${{ github.sha }}
           SFC_TARGET_COMMITISH: ${{ github.event.pull_request.head.sha || github.sha }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/publish-debug-apks-to-draft-release.ps1"
