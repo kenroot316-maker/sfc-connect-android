@@ -9,9 +9,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import java.text.NumberFormat
 import java.util.Locale
 import ph.edu.sfc.connect.domain.model.FinanceRecordedReceipt
+
+private val ReceiptDialogBrown = Color(0xFF3F2A20)
+private val ReceiptDialogMuted = Color(0xFF806E62)
 
 @Composable
 internal fun FinanceIssuedReceiptDialog(
@@ -39,10 +43,10 @@ internal fun FinanceIssuedReceiptDialog(
         title = { Text("Official receipt issued") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("OR ${receipt.orNumber}", color = OpsBrown, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("OR ${receipt.orNumber}", color = ReceiptDialogBrown, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Received from: $studentName", fontSize = 12.sp)
                 Text("Amount: ${NumberFormat.getCurrencyInstance(Locale("en", "PH")).format(receipt.amount)} · ${receipt.method.replace('_', ' ')}")
-                Text("Status: ${receipt.status}", color = OpsMuted, fontSize = 10.sp)
+                Text("Status: ${receipt.status}", color = ReceiptDialogMuted, fontSize = 10.sp)
                 if (receipt.allocations.isNotEmpty()) {
                     HorizontalDivider()
                     receipt.allocations.forEach { line ->
@@ -55,7 +59,7 @@ internal fun FinanceIssuedReceiptDialog(
                 if (receipt.unallocated > 0.005) {
                     Text("Credit / advance: ${NumberFormat.getCurrencyInstance(Locale("en", "PH")).format(receipt.unallocated)}", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
-                Text("You can save a PDF copy, share it securely, or open the Android print dialog.", color = OpsMuted, fontSize = 10.sp)
+                Text("You can save a PDF copy, share it securely, or open the Android print dialog.", color = ReceiptDialogMuted, fontSize = 10.sp)
                 actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp) }
             }
         },
@@ -79,7 +83,7 @@ internal fun FinanceIssuedReceiptDialog(
                                 printFinanceReceiptPdf(context, generated)
                             }.onFailure { actionError = it.message ?: "The print dialog could not be opened." }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)
+                        colors = ButtonDefaults.buttonColors(containerColor = ReceiptDialogBrown)
                     ) { Text("Print / Save PDF") }
                 }
                 TextButton(onClick = onDismiss) { Text("Done") }

@@ -16,6 +16,8 @@ import ph.edu.sfc.connect.domain.model.FinancePaymentRecord
 import ph.edu.sfc.connect.domain.model.FinanceRecordedReceipt
 
 private val ReissueMoney = NumberFormat.getCurrencyInstance(Locale("en", "PH"))
+private val ReissueBrown = Color(0xFF3F2A20)
+private val ReissueMuted = Color(0xFF806E62)
 
 @Composable
 internal fun FinanceReplaceReceiptDialog(
@@ -49,29 +51,29 @@ internal fun FinanceReplaceReceiptDialog(
         title = { Text(if (review) "Confirm replacement OR" else "Replace voided official receipt") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("OR ${original.orNumber}", color = OpsBrown, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${original.studentName} · ${original.lrn ?: "LRN not recorded"}", color = OpsMuted, fontSize = 11.sp)
+                Text("OR ${original.orNumber}", color = ReissueBrown, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${original.studentName} · ${original.lrn ?: "LRN not recorded"}", color = ReissueMuted, fontSize = 11.sp)
                 Text(
                     "The original OR is already VOIDED and will remain in the audit trail. This action issues a new OR for the same recorded payment; it does not mean collecting the funds again.",
-                    color = OpsMuted,
+                    color = ReissueMuted,
                     fontSize = 10.sp
                 )
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Original amount", color = OpsMuted, fontSize = 10.sp)
-                    Text(ReissueMoney.format(original.amount), color = OpsBrown, fontWeight = FontWeight.Bold)
+                    Text("Original amount", color = ReissueMuted, fontSize = 10.sp)
+                    Text(ReissueMoney.format(original.amount), color = ReissueBrown, fontWeight = FontWeight.Bold)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Original method", color = OpsMuted, fontSize = 10.sp)
-                    Text(original.method.replace('_', ' '), color = OpsBrown, fontWeight = FontWeight.Bold)
+                    Text("Original method", color = ReissueMuted, fontSize = 10.sp)
+                    Text(original.method.replace('_', ' '), color = ReissueBrown, fontWeight = FontWeight.Bold)
                 }
                 if (state.loadingAssessments) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Checking current outstanding balance…", color = OpsMuted, fontSize = 10.sp)
+                    Text("Checking current outstanding balance…", color = ReissueMuted, fontSize = 10.sp)
                 } else if (balanceLoadedForStudent) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Current outstanding", color = OpsMuted, fontSize = 10.sp)
-                        Text(ReissueMoney.format(outstanding), color = OpsBrown, fontWeight = FontWeight.Bold)
+                        Text("Current outstanding", color = ReissueMuted, fontSize = 10.sp)
+                        Text(ReissueMoney.format(outstanding), color = ReissueBrown, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Text("The current balance could not be verified. Replacement is disabled until the assessment lookup succeeds.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
@@ -84,12 +86,12 @@ internal fun FinanceReplaceReceiptDialog(
                         Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 "The original amount is now higher than the outstanding balance. The difference will become student credit/advance.",
-                                color = OpsMuted,
+                                color = ReissueMuted,
                                 fontSize = 10.sp
                             )
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(checked = allowOverpayment, onCheckedChange = { allowOverpayment = it }, enabled = !state.saving)
-                                Text("Allow the excess as account credit", color = OpsBrown, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Allow the excess as account credit", color = ReissueBrown, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -105,7 +107,7 @@ internal fun FinanceReplaceReceiptDialog(
                 if (review) {
                     Text(
                         "A fresh campus OR number will be minted. The new payment will be CONFIRMED and allocated against the student's currently outstanding fee items. No automatic retry is performed.",
-                        color = OpsBrown,
+                        color = ReissueBrown,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -136,7 +138,7 @@ internal fun FinanceReplaceReceiptDialog(
                         }
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)
+                colors = ButtonDefaults.buttonColors(containerColor = ReissueBrown)
             ) {
                 Text(if (state.saving) "Issuing…" else if (review) "Issue replacement OR" else "Review replacement")
             }
