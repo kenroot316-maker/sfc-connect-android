@@ -6,6 +6,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -105,6 +108,7 @@ class RoleDashboardAccessibilityTest {
             composeRule.waitForIdle()
 
             expectation.visible.forEach { title ->
+                composeRule.onNodeWithTag("service-catalog").performScrollToNode(hasText(title))
                 composeRule.onNodeWithText(title).assertExists().assertHasClickAction()
             }
             expectation.hidden.forEach { title ->
