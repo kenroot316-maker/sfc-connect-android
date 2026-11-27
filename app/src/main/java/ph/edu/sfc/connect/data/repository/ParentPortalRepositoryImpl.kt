@@ -43,13 +43,43 @@ class ParentPortalRepositoryImpl(
                 val finance = ParentFinanceData(f.assessmentTotal, f.paid, f.balance,
                     f.assessments.map { item ->
                         ParentAssessment(item.academicYear?.code, item.total, item.paid, item.balance,
-                            item.items.map { ParentAssessmentItem(it.name, it.amount) })
+                            item.items.map { ParentAssessmentItem(it.name, it.amount) }, id = item.id)
                     },
-                    f.payments.map { ParentPayment(it.orNumber, it.amount, it.method, it.status, it.paidAt) })
+                    f.payments.map {
+                        ParentPayment(it.orNumber, it.amount, it.method, it.status, it.paidAt, id = it.id, reference = it.reference)
+                    })
                 ParentChildDetail(profile, grades, attendance, finance)
             }
         }
     }
+
+    override suspend fun initiatePayment(assessmentId: String, amount: Double, method: String): Result<ParentPayment> {
+        if (assessmentId.isBlank() || !amount.isFinite() || amount <= 0.0 || amount > 1_000_000.0 ||
+            method !in setOf("GCASH", "MAYA")) {
+            return Result.failure(ParentPortalFailure.InvalidInput)
+        }
+        return request { token, campus ->
+            api.initiatePayment(token, campus, ParentPortalPaymentWriteDto(assessmentId, amount, method))
+                .checked { it.toDomain() }
+        }
+    }
+
+    override suspend fun confirmPayment(paymentId: String): Result<ParentPayment> {
+        if (paymentId.isBlank()) return Result.failure(ParentPortalFailure.InvalidInput)
+        return request { token, campus ->
+            api.confirmPayment(token, campus, paymentId).checked { it.toDomain() }
+        }
+    }
+
+    private fun ParentPaymentDto.toDomain() = ParentPayment(
+        orNumber = orNumber,
+        amount = amount,
+        method = method,
+        status = status,
+        paidAt = paidAt,
+        id = id,
+        reference = reference
+    )
 
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
         if (role != "PARENT") return Result.failure(ParentPortalFailure.Forbidden)
@@ -80,6 +110,7 @@ class ParentPortalRepositoryImpl(
 sealed class ParentPortalFailure(message: String) : Exception(message) {
     data object CampusContextRequired : ParentPortalFailure("A campus account is required to view family information.")
     data object SessionUnavailable : ParentPortalFailure("Your session is unavailable. Sign in again.")
+    data object InvalidInput : ParentPortalFailure("Check the assessment, amount and payment method.")
     data object SessionExpired : ParentPortalFailure("Your session has expired. Sign in again.")
     data object Forbidden : ParentPortalFailure("Family information is available only to the linked parent account.")
     data object NoLinkedChild : ParentPortalFailure("No linked child was found for this account.")

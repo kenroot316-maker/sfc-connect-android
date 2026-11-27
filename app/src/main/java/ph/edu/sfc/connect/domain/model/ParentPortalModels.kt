@@ -21,10 +21,11 @@ data class ParentFinanceData(
 )
 data class ParentAssessment(
     val academicYearCode: String?, val total: Double, val paid: Double, val balance: Double,
-    val items: List<ParentAssessmentItem>
+    val items: List<ParentAssessmentItem>, val id: String? = null
 )
 data class ParentAssessmentItem(val name: String, val amount: Double)
 data class ParentPayment(
     val orNumber: String, val amount: Double, val method: String,
-    val status: String, val paidAt: String
+    val status: String, val paidAt: String,
+    val id: String? = null, val reference: String? = null
 )

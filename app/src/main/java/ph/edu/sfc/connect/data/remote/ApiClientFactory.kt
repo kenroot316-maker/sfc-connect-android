@@ -106,7 +106,9 @@ object ApiClientFactory {
         createValidatedRetrofit(baseUrl, httpClient).create(StudentPortalApi::class.java)
 
     fun createParentPortalApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ParentPortalApi =
-        createValidatedRetrofit(baseUrl, httpClient).create(ParentPortalApi::class.java)
+        // Portal payment initiation/confirmation are non-idempotent writes; never transparently replay them.
+        createValidatedRetrofit(baseUrl, httpClient.newBuilder().retryOnConnectionFailure(false).build())
+            .create(ParentPortalApi::class.java)
 
     fun createElectionsApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): ElectionsApi =
         createValidatedRetrofit(baseUrl, httpClient).create(ElectionsApi::class.java)

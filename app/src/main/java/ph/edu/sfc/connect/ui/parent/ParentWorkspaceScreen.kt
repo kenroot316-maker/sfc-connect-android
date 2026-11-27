@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import ph.edu.sfc.connect.BuildConfig
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ph.edu.sfc.connect.domain.model.ParentChildSummary
@@ -36,11 +42,15 @@ private val ParentGold = Color(0xFFB68D4E)
 @Composable
 fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
+    val mockPaymentsEnabled = BuildConfig.FLAVOR == "qa"
     LaunchedEffect(Unit) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = ParentIvory) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            OutlinedButton(onClick = { if (state.selectedChild != null) viewModel.backToChildren() else onBack() }) {
+            OutlinedButton(
+                enabled = !state.isPaymentBusy,
+                onClick = { if (state.selectedChild != null) viewModel.backToChildren() else onBack() }
+            ) {
                 Text("Back", color = ParentBrown)
             }
             Text("FAMILY CONNECTION", color = ParentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -82,6 +92,104 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                 detail.grades.terms.forEach { term ->
                     Text("${term.code} • GWA: ${term.gwa?.toString() ?: "—"}", color = ParentBrown, fontWeight = FontWeight.SemiBold)
                     term.subjects.forEach { subject -> Text("${subject.code} — ${subject.name}: ${subject.final?.toString() ?: "—"}", color = ParentMuted) }
+                }
+                SectionTitle("Family payments")
+                if (!mockPaymentsEnabled) {
+                    Text(
+                        "Payment actions are disabled in the Live app until a real payment provider is integrated. GCash/Maya simulation is QA-only.",
+                        color = ParentMuted,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    Surface(Modifier.fillMaxWidth(), color = Color(0xFFFFF8E9), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("QA DEMO ONLY", color = ParentBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "This simulates GCash or Maya. It does not charge a wallet or move real money. The backend must have its mock-payment gate enabled.",
+                                color = ParentMuted,
+                                fontSize = 12.sp
+                            )
+                            OutlinedTextField(
+                                value = state.paymentAmountText,
+                                onValueChange = viewModel::updatePaymentAmount,
+                                label = { Text("Amount to simulate (₱)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                enabled = !state.isCached && !state.isPaymentBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = state.paymentMethod == "GCASH",
+                                    onClick = { viewModel.selectPaymentMethod("GCASH") },
+                                    enabled = !state.isCached && !state.isPaymentBusy,
+                                    label = { Text("GCash") }
+                                )
+                                FilterChip(
+                                    selected = state.paymentMethod == "MAYA",
+                                    onClick = { viewModel.selectPaymentMethod("MAYA") },
+                                    enabled = !state.isCached && !state.isPaymentBusy,
+                                    label = { Text("Maya") }
+                                )
+                            }
+                            if (detail.finance.assessments.isEmpty()) {
+                                Text("No assessment is available for payment.", color = ParentMuted, fontSize = 12.sp)
+                            }
+                            detail.finance.assessments.forEach { assessment ->
+                                Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(11.dp)) {
+                                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            assessment.academicYearCode ?: "Assessment",
+                                            color = ParentBrown,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text("Outstanding: ${money(assessment.balance)}", color = ParentBrown, fontSize = 12.sp)
+                                        Button(
+                                            onClick = { viewModel.initiatePayment(assessment.id.orEmpty()) },
+                                            enabled = !state.isCached && !state.isPaymentBusy &&
+                                                !assessment.id.isNullOrBlank() && assessment.balance > 0.0,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Create demo payment")
+                                        }
+                                    }
+                                }
+                            }
+                            state.paymentError?.let { Text(it, color = Color(0xFF9C342B), fontSize = 12.sp) }
+                            state.paymentNotice?.let { Text(it, color = ParentBrown, fontSize = 12.sp) }
+                            if (state.isPaymentBusy) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(color = ParentBrown, modifier = Modifier.height(18.dp))
+                                    Text("Processing demo payment…", color = ParentMuted, fontSize = 12.sp)
+                                }
+                            }
+                            if (state.isCached) {
+                                Text("Reconnect and sync before using payment actions.", color = ParentMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    val pendingDemoPayments = detail.finance.payments.filter {
+                        it.status == "PENDING" && it.reference?.startsWith("MOCK-") == true && !it.id.isNullOrBlank()
+                    }
+                    if (pendingDemoPayments.isNotEmpty()) {
+                        SectionTitle("Pending demo confirmations")
+                        pendingDemoPayments.forEach { payment ->
+                            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(11.dp)) {
+                                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("${payment.orNumber} • ${money(payment.amount)}", color = ParentBrown, fontWeight = FontWeight.SemiBold)
+                                    Text("${payment.method} • PENDING • ${payment.reference}", color = ParentMuted, fontSize = 11.sp)
+                                    Button(
+                                        onClick = { viewModel.confirmPayment(payment.id.orEmpty()) },
+                                        enabled = !state.isCached && !state.isPaymentBusy,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Confirm demo payment")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 val statement = state.selectedFinanceStatement
                 if (statement != null) {

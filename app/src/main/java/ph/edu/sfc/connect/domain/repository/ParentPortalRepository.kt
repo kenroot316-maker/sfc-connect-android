@@ -6,4 +6,6 @@ import ph.edu.sfc.connect.domain.model.ParentChildSummary
 interface ParentPortalRepository {
     suspend fun loadChildren(): Result<List<ParentChildSummary>>
     suspend fun loadChild(childId: String): Result<ParentChildDetail>
+    suspend fun initiatePayment(assessmentId: String, amount: Double, method: String): Result<ParentPayment>
+    suspend fun confirmPayment(paymentId: String): Result<ParentPayment>
 }

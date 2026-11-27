@@ -31,6 +31,12 @@ data class ParentAssessmentDto(
 )
 data class ParentAcademicYearDto(val id: String = "", val code: String = "")
 data class ParentAssessmentItemDto(val id: String = "", val name: String = "", val amount: Double = 0.0)
+data class ParentPortalPaymentWriteDto(
+    val assessmentId: String,
+    val amount: Double,
+    val method: String
+)
+
 data class ParentPaymentDto(
     val id: String = "", val orNumber: String = "", val amount: Double = 0.0,
     val method: String = "", val status: String = "", val reference: String? = null,
