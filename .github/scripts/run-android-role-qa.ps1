@@ -86,8 +86,29 @@ if ($existingAvd -notmatch [regex]::Escape($avdName)) {
 # previous interrupted run; errors here are expected and deliberately ignored.
 $adbServer = Invoke-AdbCommand -Arguments @("start-server") -TimeoutSeconds 30
 if ($adbServer.ExitCode -ne 0) {
-    throw "adb start-server failed: $($adbServer.Output)"
+    # On Windows, adb may report a non-zero first-start status while its
+    # background daemon has nevertheless started. Verify the server with a
+    # separate devices query instead of treating the startup text/code alone
+    # as authoritative.
+    Write-Warning "adb start-server returned $($adbServer.ExitCode): $($adbServer.Output)"
 }
+
+$adbServerReady = $false
+for ($attempt = 1; $attempt -le 12; $attempt++) {
+    $adbCheck = Invoke-AdbCommand -Arguments @("devices") -TimeoutSeconds 15
+    if ($adbCheck.ExitCode -eq 0 -and $adbCheck.Output -match "(?m)^List of devices attached") {
+        $adbServerReady = $true
+        break
+    }
+    if ($attempt -eq 1 -or ($attempt % 4) -eq 0) {
+        Write-Host "Waiting for ADB server readiness (attempt $attempt/12). $($adbCheck.Output)"
+    }
+    Start-Sleep -Seconds 2
+}
+if (-not $adbServerReady) {
+    throw "ADB server did not become responsive to 'adb devices'. Last output: $($adbCheck.Output)"
+}
+Write-Host "ADB server is responsive."
 $null = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "emu", "kill") -TimeoutSeconds 10
 
 Write-Host "Starting clean headless Android emulator"
