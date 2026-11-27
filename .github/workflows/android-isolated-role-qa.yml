@@ -1,0 +1,53 @@
+name: Isolated Android Role QA
+
+on:
+  push:
+    branches: [test/android-11-role-isolated-qa]
+  pull_request:
+    branches: [feat/android-finance-office-workflows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-role-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  emulator-role-accessibility:
+    name: QA emulator role dashboard and accessibility
+    runs-on: [self-hosted, Windows, X64, sfc-android]
+    timeout-minutes: 90
+    steps:
+      - name: Check out isolated QA branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select installed JDK 17+
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\ensure-jdk.ps1"
+
+      - name: Set up Android SDK
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\setup-android-sdk.ps1"
+
+      - name: Install emulator and QA system image
+        shell: cmd
+        run: |
+          call "%ANDROID_HOME%\cmdline-tools\16.0\bin\sdkmanager.bat" --sdk_root="%ANDROID_HOME%" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          if errorlevel 1 exit /b %errorlevel%
+
+      - name: Install cached Gradle 8.13
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\install-gradle.ps1"
+
+      - name: Verify Gradle
+        shell: cmd
+        run: gradle --version
+
+      - name: Run connected QA role and accessibility tests
+        shell: cmd
+        timeout-minutes: 60
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\run-android-role-qa.ps1"
