@@ -96,7 +96,10 @@ if ($adbServer.ExitCode -ne 0) {
 $adbServerReady = $false
 for ($attempt = 1; $attempt -le 12; $attempt++) {
     $adbCheck = Invoke-AdbCommand -Arguments @("devices") -TimeoutSeconds 15
-    if ($adbCheck.ExitCode -eq 0 -and $adbCheck.Output -match "(?m)^List of devices attached") {
+    # Treat the canonical device-list header as proof that the server
+    # answered. Some Windows ADB builds return a non-zero process code on
+    # first daemon startup even though the daemon is now serving requests.
+    if ($adbCheck.Output -match "(?m)^List of devices attached") {
         $adbServerReady = $true
         break
     }
