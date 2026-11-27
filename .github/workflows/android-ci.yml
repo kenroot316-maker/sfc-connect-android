@@ -29,6 +29,9 @@ concurrency:
 jobs:
   verify:
     name: Build and test
+    permissions:
+      contents: read
+      actions: write
     runs-on: [self-hosted, Windows, X64, sfc-android]
     timeout-minutes: 90
     steps:
@@ -77,6 +80,17 @@ jobs:
       - name: Verify APK installability metadata and signatures
         shell: cmd
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-apk-installability.ps1"
+
+      - name: Retain latest previous QA/Live APK artifact pair
+        if: success()
+        continue-on-error: true
+        shell: cmd
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\cleanup-android-apk-artifacts.ps1"
 
       - name: Upload isolated QA APK
         id: upload_qa
