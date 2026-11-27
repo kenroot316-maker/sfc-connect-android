@@ -24,6 +24,8 @@ class MediaRepositoryImpl(
         bytes: ByteArray
     ): Result<MediaAssetDto> {
         validateTaskSubmissionImage(role, campusId, mimeType, bytes)?.let { return Result.failure(it) }
+        val campus = campusId?.takeIf(String::isNotBlank)
+            ?: return Result.failure(MediaFailure.CampusContextRequired)
         val canonicalMime = canonicalTaskImageMimeType(mimeType)
         val token = try {
             tokenStore.read()
@@ -43,7 +45,7 @@ class MediaRepositoryImpl(
         return try {
             val response = api.upload(
                 bearerToken = "Bearer $token",
-                campusId = campusId,
+                campusId = campus,
                 kind = "TASK_SUBMISSION",
                 file = part
             )
