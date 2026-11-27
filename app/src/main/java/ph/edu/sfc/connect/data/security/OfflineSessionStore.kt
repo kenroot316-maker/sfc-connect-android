@@ -15,7 +15,7 @@ interface OfflineSessionCache {
  * The actual access token remains in the separate KeystoreTokenStore.
  */
 class OfflineSessionStore(
-    private val cache: EncryptedOfflineStore
+    private val cache: OfflineDataStore
 ) : OfflineSessionCache {
     private val gson = Gson()
 
