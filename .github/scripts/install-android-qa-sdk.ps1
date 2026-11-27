@@ -71,7 +71,36 @@ function Test-SdkPackage {
     return $true
 }
 
-$maxAttempts = 4
+function Write-SdkPartialDownloadDiagnostics {
+    $tempDirectory = Join-Path $androidHome 'temp'
+    if (-not (Test-Path $tempDirectory -PathType Container)) {
+        Write-Warning 'SDK Manager temp directory is absent; no resumable archive was found.'
+        return
+    }
+
+    $partialArchives = @(
+        Get-ChildItem -LiteralPath $tempDirectory -File -Filter '*.zip' -ErrorAction SilentlyContinue |
+            Sort-Object Length -Descending
+    )
+
+    if ($partialArchives.Count -eq 0) {
+        Write-Warning 'No partial SDK archive is currently present in the SDK temp directory.'
+        return
+    }
+
+    foreach ($archive in $partialArchives | Select-Object -First 3) {
+        Write-Host ("Preserved SDK archive for resume: {0} ({1:N0} bytes)" -f $archive.Name, $archive.Length)
+        $metadataPath = $archive.FullName + '.inf'
+        if (Test-Path $metadataPath -PathType Leaf) {
+            Write-Host "SDK Manager resume metadata is present for $($archive.Name)."
+        }
+    }
+}
+
+# SDK Manager writes interrupted large-package downloads and resume metadata under
+# ANDROID_HOME\temp. Keep that directory intact between attempts so it can resume
+# the archive with HTTP Range requests instead of starting the 1+ GB transfer over.
+$maxAttempts = 6
 $installedPackages = New-Object System.Collections.Generic.List[string]
 
 foreach ($package in $packages) {
@@ -94,7 +123,8 @@ foreach ($package in $packages) {
         # Run through cmd.exe and merge sdkmanager stderr into stdout. This
         # prevents Windows PowerShell 5.1 from converting native stderr warnings
         # into terminating NativeCommandError records before retry logic runs.
-        $commandLine = 'call "' + $sdkManager + '" --sdk_root="' + $androidHome + '" "' + $package.Id + '" 2>&1'
+        # Verbose mode records the remote package URL and transfer diagnostics.
+        $commandLine = 'call "' + $sdkManager + '" --verbose --sdk_root="' + $androidHome + '" "' + $package.Id + '" 2>&1'
         & $env:ComSpec /d /c $commandLine
         $exitCode = $LASTEXITCODE
 
@@ -105,10 +135,13 @@ foreach ($package in $packages) {
         }
 
         if ($attempt -lt $maxAttempts) {
-            $delaySeconds = [int](20 * [math]::Pow(2, ($attempt - 1)))
-            Write-Warning "SDK package $($package.Id) failed verification or exited with code $exitCode. Retrying in $delaySeconds seconds."
+            Write-SdkPartialDownloadDiagnostics
+            $delaySeconds = [math]::Min(300, [int](20 * [math]::Pow(2, ($attempt - 1))))
+            Write-Warning "SDK package $($package.Id) failed verification or exited with code $exitCode. The SDK temp archive will be preserved; retrying in $delaySeconds seconds."
             Start-Sleep -Seconds $delaySeconds
 
+            # Only remove an incomplete extracted package folder. Never delete
+            # ANDROID_HOME\temp, which contains the resumable download archive.
             if (-not (Test-SdkPackage -Package $package) -and (Test-Path $packageDirectory)) {
                 Write-Warning "Removing only the incomplete package folder before retry: $packageDirectory"
                 Remove-Item -LiteralPath $packageDirectory -Recurse -Force
@@ -117,7 +150,8 @@ foreach ($package in $packages) {
     }
 
     if (-not $packageInstalled) {
-        throw "Unable to install and verify SDK package $($package.Id) after $maxAttempts attempts."
+        Write-SdkPartialDownloadDiagnostics
+        throw "Unable to install and verify SDK package $($package.Id) after $maxAttempts attempts. See the preserved SDK temp archive diagnostics above."
     }
 
     $installedPackages.Add($package.Id)
