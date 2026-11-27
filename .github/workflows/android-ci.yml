@@ -92,7 +92,11 @@ jobs:
 
       - name: Run unit tests and assemble both APKs in one Gradle invocation
         shell: cmd
-        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug
+        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug :app:assembleLiveRelease :app:bundleLiveRelease
+
+      - name: Verify minified Live release APK and App Bundle
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-release-variant.ps1"
 
       - name: Verify APK installability metadata and signatures
         shell: cmd
@@ -115,7 +119,7 @@ jobs:
           path: app/build/outputs/apk/qa/debug/*.apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
 
       - name: Retry isolated QA APK upload
         id: retry_upload_qa
@@ -129,7 +133,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-          retention-days: 7
+          retention-days: 1
 
       - name: Verify QA APK artifact
         if: always()
@@ -152,7 +156,7 @@ jobs:
           path: app/build/outputs/apk/live/debug/*.apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
 
       - name: Retry live school-system APK upload
         id: retry_upload_live
@@ -166,7 +170,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-          retention-days: 7
+          retention-days: 1
 
       - name: Verify Live APK artifact
         if: always()
