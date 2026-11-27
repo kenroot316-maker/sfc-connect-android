@@ -3,8 +3,8 @@ package ph.edu.sfc.connect.data.repository
 import java.io.IOException
 import ph.edu.sfc.connect.data.remote.auth.AuthApi
 import ph.edu.sfc.connect.data.remote.auth.LoginRequestDto
-import ph.edu.sfc.connect.data.security.KeystoreTokenStore
-import ph.edu.sfc.connect.data.security.OfflineSessionStore
+import ph.edu.sfc.connect.data.security.SessionTokenStore
+import ph.edu.sfc.connect.data.security.OfflineSessionCache
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 import ph.edu.sfc.connect.domain.repository.AuthRepository
 import retrofit2.HttpException
@@ -12,8 +12,8 @@ import retrofit2.HttpException
 /** Authentication implementation for the verified I-LEARN API contract. */
 class AuthRepositoryImpl(
     private val api: AuthApi,
-    private val tokenStore: KeystoreTokenStore,
-    private val offlineSessionStore: OfflineSessionStore? = null
+    private val tokenStore: SessionTokenStore,
+    private val offlineSessionStore: OfflineSessionCache? = null
 ) : AuthRepository {
 
     override suspend fun signIn(email: String, password: CharArray): Result<AuthenticatedUser> {
