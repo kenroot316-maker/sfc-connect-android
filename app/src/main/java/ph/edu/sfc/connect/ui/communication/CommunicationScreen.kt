@@ -59,12 +59,12 @@ fun CommunicationScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = viewModel::refresh,
-                    enabled = !state.isLoading && state.isConfigured,
+                    enabled = !state.isLoading && !state.isLoadingMoreNotifications && state.isConfigured,
                     colors = ButtonDefaults.buttonColors(containerColor = Brown)
                 ) { Text("Refresh") }
                 OutlinedButton(
                     onClick = viewModel::markAllRead,
-                    enabled = state.isConfigured && state.unreadCount > 0
+                    enabled = state.isConfigured && !state.isLoadingMoreNotifications && state.unreadCount > 0
                 ) { Text("Mark all read", color = Brown) }
             }
             if (state.isCached) {
@@ -111,7 +111,30 @@ fun CommunicationScreen(
                     item { EmptyCard(if (state.isConfigured) "Your inbox is clear." else "Your personal school inbox will appear here after secure API setup.") }
                 }
                 items(state.notifications, key = { it.id }) { notification ->
-                    NotificationCard(notification, enabled = state.isConfigured, onMarkRead = { viewModel.markRead(notification.id) })
+                    NotificationCard(notification, enabled = state.isConfigured && !state.isLoadingMoreNotifications, onMarkRead = { viewModel.markRead(notification.id) })
+                }
+                if (state.notificationTotal > 0) {
+                    item {
+                        Text(
+                            "Showing ${state.notifications.size} of ${state.notificationTotal} notifications",
+                            color = BrownLight,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                if (state.hasMoreNotifications) {
+                    item {
+                        OutlinedButton(
+                            onClick = viewModel::loadMoreNotifications,
+                            enabled = !state.isLoading && !state.isLoadingMoreNotifications,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (state.isLoadingMoreNotifications) "Loading more…" else "Load more notifications",
+                                color = Brown
+                            )
+                        }
+                    }
                 }
             }
         }
