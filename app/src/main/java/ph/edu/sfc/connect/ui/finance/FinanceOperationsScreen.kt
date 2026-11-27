@@ -41,6 +41,7 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
     var paymentDialog by remember { mutableStateOf(false) }
     var assessmentDialog by remember { mutableStateOf(false) }
     var bulkAssessmentDialog by remember { mutableStateOf(false) }
+    var statementDialog by remember { mutableStateOf(false) }
     var reviewInput by remember { mutableStateOf<FinancePaymentInput?>(null) }
     var reviewStudentName by remember { mutableStateOf("") }
     var confirmPayment by remember { mutableStateOf(false) }
@@ -126,6 +127,17 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
                         }, colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)) { Text("Set up bulk assessment") }
                     }
                 }
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Student account statement", color = OpsBrown, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Open a read-only account ledger with fee lines, confirmed allocations, outstanding balances, official receipts and credit advances.", color = OpsMuted, fontSize = 11.sp)
+                        Button(enabled = !state.saving, onClick = {
+                            viewModel.clearFeedback()
+                            viewModel.clearStudentStatement()
+                            statementDialog = true
+                        }, colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)) { Text("View student statement") }
+                    }
+                }
                 if (state.academicYears.isEmpty() && !state.loading) OpsEmpty("No academic years are available for this campus. Configure one before creating assessments.")
                 if (!state.loadingSections && state.sections.isEmpty() && state.academicYears.isNotEmpty()) {
                     Text("No sections were returned for the selected academic year. Bulk scope options will be unavailable until sections exist.", color = OpsMuted, fontSize = 10.sp)
@@ -197,6 +209,12 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
         FinanceBulkAssessmentDialog(state, viewModel,
             onDismiss = { if (!state.saving) bulkAssessmentDialog = false },
             onCompleted = { bulkAssessmentDialog = false })
+    }
+    if (statementDialog) {
+        FinanceStudentStatementDialog(state, viewModel, onDismiss = {
+            viewModel.clearStudentStatement()
+            statementDialog = false
+        })
     }
     if (paymentDialog) {
         FinancePaymentEntryDialog(state, viewModel, state.saving, onDismiss = { if (!state.saving) paymentDialog = false }) { input, studentName ->

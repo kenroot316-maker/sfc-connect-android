@@ -16,6 +16,8 @@ data class FinanceOperationsUiState(
     val loadingStudents: Boolean = false,
     val loadingSections: Boolean = false,
     val loadingBulkPreview: Boolean = false,
+    val loadingStatement: Boolean = false,
+    val statement: StudentFinanceStatement? = null,
     val academicYears: List<FinanceAcademicYear> = emptyList(),
     val activeAcademicYearId: String? = null,
     val sections: List<FinanceSectionOption> = emptyList(),
@@ -167,6 +169,31 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
                 error = result.exceptionOrNull()?.message
             )
         }
+    }
+
+    fun loadStudentStatement(studentId: String) {
+        val source = repository
+        if (source == null) {
+            _state.value = _state.value.copy(loadingStatement = false, statement = null, error = "Finance service is not available in this session.")
+            return
+        }
+        if (studentId.isBlank()) {
+            _state.value = _state.value.copy(loadingStatement = false, statement = null, error = "Select a student to view the account statement.")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loadingStatement = true, statement = null, error = null)
+            val result = source.loadStatement(studentId)
+            _state.value = _state.value.copy(
+                loadingStatement = false,
+                statement = result.getOrNull(),
+                error = result.exceptionOrNull()?.message
+            )
+        }
+    }
+
+    fun clearStudentStatement() {
+        _state.value = _state.value.copy(loadingStatement = false, statement = null, error = null)
     }
 
     fun loadAssessments(studentId: String) {
