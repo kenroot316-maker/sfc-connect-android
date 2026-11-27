@@ -126,6 +126,7 @@ class RoleDashboardAccessibilityTest {
         }
         composeRule.onNodeWithText("Profile").performClick()
         composeRule.onNodeWithText("Offline viewing mode").assertExists()
+        composeRule.onNodeWithTag("account-screen").performScrollToNode(hasText("Sign out"))
         composeRule.onNodeWithText("Sign out").assertHasClickAction()
     }
 
