@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 90
     env:
       BUILD_LANE: ${{ matrix.lane }}
-      GRADLE_OPTS: "-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"
+      GRADLE_OPTS: "-Xmx2304m -XX:MaxMetaspaceSize=384m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
 
     steps:
       - name: Check out Android source
@@ -101,19 +101,56 @@ jobs:
           cache-provider: basic
           cache-read-only: false
 
-      - name: Run lane-specific unit tests and build tasks
+      - name: Run lane-specific unit tests and build tasks with bounded memory
         shell: bash
         env:
           LANE_TASKS: ${{ matrix.tasks }}
         run: |
           set -euo pipefail
+          COMMON_ARGS=(
+            --no-daemon
+            --no-parallel
+            --max-workers=1
+            -Dorg.gradle.jvmargs="-Xmx2304m -XX:MaxMetaspaceSize=384m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
+            -Pkotlin.compiler.execution.strategy=in-process
+            --stacktrace
+          )
+
+          case "$BUILD_LANE" in
+            qa)
+              TEST_TASKS=":app:testQaDebugUnitTest"
+              BUILD_TASKS=":app:assembleQaDebug"
+              ;;
+            live-debug)
+              TEST_TASKS=":app:testLiveDebugUnitTest"
+              BUILD_TASKS=":app:assembleLiveDebug"
+              ;;
+            live-release)
+              TEST_TASKS=":app:testLiveReleaseUnitTest"
+              BUILD_TASKS=":app:assembleLiveRelease :app:bundleLiveRelease"
+              ;;
+            *)
+              echo "Unsupported Android build lane: $BUILD_LANE" >&2
+              exit 2
+              ;;
+          esac
+
           echo "Runner: $RUNNER_NAME"
-          echo "Build lane: $BUILD_LANE"
-          echo "Gradle tasks: $LANE_TASKS"
-          gradle --no-daemon --no-parallel --max-workers=1 \
-            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8" \
-            -Pkotlin.daemon.jvmargs="-Xmx1024m" \
-            --stacktrace $LANE_TASKS
+          echo "Lane: $BUILD_LANE"
+          echo "Kotlin compilation: in-process (no separate Kotlin daemon)"
+          echo "Gradle heap: 2304 MiB; metaspace: 384 MiB; workers: 1"
+
+          echo "=== Unit tests: $TEST_TASKS ==="
+          gradle "${COMMON_ARGS[@]}" $TEST_TASKS
+
+          # Free the single-use daemon and its heap before the resource-intensive
+          # D8/R8 APK/AAB packaging phase on a 4 GiB runner.
+          gradle --stop || true
+
+          echo "=== Packaging: $BUILD_TASKS ==="
+          gradle "${COMMON_ARGS[@]}" $BUILD_TASKS
+
+          gradle --stop || true
 
       - name: Record lane result
         if: always()
