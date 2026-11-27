@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   prune-artifacts:
-    name: Retain previous QA/Live APK artifact pair
+    name: Prune superseded QA/Live debug APK artifacts
     runs-on: [self-hosted, Windows, X64, sfc-android]
     permissions:
       contents: read

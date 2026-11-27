@@ -63,3 +63,10 @@ A signed package is not, by itself, production-ready. Before distribution, compl
 - Run final regression tests against a dedicated staging API/database with synthetic accounts before any production release.
 
 Do not upload or distribute a package until these gates and the school's release approval are complete.
+
+
+## Downloading debug builds when Actions artifact quota is exhausted
+
+The manual workflow **Android Debug APK Export (draft release)** builds both debug APKs, validates them, copies them to the runner archive, and attaches them to a private-repository **draft GitHub Release**. Release assets are separate from the Actions workflow-artifact pool; each release asset must be under 2 GiB. This is a download fallback, not a production release.
+
+To use it, open **Actions → Android Debug APK Export (draft release) → Run workflow** on the desired feature branch. When completed, open the draft release link in the job summary and download the QA or Live debug APK. The draft remains unpublished until a repository maintainer explicitly publishes it.

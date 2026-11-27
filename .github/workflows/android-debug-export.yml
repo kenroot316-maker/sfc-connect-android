@@ -1,0 +1,75 @@
+name: Android Debug APK Export (draft release)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-debug-release-export
+  cancel-in-progress: false
+
+jobs:
+  export-debug-apks:
+    name: Build and export QA/Live debug APKs
+    runs-on: [self-hosted, Windows, X64, sfc-android]
+    timeout-minutes: 90
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure Gradle performance profile
+        shell: cmd
+        env:
+          REQUESTED_PROFILE: fast
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/configure-gradle-profile.ps1"
+
+      - name: Select installed JDK 17+
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/ensure-jdk.ps1"
+
+      - name: Set up Android SDK
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/setup-android-sdk.ps1"
+
+      - name: Install required Android SDK components
+        shell: cmd
+        run: |
+          call "%ANDROID_HOME%\cmdline-tools\16.0\bin\sdkmanager.bat" --sdk_root="%ANDROID_HOME%" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          if errorlevel 1 exit /b %errorlevel%
+
+      - name: Install cached Gradle 8.13
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/install-gradle.ps1"
+
+      - name: Run QA/Live unit tests and build debug APKs
+        shell: cmd
+        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug
+
+      - name: Verify APK installability metadata and debug signatures
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/verify-apk-installability.ps1"
+
+      - name: Retain QA/Live APKs locally
+        id: retain_local
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/retain-local-apk-artifacts.ps1"
+
+      - name: Upload APKs to a draft GitHub Release (bypasses Actions artifact quota)
+        shell: cmd
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/publish-debug-apks-to-draft-release.ps1"
+
+      - name: Stop Gradle daemons
+        if: always()
+        shell: cmd
+        run: gradle --stop
