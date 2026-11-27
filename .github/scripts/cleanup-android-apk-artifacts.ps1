@@ -52,7 +52,6 @@ $toDelete = @($allArtifacts | Where-Object {
     ($artifactNames -contains $_.name) -and
     ($_.expired -eq $false) -and
     ([string]$_.workflow_run.id -ne [string]$currentRunId) -and
-    ($_.workflow_run.status -eq "completed")
 })
 
 $deletedBytes = [int64]0
