@@ -147,7 +147,7 @@ jobs:
 
       - name: Upload live school-system APK
         id: upload_live
-        if: success()
+        if: always() && steps.retain_local_apks.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -160,7 +160,7 @@ jobs:
 
       - name: Retry live school-system APK upload
         id: retry_upload_live
-        if: steps.upload_live.outcome == 'failure'
+        if: always() && steps.upload_live.outcome == 'failure'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
