@@ -249,7 +249,7 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                             }
                         }
                     }
-                    Text("Detailed statement is read-only. Payments, refunds and adjustments must use the authorized school finance process.",
+                    Text("Official statement records remain read-only. The QA demo payment above is simulated and does not move real money.",
                         color = ParentMuted, fontSize = 11.sp)
                 } else {
                     SectionTitle("School finance")
@@ -285,7 +285,7 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                     state.financeStatementError?.let {
                         Text(it, color = ParentMuted, fontSize = 11.sp)
                     }
-                    Text("Finance information is read-only. Payment actions are not enabled in this app workspace.",
+                    Text("Official finance records remain read-only. QA payment simulation is shown above and does not charge a wallet.",
                         color = ParentMuted, fontSize = 11.sp)
                 }
             }

@@ -317,11 +317,13 @@ class ParentWorkspaceViewModel(
 
             val latest = _uiState.value
             val latestChild = latest.selectedChild
-            val fallback = latestChild?.takeIf { it.profile.studentId == childId }?.copy(
-                finance = latestChild.finance.copy(
-                    payments = latestChild.finance.payments.map { if (it.id == paymentId) confirmed else it }
+            val fallback = latestChild?.takeIf { it.profile.studentId == childId }?.let { currentChild ->
+                currentChild.copy(
+                    finance = currentChild.finance.copy(
+                        payments = currentChild.finance.payments.map { if (it.id == paymentId) confirmed else it }
+                    )
                 )
-            )
+            }
             val childRefresh = repo.loadChild(childId)
             val statementRefresh = financeRepository?.loadStatement(childId)
             val refreshed = childRefresh.getOrNull() ?: fallback
