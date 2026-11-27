@@ -3,6 +3,7 @@ package ph.edu.sfc.connect.ui.finance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import ph.edu.sfc.connect.domain.model.isFinanceBulkTargetCountAllowed
 import org.junit.Test
 
 class FinanceViewModelTest {
