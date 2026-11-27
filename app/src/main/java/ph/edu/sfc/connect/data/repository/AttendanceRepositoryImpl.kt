@@ -14,7 +14,7 @@ class AttendanceRepositoryImpl(
     private val role: String
 ) : AttendanceRepository {
     override suspend fun roster(loadId: String, date: String): Result<AttendanceRosterDto> {
-        if (role != "FACULTY") return Result.failure(AttendanceFailure.Forbidden)
+        if (!RoleAccessPolicy.canMarkClassAttendance(role)) return Result.failure(AttendanceFailure.Forbidden)
         return request { token, campus -> api.roster(token, campus, loadId, date).checked() }
     }
 
