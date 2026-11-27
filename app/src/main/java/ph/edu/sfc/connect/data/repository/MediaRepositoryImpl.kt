@@ -23,7 +23,7 @@ class MediaRepositoryImpl(
         mimeType: String,
         bytes: ByteArray
     ): Result<MediaAssetDto> {
-        if (role != "STUDENT") return Result.failure(MediaFailure.Forbidden)
+        if (!RoleAccessPolicy.canUploadTaskAttachment(role)) return Result.failure(MediaFailure.Forbidden)
         if (campusId.isNullOrBlank()) return Result.failure(MediaFailure.CampusContextRequired)
         if (bytes.isEmpty()) return Result.failure(MediaFailure.EmptyFile)
         if (bytes.size > MAX_IMAGE_BYTES) return Result.failure(MediaFailure.TooLarge)
