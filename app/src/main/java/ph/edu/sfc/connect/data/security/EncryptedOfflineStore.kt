@@ -17,18 +17,30 @@ data class OfflineJsonSnapshot(
     val savedAtMillis: Long
 )
 
+/** Storage contract for encrypted, account-scoped offline snapshots. */
+interface OfflineDataStore {
+    fun write(namespace: String, json: String)
+    fun read(namespace: String, maxAgeMillis: Long): OfflineJsonSnapshot?
+    fun remove(namespace: String)
+    fun clearAccount(userId: String)
+}
+
+/** Pure age policy shared with unit tests. The maximum-age boundary is inclusive. */
+internal fun isOfflineSnapshotFresh(savedAtMillis: Long, nowMillis: Long, maxAgeMillis: Long): Boolean =
+    savedAtMillis > 0L && maxAgeMillis > 0L && nowMillis >= savedAtMillis && nowMillis - savedAtMillis <= maxAgeMillis
+
 /**
  * Small encrypted, account-scoped offline cache for read-only app snapshots.
  * Values are AES-GCM encrypted with a non-exportable Android Keystore key.
  */
-class EncryptedOfflineStore(context: Context) {
+class EncryptedOfflineStore(context: Context) : OfflineDataStore {
     private val preferences: SharedPreferences = context.applicationContext.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
 
     @Synchronized
-    fun write(namespace: String, json: String) {
+    override fun write(namespace: String, json: String) {
         require(namespace.isNotBlank())
         require(json.isNotBlank())
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -52,7 +64,7 @@ class EncryptedOfflineStore(context: Context) {
     }
 
     @Synchronized
-    fun read(namespace: String, maxAgeMillis: Long): OfflineJsonSnapshot? {
+    override fun read(namespace: String, maxAgeMillis: Long): OfflineJsonSnapshot? {
         require(maxAgeMillis > 0)
         val key = digest(namespace)
         val ciphertext = preferences.getString("payload_$key", null) ?: return null
@@ -61,8 +73,7 @@ class EncryptedOfflineStore(context: Context) {
             return null
         }
         val savedAt = preferences.getLong("saved_$key", 0L)
-        val age = System.currentTimeMillis() - savedAt
-        if (savedAt <= 0L || age < 0L || age > maxAgeMillis) {
+        if (!isOfflineSnapshotFresh(savedAt, System.currentTimeMillis(), maxAgeMillis)) {
             remove(namespace)
             return null
         }
@@ -85,7 +96,7 @@ class EncryptedOfflineStore(context: Context) {
     }
 
     @Synchronized
-    fun remove(namespace: String) {
+    override fun remove(namespace: String) {
         val key = digest(namespace)
         val names = preferences.getStringSet(KEY_NAMESPACES, emptySet()).orEmpty().toMutableSet()
         names.remove(namespace)
@@ -99,7 +110,7 @@ class EncryptedOfflineStore(context: Context) {
 
     /** Erases every cached snapshot belonging to one authenticated account. */
     @Synchronized
-    fun clearAccount(userId: String) {
+    override fun clearAccount(userId: String) {
         val prefix = "account:$userId:"
         val names = preferences.getStringSet(KEY_NAMESPACES, emptySet()).orEmpty().toSet()
         names.filter { it.startsWith(prefix) }.forEach(::remove)
