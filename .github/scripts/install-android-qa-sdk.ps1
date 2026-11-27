@@ -88,7 +88,7 @@ function Write-SdkPartialDownloadDiagnostics {
         return
     }
 
-    foreach ($archive in $partialArchives | Select-Object -First 3) {
+    foreach ($archive in ($partialArchives | Select-Object -First 3)) {
         Write-Host ("Preserved SDK archive for resume: {0} ({1:N0} bytes)" -f $archive.Name, $archive.Length)
         $metadataPath = $archive.FullName + '.inf'
         if (Test-Path $metadataPath -PathType Leaf) {
