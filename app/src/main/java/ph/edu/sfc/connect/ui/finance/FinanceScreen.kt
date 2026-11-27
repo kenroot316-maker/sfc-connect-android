@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +29,8 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit, onManage: () 
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "PH")) }
+    val context = LocalContext.current
+    var exportError by remember { mutableStateOf<String?>(null) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -93,6 +96,11 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit, onManage: () 
                 }
             }
         } }
+        exportError?.let { message -> item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2E8))) {
+                Text(message, modifier = Modifier.padding(12.dp), color = FinanceBrown, fontSize = 11.sp)
+            }
+        } }
         when (state.section) {
             FinanceSection.OVERVIEW -> state.overview?.let { data ->
                 item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -122,6 +130,19 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit, onManage: () 
                     )
                 }
                 state.collections?.let { report ->
+                    item {
+                        OutlinedButton(
+                            enabled = !state.loading,
+                            onClick = {
+                                runCatching {
+                                    val file = createFinanceCollectionsCsv(context, report)
+                                    shareFinanceCsv(context, file, "Collections report ${report.date}")
+                                    exportError = null
+                                }.onFailure { exportError = it.message ?: "The collections CSV could not be exported." }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Export collections CSV") }
+                    }
                     item { FinanceMetric("Total collected", money.format(report.totalAmount), "${report.paymentCount} confirmed receipts · ${report.date}") }
                     if (report.rows.isEmpty()) item { FinanceEmpty("No confirmed collections match these filters.") }
                     items(report.rows) { row ->
@@ -135,6 +156,19 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit, onManage: () 
                 }
             }
             FinanceSection.AGING -> state.aging?.let { report ->
+                item {
+                    OutlinedButton(
+                        enabled = !state.loading,
+                        onClick = {
+                            runCatching {
+                                val file = createFinanceAgingCsv(context, report)
+                                shareFinanceCsv(context, file, "Receivables aging ${report.asOf}")
+                                exportError = null
+                            }.onFailure { exportError = it.message ?: "The receivables CSV could not be exported." }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Export receivables CSV") }
+                }
                 item { FinanceMetric("Outstanding receivables", money.format(report.receivables), "As of ${report.asOf} · ${report.rows.size} unpaid assessments") }
                 if (report.bucketTotals.isNotEmpty()) {
                     item { Text("AGING BUCKETS", color = FinanceMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }

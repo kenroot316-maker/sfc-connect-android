@@ -41,7 +41,7 @@ class FinanceRepositoryImpl(
     override suspend fun loadCollections(day: String?, orFrom: String?, orTo: String?): Result<FinanceCollectionsReport> =
         financeRequest(financeOnly = true) { token, campus ->
             api.collections(token, campus, day, orFrom, orTo).checked { dto ->
-                FinanceCollectionsReport(dto.date, dto.rows.map { FinanceCollectionRow(it.orNumber, it.paidAt, it.studentName, it.method, it.amount, it.receivedByName) },
+                FinanceCollectionsReport(dto.date, dto.rows.map { FinanceCollectionRow(it.orNumber, it.paidAt, it.studentName, it.method, it.amount, it.receivedByName, it.reference) },
                     dto.totals.amount, dto.totals.count, dto.totals.byMethod)
             }
         }
