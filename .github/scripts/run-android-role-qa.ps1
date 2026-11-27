@@ -131,6 +131,7 @@ $emulatorProcess = Start-Process -FilePath $emulatorExe -ArgumentList $emulatorA
 try {
     $booted = $false
     $lastReportedState = ""
+    $lastBootDiagnostic = $null
     # A freshly wiped Android 35 AVD can take several minutes to become
     # transport-ready and finish first boot. "offline" is transient during
     # emulator startup; it must not abort the loop.
@@ -151,17 +152,26 @@ try {
 
         if ($deviceState -eq "device") {
             $bootState = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "shell", "getprop", "sys.boot_completed") -TimeoutSeconds 20
-            if ($bootState.ExitCode -eq 0 -and $bootState.Output.Trim() -eq "1") {
+            $lastBootDiagnostic = $bootState
+            # Native adb.exe may produce the expected stdout while returning an
+            # unusual status during initial transport recovery. The Android
+            # boot-completed property is the authoritative signal; match a
+            # standalone "1" line rather than requiring the entire combined
+            # stdout/stderr payload to equal exactly one character.
+            if ($bootState.Output -match "(?m)^\s*1\s*$") {
                 $booted = $true
                 break
             }
-            $deviceState = "device; Android boot is still completing"
+            $deviceState = "device; waiting for sys.boot_completed (adb exit $($bootState.ExitCode), output: '$($bootState.Output.Trim())')"
         }
 
         if ($deviceState -ne $lastReportedState -or ($attempt % 12) -eq 0) {
             Write-Host "Waiting for emulator boot (attempt $attempt/180, state: $deviceState)."
-            if ($devices.ExitCode -ne 0 -and -not [string]::IsNullOrWhiteSpace($devices.Output)) {
-                Write-Host "ADB diagnostic: $($devices.Output)"
+            if (-not [string]::IsNullOrWhiteSpace($devices.Output)) {
+                Write-Host "ADB devices diagnostic: $($devices.Output)"
+            }
+            if ($lastBootDiagnostic -and -not [string]::IsNullOrWhiteSpace($lastBootDiagnostic.Output)) {
+                Write-Host "ADB boot-property diagnostic (exit $($lastBootDiagnostic.ExitCode)): $($lastBootDiagnostic.Output)"
             }
             $lastReportedState = $deviceState
         }
@@ -171,7 +181,12 @@ try {
 
     if (-not $booted) {
         $finalDevices = Invoke-AdbCommand -Arguments @("devices", "-l") -TimeoutSeconds 15
-        throw "Android emulator did not finish booting within 15 minutes. Final ADB devices output: $($finalDevices.Output)"
+        $finalBoot = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "shell", "getprop", "sys.boot_completed") -TimeoutSeconds 20
+        $bootAnimation = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "shell", "getprop", "init.svc.bootanim") -TimeoutSeconds 20
+        $bootComplete = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "shell", "getprop", "dev.bootcomplete") -TimeoutSeconds 20
+        throw ("Android emulator did not report sys.boot_completed=1 within 15 minutes. " +
+            "Final devices: $($finalDevices.Output) | sys.boot_completed (exit $($finalBoot.ExitCode)): $($finalBoot.Output) | " +
+            "dev.bootcomplete: $($bootComplete.Output) | boot animation service: $($bootAnimation.Output)")
     }
 
     Write-Host "Emulator transport is online and sys.boot_completed=1."
