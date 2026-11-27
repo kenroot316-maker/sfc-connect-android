@@ -56,12 +56,14 @@ function Invoke-AdbCommand {
         }
 
         $process.WaitForExit()
+        $process.Refresh()
+        $exitCode = $process.ExitCode
         $stdout = if (Test-Path $stdoutPath) { Get-Content -LiteralPath $stdoutPath -Raw -ErrorAction SilentlyContinue } else { "" }
         $stderr = if (Test-Path $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw -ErrorAction SilentlyContinue } else { "" }
         $combined = (@($stdout, $stderr) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join [Environment]::NewLine
 
         return [pscustomobject]@{
-            ExitCode = $process.ExitCode
+            ExitCode = $exitCode
             Output = $combined.Trim()
         }
     }
@@ -197,9 +199,19 @@ try {
     )
     foreach ($setting in $settings) {
         $settingArgs = @("-s", $deviceSerial, "shell", "settings", "put", "global", $setting.Name, $setting.Value)
-        $result = Invoke-AdbCommand -Arguments $settingArgs -TimeoutSeconds 20
-        if ($result.ExitCode -ne 0) {
-            throw "Unable to apply emulator test setting $($setting.Name): $($result.Output)"
+        try {
+            $result = Invoke-AdbCommand -Arguments $settingArgs -TimeoutSeconds 20
+            if ($result.ExitCode -ne 0) {
+                # Animation settings are a test-speed optimization, not a
+                # precondition for Android instrumentation. Some ADB/platform
+                # combinations report a non-zero native process code after
+                # successfully executing a shell command; warn and continue.
+                Write-Warning "Optional emulator setting $($setting.Name) returned exit code $($result.ExitCode): $($result.Output). Continuing with instrumentation."
+            } else {
+                Write-Host "Applied optional emulator setting $($setting.Name)=$($setting.Value)."
+            }
+        } catch {
+            Write-Warning "Unable to apply optional emulator setting $($setting.Name): $($_.Exception.Message). Continuing with instrumentation."
         }
     }
 
