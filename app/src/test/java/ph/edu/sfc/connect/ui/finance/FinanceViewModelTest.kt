@@ -7,6 +7,15 @@ import org.junit.Test
 
 class FinanceViewModelTest {
     @Test
+    fun bulkAssessmentTargetGuardRejectsEmptyAndOverLimitScopes() {
+        assertTrue(isFinanceBulkTargetCountAllowed(1))
+        assertTrue(isFinanceBulkTargetCountAllowed(500))
+        assertTrue(!isFinanceBulkTargetCountAllowed(0))
+        assertTrue(!isFinanceBulkTargetCountAllowed(501))
+        assertTrue(!isFinanceBulkTargetCountAllowed(-1))
+    }
+
+    @Test
     fun missingRepositoryDoesNotInventFinanceRecords() {
         val viewModel = FinanceViewModel(repository = null)
 

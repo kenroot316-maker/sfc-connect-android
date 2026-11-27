@@ -77,6 +77,63 @@ class FinanceRepositoryImpl(
         }
     }
 
+    override suspend fun loadAcademicYears(): Result<FinanceAcademicYearCatalog> =
+        financeRequest(financeOnly = true) { token, campus ->
+            api.academicYears(token, campus).checked { dto ->
+                FinanceAcademicYearCatalog(dto.activeYearId, dto.years.map { FinanceAcademicYear(it.id, it.code, it.isActive) })
+            }
+        }
+
+    override suspend fun loadFinanceSections(academicYearId: String): Result<List<FinanceSectionOption>> {
+        if (academicYearId.isBlank()) return Result.failure(FinanceFailure.InvalidInput)
+        return financeRequest(financeOnly = true) { token, campus ->
+            api.financeSections(token, campus, academicYearId).checked { rows ->
+                rows.map { FinanceSectionOption(it.id, it.name, it.gradeLevel, it.levelType, it.enrolled) }
+            }
+        }
+    }
+
+    override suspend fun createAssessment(input: FinanceCreateAssessmentInput): Result<FinanceAssessmentCreated> {
+        if (input.studentId.isBlank() || input.academicYearId.isBlank() || input.feeItemIds.isEmpty() ||
+            input.feeItemIds.any(String::isBlank) || input.feeItemIds.distinct().size != input.feeItemIds.size) {
+            return Result.failure(FinanceFailure.InvalidInput)
+        }
+        val body = FinanceCreateAssessmentWriteDto(input.studentId, input.feeItemIds, input.academicYearId)
+        return financeRequest(financeOnly = true) { token, campus ->
+            api.createAssessment(token, campus, body).checked { dto ->
+                FinanceAssessmentCreated(dto.id, dto.academicYearId, dto.total, dto.items.size)
+            }
+        }
+    }
+
+    override suspend fun previewBulkAssessment(input: FinanceBulkAssessmentInput): Result<FinanceBulkAssessmentPreview> {
+        if (!input.isValidBulkInput()) return Result.failure(FinanceFailure.InvalidInput)
+        return financeRequest(financeOnly = true) { token, campus ->
+            api.previewBulkAssessment(token, campus, input.scope, input.sectionId, input.gradeLevel, input.academicYearId).checked { dto ->
+                FinanceBulkAssessmentPreview(dto.targets, dto.skipped)
+            }
+        }
+    }
+
+    override suspend fun createBulkAssessment(input: FinanceBulkAssessmentInput): Result<FinanceBulkAssessmentResult> {
+        if (!input.isValidBulkInput()) return Result.failure(FinanceFailure.InvalidInput)
+        val body = FinanceBulkAssessmentWriteDto(input.scope, input.sectionId, input.gradeLevel, input.academicYearId, input.feeItemIds)
+        return financeRequest(financeOnly = true) { token, campus ->
+            api.createBulkAssessments(token, campus, body).checked { dto ->
+                FinanceBulkAssessmentResult(dto.created, dto.skipped)
+            }
+        }
+    }
+
+    private fun FinanceBulkAssessmentInput.isValidBulkInput(): Boolean =
+        academicYearId.isNotBlank() && feeItemIds.isNotEmpty() && feeItemIds.none(String::isBlank) &&
+            feeItemIds.distinct().size == feeItemIds.size &&
+            when (scope) {
+                "SECTION" -> !sectionId.isNullOrBlank() && gradeLevel.isNullOrBlank()
+                "GRADE_LEVEL" -> !gradeLevel.isNullOrBlank() && sectionId.isNullOrBlank()
+                else -> false
+            }
+
     override suspend fun loadAssessments(studentId: String): Result<List<FinanceAssessmentOption>> {
         if (studentId.isBlank()) return Result.failure(FinanceFailure.InvalidInput)
         return financeRequest(financeOnly = true) { token, campus ->

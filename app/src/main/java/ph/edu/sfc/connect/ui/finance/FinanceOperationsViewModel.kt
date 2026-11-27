@@ -14,6 +14,13 @@ data class FinanceOperationsUiState(
     val saving: Boolean = false,
     val loadingAssessments: Boolean = false,
     val loadingStudents: Boolean = false,
+    val loadingSections: Boolean = false,
+    val loadingBulkPreview: Boolean = false,
+    val academicYears: List<FinanceAcademicYear> = emptyList(),
+    val activeAcademicYearId: String? = null,
+    val sections: List<FinanceSectionOption> = emptyList(),
+    val bulkPreview: FinanceBulkAssessmentPreview? = null,
+    val bulkPreviewFor: FinanceBulkAssessmentInput? = null,
     val fees: List<FinanceFeeItem> = emptyList(),
     val students: List<FinanceStudentOption> = emptyList(),
     val assessments: List<FinanceAssessmentOption> = emptyList(),
@@ -38,17 +45,110 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
             val students = source.loadFinanceStudents()
             val fees = source.loadFeeItems()
             val payments = source.loadPayments(_state.value.paymentStatus)
-            val errors = listOf(students.exceptionOrNull(), fees.exceptionOrNull(), payments.exceptionOrNull()).filterNotNull()
+            val years = source.loadAcademicYears()
+            val catalog = years.getOrNull()
+            val chosenYearId = catalog?.activeYearId?.takeIf(String::isNotBlank) ?: catalog?.years?.firstOrNull()?.id
+            val sections = if (!chosenYearId.isNullOrBlank()) source.loadFinanceSections(chosenYearId) else Result.success(emptyList())
+            val errors = listOf(students.exceptionOrNull(), fees.exceptionOrNull(), payments.exceptionOrNull(), years.exceptionOrNull(), sections.exceptionOrNull()).filterNotNull()
             _state.value = _state.value.copy(
                 loading = false,
                 loadingStudents = false,
+                loadingSections = false,
                 students = students.getOrElse { _state.value.students },
                 fees = fees.getOrElse { _state.value.fees },
                 payments = payments.getOrElse { _state.value.payments },
+                academicYears = catalog?.years ?: _state.value.academicYears,
+                activeAcademicYearId = chosenYearId ?: _state.value.activeAcademicYearId,
+                sections = sections.getOrElse { _state.value.sections },
                 error = errors.firstOrNull()?.message
             )
         }
     }
+
+    fun loadFinanceSections(academicYearId: String) {
+        val source = repository ?: return
+        if (academicYearId.isBlank()) {
+            _state.value = _state.value.copy(sections = emptyList(), loadingSections = false)
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loadingSections = true, error = null)
+            val result = source.loadFinanceSections(academicYearId)
+            _state.value = _state.value.copy(loadingSections = false, sections = result.getOrElse { emptyList() }, error = result.exceptionOrNull()?.message)
+        }
+    }
+
+    suspend fun createAssessment(input: FinanceCreateAssessmentInput): Boolean {
+        val source = repository ?: return fail("Finance service is not available in this session.")
+        if (input.studentId.isBlank() || input.academicYearId.isBlank() || input.feeItemIds.isEmpty()) {
+            return fail("Select a student, academic year and at least one active fee item.")
+        }
+        _state.value = _state.value.copy(saving = true, error = null, message = null)
+        val result = source.createAssessment(input)
+        if (result.isFailure) {
+            _state.value = _state.value.copy(saving = false, error = result.exceptionOrNull()?.message ?: "The assessment was not created.")
+            return false
+        }
+        val created = result.getOrThrow()
+        _state.value = _state.value.copy(
+            saving = false,
+            message = "Assessment created for ${input.academicYearCode}: ${created.itemCount} fee items, ${java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en", "PH")).format(created.total)} total.",
+            bulkPreview = null,
+            bulkPreviewFor = null
+        )
+        return true
+    }
+
+    suspend fun previewBulkAssessment(input: FinanceBulkAssessmentInput): FinanceBulkAssessmentPreview? {
+        val source = repository ?: run { fail("Finance service is not available in this session."); return null }
+        if (!input.isValidBulkInput()) {
+            fail("Choose a scope, academic year, active fee items and the matching section or grade level.")
+            return null
+        }
+        _state.value = _state.value.copy(loadingBulkPreview = true, error = null, message = null, bulkPreview = null, bulkPreviewFor = null)
+        val result = source.previewBulkAssessment(input)
+        if (result.isFailure) {
+            _state.value = _state.value.copy(loadingBulkPreview = false, error = result.exceptionOrNull()?.message ?: "The bulk preview could not be loaded.")
+            return null
+        }
+        val preview = result.getOrThrow()
+        _state.value = _state.value.copy(loadingBulkPreview = false, bulkPreview = preview, bulkPreviewFor = input)
+        return preview
+    }
+
+    suspend fun createBulkAssessment(input: FinanceBulkAssessmentInput): Boolean {
+        val source = repository ?: return fail("Finance service is not available in this session.")
+        val preview = _state.value.bulkPreview
+        if (_state.value.bulkPreviewFor != input || preview == null) return fail("Run a fresh preview before creating bulk assessments.")
+        if (!isFinanceBulkTargetCountAllowed(preview.targets)) return fail("Bulk assessment requires 1–500 eligible students. Split this scope into smaller runs.")
+        _state.value = _state.value.copy(saving = true, error = null, message = null)
+        val result = source.createBulkAssessment(input)
+        if (result.isFailure) {
+            _state.value = _state.value.copy(saving = false, error = result.exceptionOrNull()?.message ?: "The bulk assessment was not completed.")
+            return false
+        }
+        val outcome = result.getOrThrow()
+        _state.value = _state.value.copy(
+            saving = false,
+            bulkPreview = null,
+            bulkPreviewFor = null,
+            message = "Bulk assessment complete: ${outcome.created} created, ${outcome.skipped} existing assessments skipped."
+        )
+        return true
+    }
+
+    fun clearBulkAssessmentPreview() {
+        _state.value = _state.value.copy(bulkPreview = null, bulkPreviewFor = null, error = null)
+    }
+
+    private fun FinanceBulkAssessmentInput.isValidBulkInput(): Boolean =
+        academicYearId.isNotBlank() && feeItemIds.isNotEmpty() && feeItemIds.none(String::isBlank) &&
+            feeItemIds.distinct().size == feeItemIds.size &&
+            when (scope) {
+                "SECTION" -> !sectionId.isNullOrBlank() && gradeLevel.isNullOrBlank()
+                "GRADE_LEVEL" -> !gradeLevel.isNullOrBlank() && sectionId.isNullOrBlank()
+                else -> false
+            }
 
     fun selectPaymentStatus(status: String) {
         _state.value = _state.value.copy(paymentStatus = status, error = null)

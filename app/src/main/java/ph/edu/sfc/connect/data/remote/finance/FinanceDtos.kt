@@ -17,6 +17,16 @@ data class AgingRowDto(val studentId: String, val studentName: String, val lrn: 
 data class AgingTotalsDto(val rows: Int, val receivables: Double, val byBucket: List<AgingBucketTotalDto> = emptyList())
 data class AgingBucketTotalDto(val bucket: String, val amount: Double, val rows: Int)
 
+/* Assessment-generation contracts */
+data class FinanceAcademicYearsDto(val activeYearId: String?, val years: List<FinanceAcademicYearDto> = emptyList())
+data class FinanceAcademicYearDto(val id: String, val code: String, val isActive: Boolean)
+data class FinanceSectionDto(val id: String, val name: String, val gradeLevel: String?, val levelType: String?, val enrolled: Int)
+data class FinanceBulkAssessmentPreviewDto(val targets: Int, val skipped: Int)
+data class FinanceAssessmentCreatedDto(val id: String, val academicYearId: String, val total: Double, val items: List<FinanceAdminAssessmentItemDto> = emptyList())
+data class FinanceBulkAssessmentResultDto(val created: Int, val skipped: Int)
+data class FinanceCreateAssessmentWriteDto(val studentId: String, val feeItemIds: List<String>, val academicYearId: String)
+data class FinanceBulkAssessmentWriteDto(val scope: String, val sectionId: String?, val gradeLevel: String?, val academicYearId: String, val feeItemIds: List<String>)
+
 /* Finance Office contracts */
 data class FinanceStudentDto(val id: String, val lrn: String?, val person: FinanceStudentPersonDto)
 data class FinanceStudentPersonDto(val firstName: String, val lastName: String)

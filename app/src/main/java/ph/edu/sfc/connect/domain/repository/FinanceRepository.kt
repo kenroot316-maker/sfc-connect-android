@@ -11,6 +11,11 @@ interface FinanceRepository {
     suspend fun loadFinanceStudents(query: String? = null): Result<List<FinanceStudentOption>>
     suspend fun loadFeeItems(activeOnly: Boolean? = null): Result<List<FinanceFeeItem>>
     suspend fun saveFeeItem(id: String?, input: FinanceFeeItemInput): Result<FinanceFeeItem>
+    suspend fun loadAcademicYears(): Result<FinanceAcademicYearCatalog>
+    suspend fun loadFinanceSections(academicYearId: String): Result<List<FinanceSectionOption>>
+    suspend fun createAssessment(input: FinanceCreateAssessmentInput): Result<FinanceAssessmentCreated>
+    suspend fun previewBulkAssessment(input: FinanceBulkAssessmentInput): Result<FinanceBulkAssessmentPreview>
+    suspend fun createBulkAssessment(input: FinanceBulkAssessmentInput): Result<FinanceBulkAssessmentResult>
     suspend fun loadAssessments(studentId: String): Result<List<FinanceAssessmentOption>>
     suspend fun loadPayments(status: String? = null): Result<List<FinancePaymentRecord>>
     suspend fun recordPayment(input: FinancePaymentInput): Result<FinanceRecordedReceipt>

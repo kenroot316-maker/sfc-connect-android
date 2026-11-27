@@ -28,7 +28,7 @@ private val OpsBrown = Color(0xFF3F2A20)
 private val OpsMuted = Color(0xFF806E62)
 private val OpsGold = Color(0xFFB68D4E)
 private val OpsIvory = Color(0xFFF8F5EF)
-private enum class OpsTab { FEES, PAYMENTS }
+private enum class OpsTab { FEES, ASSESSMENTS, PAYMENTS }
 private enum class OpsPaymentAction { CONFIRM, REFUND, VOID }
 
 @Composable
@@ -39,6 +39,8 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
     var feeDialog by remember { mutableStateOf(false) }
     var editingFee by remember { mutableStateOf<FinanceFeeItem?>(null) }
     var paymentDialog by remember { mutableStateOf(false) }
+    var assessmentDialog by remember { mutableStateOf(false) }
+    var bulkAssessmentDialog by remember { mutableStateOf(false) }
     var reviewInput by remember { mutableStateOf<FinancePaymentInput?>(null) }
     var reviewStudentName by remember { mutableStateOf("") }
     var confirmPayment by remember { mutableStateOf(false) }
@@ -59,6 +61,7 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = tab == OpsTab.FEES, onClick = { tab = OpsTab.FEES }, label = { Text("Fee items") })
+            FilterChip(selected = tab == OpsTab.ASSESSMENTS, onClick = { tab = OpsTab.ASSESSMENTS }, label = { Text("Assessments") })
             FilterChip(selected = tab == OpsTab.PAYMENTS, onClick = { tab = OpsTab.PAYMENTS }, label = { Text("Payments & receipts") })
         }
         state.error?.let { message ->
@@ -95,6 +98,37 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
                             }
                         }
                     }
+                }
+            }
+            OpsTab.ASSESSMENTS -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ASSESSMENT GENERATION", color = OpsMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Charge learners for an academic year", color = OpsBrown, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(state.academicYears.firstOrNull { it.id == state.activeAcademicYearId }?.code ?: "No year", color = OpsBrown, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Single-student assessment", color = OpsBrown, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Select one learner, the academic year and the active fee items. Review the amount before creating the assessment.", color = OpsMuted, fontSize = 11.sp)
+                        Button(enabled = !state.saving && state.academicYears.isNotEmpty() && state.fees.any { it.active }, onClick = {
+                            viewModel.clearFeedback(); assessmentDialog = true
+                        }, colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)) { Text("Create student assessment") }
+                    }
+                }
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Bulk assessment", color = OpsBrown, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Preview an entire section or grade level. Existing assessments are skipped, and the server creates eligible assessments in one transaction.", color = OpsMuted, fontSize = 11.sp)
+                        Button(enabled = !state.saving && state.academicYears.isNotEmpty() && state.fees.any { it.active }, onClick = {
+                            viewModel.clearFeedback(); viewModel.clearBulkAssessmentPreview(); bulkAssessmentDialog = true
+                        }, colors = ButtonDefaults.buttonColors(containerColor = OpsBrown)) { Text("Set up bulk assessment") }
+                    }
+                }
+                if (state.academicYears.isEmpty() && !state.loading) OpsEmpty("No academic years are available for this campus. Configure one before creating assessments.")
+                if (!state.loadingSections && state.sections.isEmpty() && state.academicYears.isNotEmpty()) {
+                    Text("No sections were returned for the selected academic year. Bulk scope options will be unavailable until sections exist.", color = OpsMuted, fontSize = 10.sp)
                 }
             }
             OpsTab.PAYMENTS -> {
@@ -153,6 +187,16 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
         FeeItemEditorDialog(editingFee, state.saving, onDismiss = { if (!state.saving) feeDialog = false }) { input ->
             scope.launch { if (viewModel.saveFeeItem(id, input)) feeDialog = false }
         }
+    }
+    if (assessmentDialog) {
+        FinanceAssessmentEntryDialog(state, viewModel,
+            onDismiss = { if (!state.saving) assessmentDialog = false },
+            onCompleted = { assessmentDialog = false })
+    }
+    if (bulkAssessmentDialog) {
+        FinanceBulkAssessmentDialog(state, viewModel,
+            onDismiss = { if (!state.saving) bulkAssessmentDialog = false },
+            onCompleted = { bulkAssessmentDialog = false })
     }
     if (paymentDialog) {
         FinancePaymentEntryDialog(state, viewModel, state.saving, onDismiss = { if (!state.saving) paymentDialog = false }) { input, studentName ->

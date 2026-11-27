@@ -11,6 +11,19 @@ data class FinanceAgingReport(val asOf: String, val rows: List<FinanceAgingRow>,
 data class FinanceAgingRow(val studentId: String, val studentName: String, val lrn: String?, val academicYearCode: String, val issuedOn: String, val daysOutstanding: Int, val bucket: String, val assessed: Double, val paid: Double, val balance: Double)
 data class FinanceAgingBucket(val bucket: String, val amount: Double, val rows: Int)
 
+/* Finance assessment-generation models */
+data class FinanceAcademicYear(val id: String, val code: String, val isActive: Boolean)
+data class FinanceAcademicYearCatalog(val activeYearId: String?, val years: List<FinanceAcademicYear>)
+data class FinanceSectionOption(val id: String, val name: String, val gradeLevel: String?, val levelType: String?, val enrolled: Int)
+data class FinanceAssessmentCreated(val id: String, val academicYearId: String, val total: Double, val itemCount: Int)
+data class FinanceBulkAssessmentPreview(val targets: Int, val skipped: Int)
+data class FinanceBulkAssessmentResult(val created: Int, val skipped: Int)
+data class FinanceCreateAssessmentInput(val studentId: String, val feeItemIds: List<String>, val academicYearId: String, val academicYearCode: String)
+data class FinanceBulkAssessmentInput(val scope: String, val sectionId: String?, val gradeLevel: String?, val academicYearId: String, val academicYearCode: String, val feeItemIds: List<String>)
+
+const val FINANCE_BULK_ASSESSMENT_MAX_TARGETS = 500
+fun isFinanceBulkTargetCountAllowed(targetCount: Int): Boolean = targetCount in 1..FINANCE_BULK_ASSESSMENT_MAX_TARGETS
+
 /* Finance Office workspace models */
 data class FinanceStudentOption(val id: String, val lrn: String?, val firstName: String, val lastName: String) {
     val displayName: String get() = listOf(lastName, firstName).filter(String::isNotBlank).joinToString(", ")

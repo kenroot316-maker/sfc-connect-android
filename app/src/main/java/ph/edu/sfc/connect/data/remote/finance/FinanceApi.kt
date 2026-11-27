@@ -35,6 +35,28 @@ interface FinanceApi {
     @PATCH("v1/finance/fee-items/{id}")
     suspend fun updateFeeItem(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String, @Body body: FinanceFeeItemWriteDto): Response<FinanceFeeItemDto>
 
+    @GET("v1/finance/academic-years")
+    suspend fun academicYears(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String): Response<FinanceAcademicYearsDto>
+
+    @GET("v1/finance/sections")
+    suspend fun financeSections(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Query("academicYearId") academicYearId: String): Response<List<FinanceSectionDto>>
+
+    @POST("v1/finance/assessments")
+    suspend fun createAssessment(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Body body: FinanceCreateAssessmentWriteDto): Response<FinanceAssessmentCreatedDto>
+
+    @GET("v1/finance/assessments/bulk-preview")
+    suspend fun previewBulkAssessment(
+        @Header("Authorization") bearerToken: String,
+        @Header("x-tenant-id") campusId: String,
+        @Query("scope") scope: String,
+        @Query("sectionId") sectionId: String?,
+        @Query("gradeLevel") gradeLevel: String?,
+        @Query("academicYearId") academicYearId: String
+    ): Response<FinanceBulkAssessmentPreviewDto>
+
+    @POST("v1/finance/assessments/bulk")
+    suspend fun createBulkAssessments(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Body body: FinanceBulkAssessmentWriteDto): Response<FinanceBulkAssessmentResultDto>
+
     @GET("v1/finance/assessments")
     suspend fun assessments(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Query("studentId") studentId: String): Response<List<FinanceAdminAssessmentDto>>
 
