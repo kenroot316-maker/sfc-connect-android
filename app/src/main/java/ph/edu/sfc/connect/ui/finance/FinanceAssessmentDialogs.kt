@@ -33,7 +33,7 @@ internal fun FinanceAssessmentEntryDialog(
     val scope = rememberCoroutineScope()
     var studentQuery by remember { mutableStateOf("") }
     var studentId by remember { mutableStateOf("") }
-    var yearId by remember { mutableStateOf(state.activeAcademicYearId ?: state.academicYears.firstOrNull()?.id.orEmpty()) }
+    var yearId by remember { mutableStateOf(state.academicYears.firstOrNull()?.id.orEmpty()) }
     var studentMenu by remember { mutableStateOf(false) }
     var yearMenu by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
@@ -75,12 +75,13 @@ internal fun FinanceAssessmentEntryDialog(
                             Text(year?.code ?: "Select academic year")
                         }
                         DropdownMenu(expanded = yearMenu, onDismissRequest = { yearMenu = false }) {
-                            state.academicYears.forEach { option ->
+                            state.academicYears.take(1).forEach { option ->
                                 DropdownMenuItem(text = { Text(option.code + if (option.isActive) " · Active" else "") },
                                     onClick = { yearId = option.id; yearMenu = false })
                             }
                         }
                     }
+                    Text("This API currently posts single-student assessments to the latest-starting academic year. Historical-year selection will be enabled after explicit-year support is deployed.", color = AssessmentMuted, fontSize = 10.sp)
                     Text("Active fee items", color = AssessmentBrown, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     if (activeFees.isEmpty()) Text("No active fee items are available.", color = AssessmentMuted, fontSize = 11.sp)
                     activeFees.forEach { fee ->

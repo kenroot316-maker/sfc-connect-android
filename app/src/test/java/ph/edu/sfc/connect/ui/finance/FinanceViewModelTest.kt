@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import ph.edu.sfc.connect.domain.model.isFinanceBulkTargetCountAllowed
+import ph.edu.sfc.connect.domain.model.isSingleAssessmentYearSupported
 import org.junit.Test
 
 class FinanceViewModelTest {
@@ -14,6 +15,14 @@ class FinanceViewModelTest {
         assertTrue(!isFinanceBulkTargetCountAllowed(0))
         assertTrue(!isFinanceBulkTargetCountAllowed(501))
         assertTrue(!isFinanceBulkTargetCountAllowed(-1))
+    }
+
+    @Test
+    fun singleAssessmentYearGuardOnlyAllowsLatestStartingApiYear() {
+        assertTrue(isSingleAssessmentYearSupported("latest-year", "latest-year"))
+        assertTrue(!isSingleAssessmentYearSupported("historical-year", "latest-year"))
+        assertTrue(!isSingleAssessmentYearSupported("latest-year", null))
+        assertTrue(!isSingleAssessmentYearSupported("", "latest-year"))
     }
 
     @Test

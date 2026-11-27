@@ -85,6 +85,10 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
         if (input.studentId.isBlank() || input.academicYearId.isBlank() || input.feeItemIds.isEmpty()) {
             return fail("Select a student, academic year and at least one active fee item.")
         }
+        val latestStartingYearId = _state.value.academicYears.firstOrNull()?.id
+        if (!isSingleAssessmentYearSupported(input.academicYearId, latestStartingYearId)) {
+            return fail("The current API creates single-student assessments for the latest-starting academic year only. Historical-year selection is locked until explicit-year support is deployed.")
+        }
         _state.value = _state.value.copy(saving = true, error = null, message = null)
         val result = source.createAssessment(input)
         if (result.isFailure) {

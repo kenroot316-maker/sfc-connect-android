@@ -24,6 +24,13 @@ data class FinanceBulkAssessmentInput(val scope: String, val sectionId: String?,
 const val FINANCE_BULK_ASSESSMENT_MAX_TARGETS = 500
 fun isFinanceBulkTargetCountAllowed(targetCount: Int): Boolean = targetCount in 1..FINANCE_BULK_ASSESSMENT_MAX_TARGETS
 
+/**
+ * The current single-assessment API always selects the latest-starting academic year.
+ * Until the API accepts an explicit year, reject any different year before a POST.
+ */
+fun isSingleAssessmentYearSupported(selectedYearId: String, latestStartingYearId: String?): Boolean =
+    selectedYearId.isNotBlank() && !latestStartingYearId.isNullOrBlank() && selectedYearId == latestStartingYearId
+
 /* Finance Office workspace models */
 data class FinanceStudentOption(val id: String, val lrn: String?, val firstName: String, val lastName: String) {
     val displayName: String get() = listOf(lastName, firstName).filter(String::isNotBlank).joinToString(", ")
