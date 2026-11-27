@@ -19,12 +19,76 @@ foreach ($tool in @($sdkManager, $avdManager, $emulatorExe, $adb)) {
     if (-not (Test-Path $tool)) { throw "Required Android tool not found: $tool" }
 }
 
+function Invoke-AdbCommand {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments,
+        [int]$TimeoutSeconds = 30
+    )
+
+    # Execute adb.exe directly and redirect both streams to files. PowerShell
+    # 5.1 can promote native stderr (for example "device offline") to a
+    # terminating NativeCommandError when ErrorActionPreference is Stop.
+    # Capturing the streams separately lets boot polling treat transient ADB
+    # states as retryable instead of aborting the emulator startup.
+    $tempRoot = $env:RUNNER_TEMP
+    if ([string]::IsNullOrWhiteSpace($tempRoot)) { $tempRoot = $env:TEMP }
+    if ([string]::IsNullOrWhiteSpace($tempRoot)) { $tempRoot = [System.IO.Path]::GetTempPath() }
+
+    $token = [guid]::NewGuid().ToString("N")
+    $stdoutPath = Join-Path $tempRoot "sfc-adb-$token.stdout.txt"
+    $stderrPath = Join-Path $tempRoot "sfc-adb-$token.stderr.txt"
+    $argumentLine = ($Arguments | ForEach-Object {
+        if ($_ -match '[\s"]') { '"' + $_.Replace('"', '\"') + '"' } else { $_ }
+    }) -join " "
+
+    $process = $null
+    try {
+        $process = Start-Process -FilePath $adb -ArgumentList $argumentLine -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch {}
+            try { $process.WaitForExit() } catch {}
+            return [pscustomobject]@{
+                ExitCode = 124
+                Output = "adb command timed out after $TimeoutSeconds seconds: adb $($Arguments -join ' ')"
+            }
+        }
+
+        $process.WaitForExit()
+        $stdout = if (Test-Path $stdoutPath) { Get-Content -LiteralPath $stdoutPath -Raw -ErrorAction SilentlyContinue } else { "" }
+        $stderr = if (Test-Path $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw -ErrorAction SilentlyContinue } else { "" }
+        $combined = (@($stdout, $stderr) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join [Environment]::NewLine
+
+        return [pscustomobject]@{
+            ExitCode = $process.ExitCode
+            Output = $combined.Trim()
+        }
+    }
+    finally {
+        foreach ($path in @($stdoutPath, $stderrPath)) {
+            if (Test-Path $path) {
+                Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
 Write-Host "Creating or refreshing disposable QA emulator $avdName"
 $existingAvd = & $avdManager list avd 2>&1 | Out-String
 if ($existingAvd -notmatch [regex]::Escape($avdName)) {
     "no" | & $avdManager create avd -n $avdName -k $systemImage -d "pixel_2" --force
     if ($LASTEXITCODE -ne 0) { throw "AVD creation failed with exit code $LASTEXITCODE." }
 }
+
+# Start the ADB server before the emulator so the emulator can register against
+# an already-running server. Clear any stale emulator-5554 entry left by a
+# previous interrupted run; errors here are expected and deliberately ignored.
+$adbServer = Invoke-AdbCommand -Arguments @("start-server") -TimeoutSeconds 30
+if ($adbServer.ExitCode -ne 0) {
+    throw "adb start-server failed: $($adbServer.Output)"
+}
+$null = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "emu", "kill") -TimeoutSeconds 10
 
 Write-Host "Starting clean headless Android emulator"
 $emulatorArgs = @(
@@ -41,24 +105,62 @@ $emulatorArgs = @(
 )
 $emulatorProcess = Start-Process -FilePath $emulatorExe -ArgumentList $emulatorArgs -PassThru -WindowStyle Hidden
 try {
-    & $adb start-server
-    if ($LASTEXITCODE -ne 0) { throw "adb start-server failed." }
-
     $booted = $false
-    for ($attempt = 0; $attempt -lt 120; $attempt++) {
-        if ($emulatorProcess.HasExited) { throw "The Android emulator exited before boot completed." }
+    $lastReportedState = ""
+    # A freshly wiped Android 35 AVD can take several minutes to become
+    # transport-ready and finish first boot. "offline" is transient during
+    # emulator startup; it must not abort the loop.
+    for ($attempt = 1; $attempt -le 180; $attempt++) {
+        $emulatorProcess.Refresh()
+        if ($emulatorProcess.HasExited) {
+            throw "The Android emulator exited before boot completed (exit code $($emulatorProcess.ExitCode))."
+        }
+
+        $devices = Invoke-AdbCommand -Arguments @("devices") -TimeoutSeconds 15
+        $deviceState = "not listed"
+        foreach ($line in ($devices.Output -split "\r?\n")) {
+            if ($line -match "^$([regex]::Escape($deviceSerial))\s+(\S+)") {
+                $deviceState = $Matches[1]
+                break
+            }
+        }
+
+        if ($deviceState -eq "device") {
+            $bootState = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "shell", "getprop", "sys.boot_completed") -TimeoutSeconds 20
+            if ($bootState.ExitCode -eq 0 -and $bootState.Output.Trim() -eq "1") {
+                $booted = $true
+                break
+            }
+            $deviceState = "device; Android boot is still completing"
+        }
+
+        if ($deviceState -ne $lastReportedState -or ($attempt % 12) -eq 0) {
+            Write-Host "Waiting for emulator boot (attempt $attempt/180, state: $deviceState)."
+            if ($devices.ExitCode -ne 0 -and -not [string]::IsNullOrWhiteSpace($devices.Output)) {
+                Write-Host "ADB diagnostic: $($devices.Output)"
+            }
+            $lastReportedState = $deviceState
+        }
+
         Start-Sleep -Seconds 5
-        $bootState = (& $adb -s $deviceSerial shell getprop sys.boot_completed 2>$null | Out-String).Trim()
-        if ($bootState -eq "1") {
-            $booted = $true
-            break
+    }
+
+    if (-not $booted) {
+        $finalDevices = Invoke-AdbCommand -Arguments @("devices", "-l") -TimeoutSeconds 15
+        throw "Android emulator did not finish booting within 15 minutes. Final ADB devices output: $($finalDevices.Output)"
+    }
+
+    Write-Host "Emulator transport is online and sys.boot_completed=1."
+    foreach ($setting in @(
+        @("global", "window_animation_scale", "0"),
+        @("global", "transition_animation_scale", "0"),
+        @("global", "animator_duration_scale", "0")
+    )) {
+        $result = Invoke-AdbCommand -Arguments (@("-s", $deviceSerial, "shell", "settings", "put") + $setting) -TimeoutSeconds 20
+        if ($result.ExitCode -ne 0) {
+            throw "Unable to apply emulator test setting $($setting[1]): $($result.Output)"
         }
     }
-    if (-not $booted) { throw "Android emulator did not finish booting within 10 minutes." }
-
-    & $adb -s $deviceSerial shell settings put global window_animation_scale 0
-    & $adb -s $deviceSerial shell settings put global transition_animation_scale 0
-    & $adb -s $deviceSerial shell settings put global animator_duration_scale 0
 
     Write-Host "Running QA-only Android UI/accessibility instrumentation tests"
     & gradle --no-daemon --stacktrace :app:connectedQaDebugAndroidTest
@@ -95,8 +197,13 @@ try {
 }
 finally {
     Write-Host "Stopping disposable QA emulator"
-    try { & $adb -s $deviceSerial emu kill 2>$null | Out-Null } catch {}
-    if ($emulatorProcess -and -not $emulatorProcess.HasExited) {
-        try { Stop-Process -Id $emulatorProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
+    try { $null = Invoke-AdbCommand -Arguments @("-s", $deviceSerial, "emu", "kill") -TimeoutSeconds 10 } catch {}
+    if ($emulatorProcess) {
+        try {
+            $emulatorProcess.Refresh()
+            if (-not $emulatorProcess.HasExited) {
+                Stop-Process -Id $emulatorProcess.Id -Force -ErrorAction SilentlyContinue
+            }
+        } catch {}
     }
 }
