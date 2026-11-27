@@ -15,7 +15,7 @@ class NetworkRepositoryImpl(
     private val role: String
 ) : NetworkRepository {
     override suspend fun loadSummary(): Result<NetworkSummary> {
-        if (role !in setOf("SUPER_ADMIN", "HR_OFFICER")) {
+        if (!RoleAccessPolicy.canReadNetworkOverview(role)) {
             return Result.failure(NetworkFailure.Forbidden)
         }
         val token = try { tokenStore.read() } catch (_: Exception) { null }
