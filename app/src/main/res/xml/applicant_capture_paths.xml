@@ -3,4 +3,7 @@
     <cache-path
         name="applicant_capture"
         path="applicant-capture/" />
+    <cache-path
+        name="finance_receipts"
+        path="finance-receipts/" />
 </paths>

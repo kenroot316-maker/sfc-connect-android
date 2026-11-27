@@ -268,29 +268,7 @@ fun FinanceOperationsScreen(viewModel: FinanceOperationsViewModel, onBack: () ->
         }
     }
     receipt?.let { saved ->
-        AlertDialog(
-            onDismissRequest = { receipt = null },
-            title = { Text("Official receipt issued") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("OR ${saved.orNumber}", color = OpsBrown, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Received from: $reviewStudentName", fontSize = 12.sp)
-                    Text("Amount: ${NumberFormat.getCurrencyInstance(Locale("en", "PH")).format(saved.amount)} · ${saved.method.replace('_', ' ')}")
-                    Text("Status: ${saved.status}", color = OpsMuted, fontSize = 10.sp)
-                    if (saved.allocations.isNotEmpty()) {
-                        HorizontalDivider()
-                        saved.allocations.forEach { line ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(line.itemName, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                                Text(NumberFormat.getCurrencyInstance(Locale("en", "PH")).format(line.amount), fontSize = 10.sp)
-                            }
-                        }
-                    }
-                    if (saved.unallocated > 0.005) Text("Credit / advance: ${NumberFormat.getCurrencyInstance(Locale("en", "PH")).format(saved.unallocated)}", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                }
-            },
-            confirmButton = { Button(onClick = { receipt = null }) { Text("Done") } }
-        )
+        FinanceIssuedReceiptDialog(saved, reviewStudentName) { receipt = null }
     }
 }
 
