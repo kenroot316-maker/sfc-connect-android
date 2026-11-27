@@ -151,14 +151,16 @@ try {
     }
 
     Write-Host "Emulator transport is online and sys.boot_completed=1."
-    foreach ($setting in @(
-        @("global", "window_animation_scale", "0"),
-        @("global", "transition_animation_scale", "0"),
-        @("global", "animator_duration_scale", "0")
-    )) {
-        $result = Invoke-AdbCommand -Arguments (@("-s", $deviceSerial, "shell", "settings", "put") + $setting) -TimeoutSeconds 20
+    $settings = @(
+        [pscustomobject]@{ Name = "window_animation_scale"; Value = "0" },
+        [pscustomobject]@{ Name = "transition_animation_scale"; Value = "0" },
+        [pscustomobject]@{ Name = "animator_duration_scale"; Value = "0" }
+    )
+    foreach ($setting in $settings) {
+        $settingArgs = @("-s", $deviceSerial, "shell", "settings", "put", "global", $setting.Name, $setting.Value)
+        $result = Invoke-AdbCommand -Arguments $settingArgs -TimeoutSeconds 20
         if ($result.ExitCode -ne 0) {
-            throw "Unable to apply emulator test setting $($setting[1]): $($result.Output)"
+            throw "Unable to apply emulator test setting $($setting.Name): $($result.Output)"
         }
     }
 
