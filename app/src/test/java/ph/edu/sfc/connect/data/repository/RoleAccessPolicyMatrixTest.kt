@@ -22,20 +22,20 @@ class RoleAccessPolicyMatrixTest {
 
     @Test
     fun academicAndRegistrarAccessMatchesTheExpectedRoleMatrix() {
-        assertPolicy("academic catalogue", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY"), RoleAccessPolicy::canReadAcademicCatalogue)
-        assertPolicy("admissions read", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"), RoleAccessPolicy::canReadAdmissions)
-        assertPolicy("admissions write", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"), RoleAccessPolicy::canWriteAdmissions)
-        assertPolicy("enrollment read", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"), RoleAccessPolicy::canReadEnrollment)
-        assertPolicy("enrollment write", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"), RoleAccessPolicy::canWriteEnrollment)
+        assertPolicy("academic catalogue", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY"), { role -> RoleAccessPolicy.canReadAcademicCatalogue(role) })
+        assertPolicy("admissions read", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"), { role -> RoleAccessPolicy.canReadAdmissions(role) })
+        assertPolicy("admissions write", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"), { role -> RoleAccessPolicy.canWriteAdmissions(role) })
+        assertPolicy("enrollment read", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"), { role -> RoleAccessPolicy.canReadEnrollment(role) })
+        assertPolicy("enrollment write", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"), { role -> RoleAccessPolicy.canWriteEnrollment(role) })
     }
 
     @Test
     fun schoolOfficeAndGovernanceRolesMatchTheExpectedRoleMatrix() {
-        assertPolicy("finance office", setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN"), RoleAccessPolicy::canUseFinanceOffice)
-        assertPolicy("faith formation", setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN"), RoleAccessPolicy::canReadFaithFormation)
-        assertPolicy("audit", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "HR_OFFICER", "PRINCIPAL"), RoleAccessPolicy::canReadAudit)
-        assertPolicy("audit requires campus context", setOf("CAMPUS_ADMIN", "PRINCIPAL"), RoleAccessPolicy::auditRequiresCampus)
-        assertPolicy("network overview", setOf("SUPER_ADMIN", "HR_OFFICER"), RoleAccessPolicy::canReadNetworkOverview)
+        assertPolicy("finance office", setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN"), { role -> RoleAccessPolicy.canUseFinanceOffice(role) })
+        assertPolicy("faith formation", setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN"), { role -> RoleAccessPolicy.canReadFaithFormation(role) })
+        assertPolicy("audit", setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "HR_OFFICER", "PRINCIPAL"), { role -> RoleAccessPolicy.canReadAudit(role) })
+        assertPolicy("audit requires campus context", setOf("CAMPUS_ADMIN", "PRINCIPAL"), { role -> RoleAccessPolicy.auditRequiresCampus(role) })
+        assertPolicy("network overview", setOf("SUPER_ADMIN", "HR_OFFICER"), { role -> RoleAccessPolicy.canReadNetworkOverview(role) })
     }
 
     @Test
@@ -43,30 +43,30 @@ class RoleAccessPolicyMatrixTest {
         assertPolicy(
             "own staff attendance",
             setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY", "ACCOUNTING", "FFC", "HR_OFFICER"),
-            RoleAccessPolicy::canReadStaffAttendanceWorkspace
+            { role -> RoleAccessPolicy.canReadStaffAttendanceWorkspace(role) }
         )
         assertPolicy(
             "campus daily staff attendance",
             setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"),
-            RoleAccessPolicy::canReadStaffAttendanceDay
+            { role -> RoleAccessPolicy.canReadStaffAttendanceDay(role) }
         )
         assertPolicy(
             "staff attendance scanner",
             setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY"),
-            RoleAccessPolicy::canScanStaffAttendance
+            { role -> RoleAccessPolicy.canScanStaffAttendance(role) }
         )
     }
 
     @Test
     fun studentParentFacultyAndTeacherWorkspacesAreIsolated() {
-        assertPolicy("student portal", setOf("STUDENT"), RoleAccessPolicy::canUseStudentPortal)
-        assertPolicy("parent portal", setOf("PARENT"), RoleAccessPolicy::canUseParentPortal)
-        assertPolicy("class attendance marking", setOf("FACULTY"), RoleAccessPolicy::canMarkClassAttendance)
-        assertPolicy("student tasks", setOf("STUDENT"), RoleAccessPolicy::canReadStudentTasks)
+        assertPolicy("student portal", setOf("STUDENT"), { role -> RoleAccessPolicy.canUseStudentPortal(role) })
+        assertPolicy("parent portal", setOf("PARENT"), { role -> RoleAccessPolicy.canUseParentPortal(role) })
+        assertPolicy("class attendance marking", setOf("FACULTY"), { role -> RoleAccessPolicy.canMarkClassAttendance(role) })
+        assertPolicy("student tasks", setOf("STUDENT"), { role -> RoleAccessPolicy.canReadStudentTasks(role) })
         assertPolicy(
             "teacher task management",
             setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"),
-            RoleAccessPolicy::canManageFacultyTasks
+            { role -> RoleAccessPolicy.canManageFacultyTasks(role) }
         )
     }
 
@@ -75,51 +75,51 @@ class RoleAccessPolicyMatrixTest {
         assertPolicy(
             "gradebook read",
             setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "FACULTY", "PRINCIPAL", "DEAN"),
-            RoleAccessPolicy::canReadGradebook
+            { role -> RoleAccessPolicy.canReadGradebook(role) }
         )
         assertPolicy(
             "gradebook write",
             setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "FACULTY"),
-            RoleAccessPolicy::canWriteGradebook
+            { role -> RoleAccessPolicy.canWriteGradebook(role) }
         )
     }
 
     @Test
     fun excuseLetterAndAttachmentRolesAreExplicit() {
         val reviewers = setOf("FACULTY", "REGISTRAR", "PRINCIPAL", "DEAN", "CAMPUS_ADMIN", "SUPER_ADMIN")
-        assertPolicy("excuse review", reviewers, RoleAccessPolicy::canReviewExcuses)
-        assertPolicy("excuse summary", reviewers + "PARENT", RoleAccessPolicy::canReadExcuseSummary)
-        assertPolicy("excuse submission", setOf("PARENT", "SUPER_ADMIN"), RoleAccessPolicy::canSubmitExcuse)
-        assertPolicy("coursework attachment upload", setOf("STUDENT"), RoleAccessPolicy::canUploadTaskAttachment)
+        assertPolicy("excuse review", reviewers, { role -> RoleAccessPolicy.canReviewExcuses(role) })
+        assertPolicy("excuse summary", reviewers + "PARENT", { role -> RoleAccessPolicy.canReadExcuseSummary(role) })
+        assertPolicy("excuse submission", setOf("PARENT", "SUPER_ADMIN"), { role -> RoleAccessPolicy.canSubmitExcuse(role) })
+        assertPolicy("coursework attachment upload", setOf("STUDENT"), { role -> RoleAccessPolicy.canUploadTaskAttachment(role) })
     }
 
     @Test
     fun unknownAndNonCanonicalRolesAreDeniedExceptForExplicitFinanceNormalization() {
         val predicates = listOf<(String) -> Boolean>(
-            RoleAccessPolicy::canReadAcademicCatalogue,
-            RoleAccessPolicy::canReadAdmissions,
-            RoleAccessPolicy::canWriteAdmissions,
-            RoleAccessPolicy::canReadEnrollment,
-            RoleAccessPolicy::canWriteEnrollment,
-            RoleAccessPolicy::canUseFinanceOffice,
-            RoleAccessPolicy::canReadFaithFormation,
-            RoleAccessPolicy::canReadAudit,
-            RoleAccessPolicy::auditRequiresCampus,
-            RoleAccessPolicy::canReadNetworkOverview,
-            RoleAccessPolicy::canReadStaffAttendanceWorkspace,
-            RoleAccessPolicy::canReadStaffAttendanceDay,
-            RoleAccessPolicy::canScanStaffAttendance,
-            RoleAccessPolicy::canUseStudentPortal,
-            RoleAccessPolicy::canUseParentPortal,
-            RoleAccessPolicy::canMarkClassAttendance,
-            RoleAccessPolicy::canReadStudentTasks,
-            RoleAccessPolicy::canManageFacultyTasks,
-            RoleAccessPolicy::canReadGradebook,
-            RoleAccessPolicy::canWriteGradebook,
-            RoleAccessPolicy::canReviewExcuses,
-            RoleAccessPolicy::canReadExcuseSummary,
-            RoleAccessPolicy::canSubmitExcuse,
-            RoleAccessPolicy::canUploadTaskAttachment
+            { role -> RoleAccessPolicy.canReadAcademicCatalogue(role) },
+            { role -> RoleAccessPolicy.canReadAdmissions(role) },
+            { role -> RoleAccessPolicy.canWriteAdmissions(role) },
+            { role -> RoleAccessPolicy.canReadEnrollment(role) },
+            { role -> RoleAccessPolicy.canWriteEnrollment(role) },
+            { role -> RoleAccessPolicy.canUseFinanceOffice(role) },
+            { role -> RoleAccessPolicy.canReadFaithFormation(role) },
+            { role -> RoleAccessPolicy.canReadAudit(role) },
+            { role -> RoleAccessPolicy.auditRequiresCampus(role) },
+            { role -> RoleAccessPolicy.canReadNetworkOverview(role) },
+            { role -> RoleAccessPolicy.canReadStaffAttendanceWorkspace(role) },
+            { role -> RoleAccessPolicy.canReadStaffAttendanceDay(role) },
+            { role -> RoleAccessPolicy.canScanStaffAttendance(role) },
+            { role -> RoleAccessPolicy.canUseStudentPortal(role) },
+            { role -> RoleAccessPolicy.canUseParentPortal(role) },
+            { role -> RoleAccessPolicy.canMarkClassAttendance(role) },
+            { role -> RoleAccessPolicy.canReadStudentTasks(role) },
+            { role -> RoleAccessPolicy.canManageFacultyTasks(role) },
+            { role -> RoleAccessPolicy.canReadGradebook(role) },
+            { role -> RoleAccessPolicy.canWriteGradebook(role) },
+            { role -> RoleAccessPolicy.canReviewExcuses(role) },
+            { role -> RoleAccessPolicy.canReadExcuseSummary(role) },
+            { role -> RoleAccessPolicy.canSubmitExcuse(role) },
+            { role -> RoleAccessPolicy.canUploadTaskAttachment(role) }
         )
         predicates.forEach { predicate ->
             assertFalse("unknown roles must be denied", predicate("UNKNOWN_ROLE"))
