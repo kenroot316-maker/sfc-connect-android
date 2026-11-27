@@ -10,9 +10,11 @@ $sourceDirectory = $env:SFC_APK_ARCHIVE_DIR
 if ([string]::IsNullOrWhiteSpace($sourceDirectory)) {
     $qaPath = Join-Path $env:GITHUB_WORKSPACE "app/build/outputs/apk/qa/debug/sfc-connect-qa-debug.apk"
     $livePath = Join-Path $env:GITHUB_WORKSPACE "app/build/outputs/apk/live/debug/sfc-connect-live-debug.apk"
+    $manifestPath = Join-Path $env:GITHUB_WORKSPACE "MANIFEST.txt"
 } else {
     $qaPath = Join-Path $sourceDirectory "sfc-connect-qa-debug.apk"
     $livePath = Join-Path $sourceDirectory "sfc-connect-live-debug.apk"
+    $manifestPath = Join-Path $sourceDirectory "MANIFEST.txt"
 }
 foreach ($path in @($qaPath, $livePath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -21,6 +23,10 @@ foreach ($path in @($qaPath, $livePath)) {
     if ((Get-Item -LiteralPath $path).Length -lt 1MB) {
         throw "Debug APK is unexpectedly small: $path"
     }
+}
+
+if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+    throw "SHA-256 manifest is missing from the retained APK archive."
 }
 
 $apiUrl = $env:GITHUB_API_URL.TrimEnd("/")
@@ -52,11 +58,12 @@ if ($null -eq $release.id -or [string]::IsNullOrWhiteSpace($release.upload_url))
     throw "GitHub created no usable draft release record."
 }
 $uploadBase = ([string]$release.upload_url -split "\{")[0].TrimEnd("/")
-foreach ($path in @($qaPath, $livePath)) {
+foreach ($path in @($qaPath, $livePath, $manifestPath)) {
     $file = Get-Item -LiteralPath $path
     $name = [Uri]::EscapeDataString($file.Name)
     $uri = "$uploadBase?name=$name"
-    $asset = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -InFile $file.FullName -ContentType "application/octet-stream"
+    $contentType = if ($file.Extension -eq ".txt") { "text/plain" } else { "application/octet-stream" }
+    $asset = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -InFile $file.FullName -ContentType $contentType
     if ($asset.state -ne "uploaded" -or [int64]$asset.size -ne [int64]$file.Length) {
         throw "GitHub Release asset upload did not verify for $($file.Name)."
     }
@@ -64,7 +71,7 @@ foreach ($path in @($qaPath, $livePath)) {
 }
 
 $assets = Invoke-RestMethod -Method Get -Uri "$apiUrl/repos/$repository/releases/$($release.id)/assets?per_page=100" -Headers $headers
-foreach ($required in @("sfc-connect-qa-debug.apk", "sfc-connect-live-debug.apk")) {
+foreach ($required in @("sfc-connect-qa-debug.apk", "sfc-connect-live-debug.apk", "MANIFEST.txt")) {
     if (-not (@($assets) | Where-Object { $_.name -eq $required -and $_.state -eq "uploaded" })) {
         throw "Draft release is missing the required uploaded APK asset: $required"
     }

@@ -47,6 +47,8 @@ jobs:
   verify:
     name: Build and test
     needs: prune-artifacts
+    outputs:
+      artifact_upload_failed: ${{ steps.verify_qa_artifact.outputs.upload_failed == 'true' || steps.verify_live_artifact.outputs.upload_failed == 'true' }}
     permissions:
       contents: read
     runs-on: [self-hosted, Windows, X64, sfc-android]
@@ -136,6 +138,7 @@ jobs:
           retention-days: 1
 
       - name: Verify QA APK artifact
+        id: verify_qa_artifact
         if: always()
         shell: cmd
         env:
@@ -173,6 +176,7 @@ jobs:
           retention-days: 1
 
       - name: Verify Live APK artifact
+        id: verify_live_artifact
         if: always()
         shell: cmd
         env:
@@ -191,7 +195,7 @@ jobs:
   publish-debug-release-fallback:
     name: Publish private draft Release if Actions artifact upload is blocked
     needs: verify
-    if: always() && needs.verify.result == 'failure'
+    if: always() && needs.verify.outputs.artifact_upload_failed == 'true'
     permissions:
       contents: write
     runs-on: [self-hosted, Windows, X64, sfc-android]

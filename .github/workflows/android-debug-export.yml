@@ -61,6 +61,8 @@ jobs:
       - name: Upload APKs to a draft GitHub Release (bypasses Actions artifact quota)
         shell: cmd
         env:
+          SFC_APK_ARCHIVE_DIR: ${{ steps.retain_local.outputs.directory }}
+        env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_API_URL: ${{ github.api_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
