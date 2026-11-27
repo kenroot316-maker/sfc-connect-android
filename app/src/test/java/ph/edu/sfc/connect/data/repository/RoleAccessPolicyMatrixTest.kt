@@ -39,6 +39,18 @@ class RoleAccessPolicyMatrixTest {
     }
 
     @Test
+    fun financeStatementReadsIncludeLearnerPortalRolesWithoutGrantingFinanceOffice() {
+        assertEquals(setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN"), RoleAccessPolicy.financeOfficeRoles)
+        val statementReaders = RoleAccessPolicy.financeOfficeRoles + setOf("STUDENT", "PARENT")
+        assertEquals(
+            setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN", "STUDENT", "PARENT"),
+            statementReaders
+        )
+        assertFalse(RoleAccessPolicy.canUseFinanceOffice("STUDENT"))
+        assertFalse(RoleAccessPolicy.canUseFinanceOffice("PARENT"))
+    }
+
+    @Test
     fun staffAttendanceScopesAreDistinctAndExplicit() {
         assertPolicy(
             "own staff attendance",

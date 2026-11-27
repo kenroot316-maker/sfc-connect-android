@@ -1,8 +1,6 @@
 name: Isolated Android Role QA
 
 on:
-  push:
-    branches: [test/android-11-role-isolated-qa]
   pull_request:
     branches: [feat/android-finance-office-workflows]
   workflow_dispatch:
@@ -18,7 +16,7 @@ jobs:
   emulator-role-accessibility:
     name: QA emulator role dashboard and accessibility
     runs-on: [self-hosted, Windows, X64, sfc-android]
-    timeout-minutes: 180
+    timeout-minutes: 210
     steps:
       - name: Check out isolated QA branch
         uses: actions/checkout@v4
@@ -35,7 +33,7 @@ jobs:
 
       - name: Install and verify Android SDK components with network retries
         shell: cmd
-        timeout-minutes: 105
+        timeout-minutes: 165
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\install-android-qa-sdk.ps1"
 
       - name: Install cached Gradle 8.13

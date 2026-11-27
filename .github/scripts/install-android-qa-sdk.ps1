@@ -10,8 +10,10 @@ if (-not (Test-Path $sdkManager -PathType Leaf)) {
     throw "Android SDK manager not found: $sdkManager"
 }
 
-# Install each component separately. A transient network reset then retries only
-# the failed package instead of repeating the already-installed components.
+if ([string]::IsNullOrWhiteSpace($env:ComSpec) -or -not (Test-Path $env:ComSpec)) {
+    throw 'The Windows command processor (ComSpec) is unavailable.'
+}
+
 $packages = @(
     [pscustomobject]@{
         Id = 'platform-tools'
@@ -80,9 +82,6 @@ foreach ($package in $packages) {
     }
 
     $packageDirectory = Join-Path $androidHome $package.Directory
-
-    # The previous failed download left an installer marker but no usable
-    # system.img. Remove only this incomplete SDK package directory.
     if (Test-Path $packageDirectory) {
         Write-Warning "Removing incomplete SDK package directory only: $packageDirectory"
         Remove-Item -LiteralPath $packageDirectory -Recurse -Force
@@ -92,8 +91,11 @@ foreach ($package in $packages) {
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
         Write-Host "Installing $($package.Id) (attempt $attempt of $maxAttempts)..."
 
-        & $sdkManager "--sdk_root=$androidHome" $package.Id 2>&1 |
-            ForEach-Object { Write-Host "$_" }
+        # Run through cmd.exe and merge sdkmanager stderr into stdout. This
+        # prevents Windows PowerShell 5.1 from converting native stderr warnings
+        # into terminating NativeCommandError records before retry logic runs.
+        $commandLine = 'call "' + $sdkManager + '" --sdk_root="' + $androidHome + '" "' + $package.Id + '" 2>&1'
+        & $env:ComSpec /d /c $commandLine
         $exitCode = $LASTEXITCODE
 
         if ($exitCode -eq 0 -and (Test-SdkPackage -Package $package)) {
@@ -107,8 +109,8 @@ foreach ($package in $packages) {
             Write-Warning "SDK package $($package.Id) failed verification or exited with code $exitCode. Retrying in $delaySeconds seconds."
             Start-Sleep -Seconds $delaySeconds
 
-            # Clear only an incomplete package extraction before retrying.
             if (-not (Test-SdkPackage -Package $package) -and (Test-Path $packageDirectory)) {
+                Write-Warning "Removing only the incomplete package folder before retry: $packageDirectory"
                 Remove-Item -LiteralPath $packageDirectory -Recurse -Force
             }
         }

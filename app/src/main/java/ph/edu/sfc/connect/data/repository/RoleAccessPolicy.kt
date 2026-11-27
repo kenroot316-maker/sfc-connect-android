@@ -22,6 +22,8 @@ internal object RoleAccessPolicy {
         "HR_OFFICER"
     )
 
+    val financeOfficeRoles = setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")
+
     fun canReadAcademicCatalogue(role: String) =
         role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY")
 
@@ -38,7 +40,7 @@ internal object RoleAccessPolicy {
         role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")
 
     fun canUseFinanceOffice(role: String) =
-        role.trim().uppercase() in setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")
+        role.trim().uppercase() in financeOfficeRoles
 
     fun canReadFaithFormation(role: String) =
         role in setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN")
