@@ -80,7 +80,7 @@ jobs:
 
       - name: Upload isolated QA APK
         id: upload_qa
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -93,7 +93,7 @@ jobs:
 
       - name: Retry isolated QA APK upload
         id: retry_upload_qa
-        if: steps.upload_qa.outcome == 'failure'
+        if: steps.upload_qa.outcome == 'failure' && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -106,7 +106,7 @@ jobs:
           retention-days: 7
 
       - name: Verify QA APK artifact
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         shell: cmd
         env:
           FIRST_UPLOAD: ${{ steps.upload_qa.outcome }}
@@ -116,7 +116,7 @@ jobs:
 
       - name: Upload live school-system APK
         id: upload_live
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -129,7 +129,7 @@ jobs:
 
       - name: Retry live school-system APK upload
         id: retry_upload_live
-        if: steps.upload_live.outcome == 'failure'
+        if: steps.upload_live.outcome == 'failure' && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -142,7 +142,7 @@ jobs:
           retention-days: 7
 
       - name: Verify Live APK artifact
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         shell: cmd
         env:
           FIRST_UPLOAD: ${{ steps.upload_live.outcome }}
