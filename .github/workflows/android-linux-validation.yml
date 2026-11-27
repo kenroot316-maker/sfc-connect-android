@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: Linux build lane - \${{ matrix.lane }}
+    name: Linux build lane - ${{ matrix.lane }}
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -29,7 +29,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     env:
-      BUILD_LANE: \${{ matrix.lane }}
+      BUILD_LANE: ${{ matrix.lane }}
       GRADLE_OPTS: "-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"
 
     steps:
@@ -61,10 +61,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="\${ANDROID_SDK_ROOT:-\${ANDROID_HOME:-$HOME/.android/sdk}}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
           export ANDROID_HOME="$SDK_ROOT"
           export ANDROID_SDK_ROOT="$SDK_ROOT"
-          yes | sdkmanager --sdk_root="$SDK_ROOT" --install \
+
+          # Accept all SDK licenses without treating the expected early close
+          # of the "yes" pipe as a failure of the sdkmanager command.
+          set +e
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses
+          SDK_LICENSE_STATUS=${PIPESTATUS[1]}
+          set -e
+          set -o pipefail
+          if [ "$SDK_LICENSE_STATUS" -ne 0 ]; then
+            echo "Android SDK license acceptance failed with exit code $SDK_LICENSE_STATUS."
+            exit "$SDK_LICENSE_STATUS"
+          fi
+
+          sdkmanager --sdk_root="$SDK_ROOT" --install \
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0"
@@ -84,7 +98,7 @@ jobs:
       - name: Run lane-specific unit tests and build tasks
         shell: bash
         env:
-          LANE_TASKS: \${{ matrix.tasks }}
+          LANE_TASKS: ${{ matrix.tasks }}
         run: |
           set -euo pipefail
           echo "Runner: $RUNNER_NAME"
@@ -105,7 +119,7 @@ jobs:
             echo "- Runner: $RUNNER_NAME"
             echo "- Lane: $BUILD_LANE"
             echo "- JDK: $(java -version 2>&1 | head -n 1)"
-            echo "- Gradle: $(gradle --version | grep '^Gradle ' | head -n 1)"
+            echo "- Gradle: $(gradle --version 2>/dev/null | grep '^Gradle ' | head -n 1 || echo unavailable)"
             echo
             echo "Compilation and unit-test validation only. Emulator instrumentation remains on Windows."
             echo "No APKs or build reports are uploaded to Actions artifacts."
