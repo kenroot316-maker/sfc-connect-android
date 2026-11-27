@@ -97,9 +97,10 @@ function Write-SdkPartialDownloadDiagnostics {
     }
 }
 
-# SDK Manager writes interrupted large-package downloads and resume metadata under
-# ANDROID_HOME\temp. Keep that directory intact between attempts so it can resume
-# the archive with HTTP Range requests instead of starting the 1+ GB transfer over.
+# Preserve SDK Manager temporary files and diagnostics between attempts. Some
+# interrupted downloads may leave a partial archive or metadata here, but a
+# failed run can also leave this directory absent; retries are therefore not
+# assumed to be resumable and may need to start the package transfer again.
 $maxAttempts = 6
 $installedPackages = New-Object System.Collections.Generic.List[string]
 
@@ -137,11 +138,11 @@ foreach ($package in $packages) {
         if ($attempt -lt $maxAttempts) {
             Write-SdkPartialDownloadDiagnostics
             $delaySeconds = [math]::Min(300, [int](20 * [math]::Pow(2, ($attempt - 1))))
-            Write-Warning "SDK package $($package.Id) failed verification or exited with code $exitCode. The SDK temp archive will be preserved; retrying in $delaySeconds seconds."
+            Write-Warning "SDK package $($package.Id) failed verification or exited with code $exitCode. The SDK temp directory will be preserved; retrying in $delaySeconds seconds."
             Start-Sleep -Seconds $delaySeconds
 
-            # Only remove an incomplete extracted package folder. Never delete
-            # ANDROID_HOME\temp, which contains the resumable download archive.
+            # Only remove an incomplete extracted package folder. Preserve the
+            # SDK temp directory, but do not assume it contains resumable data.
             if (-not (Test-SdkPackage -Package $package) -and (Test-Path $packageDirectory)) {
                 Write-Warning "Removing only the incomplete package folder before retry: $packageDirectory"
                 Remove-Item -LiteralPath $packageDirectory -Recurse -Force
