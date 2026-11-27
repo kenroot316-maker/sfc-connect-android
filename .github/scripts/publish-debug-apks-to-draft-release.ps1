@@ -6,8 +6,14 @@ foreach ($name in @("GITHUB_TOKEN", "GITHUB_API_URL", "GITHUB_REPOSITORY", "GITH
     }
 }
 
-$qaPath = Join-Path $env:GITHUB_WORKSPACE "app/build/outputs/apk/qa/debug/sfc-connect-qa-debug.apk"
-$livePath = Join-Path $env:GITHUB_WORKSPACE "app/build/outputs/apk/live/debug/sfc-connect-live-debug.apk"
+$sourceDirectory = $env:SFC_APK_ARCHIVE_DIR
+if ([string]::IsNullOrWhiteSpace($sourceDirectory)) {
+    $qaPath = Join-Path $env:GITHUB_WORKSPACE "app/build/outputs/apk/qa/debug/sfc-connect-qa-debug.apk"
+    $livePath = Join-Path $env:GITHUB_WORKSPACE "app/build/outputs/apk/live/debug/sfc-connect-live-debug.apk"
+} else {
+    $qaPath = Join-Path $sourceDirectory "sfc-connect-qa-debug.apk"
+    $livePath = Join-Path $sourceDirectory "sfc-connect-live-debug.apk"
+}
 foreach ($path in @($qaPath, $livePath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw "Required debug APK is missing: $path"
@@ -27,12 +33,13 @@ $headers = @{
 
 $attempt = if ([string]::IsNullOrWhiteSpace($env:GITHUB_RUN_ATTEMPT)) { "1" } else { $env:GITHUB_RUN_ATTEMPT }
 $tag = "sfc-connect-debug-$($env:GITHUB_RUN_ID)-a$attempt"
+$targetCommitish = if ([string]::IsNullOrWhiteSpace($env:SFC_TARGET_COMMITISH)) { $env:GITHUB_SHA } else { $env:SFC_TARGET_COMMITISH }
 $releasePayload = @{
     tag_name = $tag
-    target_commitish = $env:GITHUB_SHA
+    target_commitish = $targetCommitish
     name = "SFC Connect debug export $tag"
     body = @"
-Automated QA and Live **debug** APKs from commit $($env:GITHUB_SHA).
+Automated QA and Live **debug** APKs from commit $targetCommitish.
 
 This is a private, draft-only engineering export. It is not a production release, is not signed with the production upload key, and must not be distributed to students or staff as a production application.
 "@

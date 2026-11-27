@@ -186,3 +186,38 @@ jobs:
         if: always() && steps.install_gradle.outcome == 'success'
         shell: cmd
         run: gradle --stop
+
+
+  publish-debug-release-fallback:
+    name: Publish private draft Release if Actions artifact upload is blocked
+    needs: verify
+    if: always() && needs.verify.result == 'failure'
+    permissions:
+      contents: write
+    runs-on: [self-hosted, Windows, X64, sfc-android]
+    timeout-minutes: 30
+    steps:
+      - name: Check out source for the release helper
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve the validated APK archive from this run
+        shell: cmd
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: >-
+          powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$repoWork = Split-Path -Parent $env:GITHUB_WORKSPACE; $runnerRoot = Split-Path -Parent $repoWork; $attempt = if ([string]::IsNullOrWhiteSpace($env:RUN_ATTEMPT)) { '1' } else { $env:RUN_ATTEMPT }; $dir = Join-Path $runnerRoot ('sfc-connect-apk-archive\run-{0}-attempt-{1}' -f $env:RUN_ID, $attempt); if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw ('Validated local APK archive is missing: ' + $dir) }; foreach ($name in @('sfc-connect-qa-debug.apk','sfc-connect-live-debug.apk','MANIFEST.txt')) { if (-not (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)) { throw ('Required retained APK archive file is missing: ' + $name) } }; Add-Content -LiteralPath $env:GITHUB_ENV -Value ('SFC_APK_ARCHIVE_DIR=' + $dir); Write-Host ('Using verified local APK archive: ' + $dir)"
+
+      - name: Upload retained APKs to a private draft GitHub Release
+        shell: cmd
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: RUN_ID_PLACEHOLDER
+          GITHUB_RUN_ATTEMPT: RUN_ATTEMPT_PLACEHOLDER
+          GITHUB_SHA: ${{ github.sha }}
+          SFC_TARGET_COMMITISH: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/publish-debug-apks-to-draft-release.ps1"
