@@ -1,0 +1,84 @@
+name: Android Linux Runner Capability Probe
+
+on:
+  push:
+    branches: [test/android-11-role-isolated-qa]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-linux-runner-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe Android Linux runner
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        slot: [1, 2, 3]
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - name: Capture host resources and Android build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT="$RUNNER_TEMP/android-linux-runner-probe-$RUNNER_NAME.txt"
+          {
+            echo "Runner name: $RUNNER_NAME"
+            echo "Runner OS/architecture: $RUNNER_OS / $RUNNER_ARCH"
+            echo "Hostname: $(hostname)"
+            echo "Kernel: $(uname -srmo)"
+            echo "Distribution:"
+            cat /etc/os-release || true
+            echo
+            echo "CPU:"
+            nproc || true
+            lscpu 2>/dev/null | grep -E 'Model name|CPU\(s\)|Thread|Core|Socket' || true
+            echo
+            echo "Memory:"
+            free -h || true
+            echo
+            echo "Disk:"
+            df -h "$RUNNER_WORKSPACE" || df -h || true
+            echo
+            echo "Identity:"
+            id
+            echo "Python:"
+            python3 --version 2>&1 || true
+            python3 -m pip --version 2>&1 || true
+            echo
+            echo "Java:"
+            java -version 2>&1 || true
+            echo
+            echo "Android / Gradle tools:"
+            for tool in gradle java adb sdkmanager emulator unzip curl; do
+              printf '%s: ' "$tool"
+              command -v "$tool" || true
+            done
+            echo
+            echo "Android environment:"
+            env | sort | grep -E '^(ANDROID|JAVA_HOME|GRADLE_USER_HOME)=' || true
+            echo
+            echo "Known SDK directories:"
+            for path in "$HOME/Android/Sdk" "$HOME/android-sdk" "/opt/android-sdk" "$ANDROID_HOME"; do
+              if [ -n "$path" ] && [ -d "$path" ]; then
+                echo "$path"
+                find "$path" -maxdepth 2 -type d | head -n 40
+              fi
+            done
+            echo
+            echo "Sudo availability:"
+            if sudo -n true 2>/dev/null; then echo "sudo_noninteractive=true"; else echo "sudo_noninteractive=false"; fi
+          } | tee "$REPORT"
+          {
+            echo "## Android Linux runner: $RUNNER_NAME"
+            echo
+            echo "----"
+            cat "$REPORT"
+            echo "----"
+          } >> "$GITHUB_STEP_SUMMARY"
