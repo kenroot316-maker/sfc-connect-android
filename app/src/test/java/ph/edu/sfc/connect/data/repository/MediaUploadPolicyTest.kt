@@ -79,8 +79,8 @@ class MediaUploadPolicyTest {
         assertEquals("Bearer qa-token", api.lastBearerToken)
         assertEquals("campus-jhs", api.lastCampusId)
         assertEquals("TASK_SUBMISSION", api.lastKind)
-        assertEquals("image/png", api.lastFile?.body()?.contentType()?.toString())
-        assertTrue(api.lastFile?.headers()?.get("Content-Disposition")?.contains("mywork.png") == true)
+        assertEquals("image/png", api.lastFile?.body?.contentType()?.toString())
+        assertTrue(api.lastFile?.headers?.get("Content-Disposition")?.contains("mywork.png") == true)
     }
 
     @Test
