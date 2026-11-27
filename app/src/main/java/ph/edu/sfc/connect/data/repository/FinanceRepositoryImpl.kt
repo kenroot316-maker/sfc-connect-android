@@ -216,8 +216,8 @@ class FinanceRepositoryImpl(
     }
 }
 
-internal fun canUseFinanceOfficeRole(role: String): Boolean = role.trim().uppercase() in FINANCE_ROLES
-private val FINANCE_ROLES = setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")
+internal fun canUseFinanceOfficeRole(role: String): Boolean =
+    RoleAccessPolicy.canUseFinanceOffice(role)
 
 sealed class FinanceFailure(message: String) : Exception(message) {
     data object CampusContextRequired : FinanceFailure("A campus account is required to view finance information.")
