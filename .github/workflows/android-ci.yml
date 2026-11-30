@@ -14,7 +14,7 @@ on:
         options:
           - maximum
           - fast
-        default: maximum
+        default: fast
 
 permissions:
   contents: read
@@ -62,7 +62,7 @@ jobs:
       - name: Configure Gradle performance profile
         shell: cmd
         env:
-          REQUESTED_PROFILE: ${{ inputs.performance_profile || 'maximum' }}
+          REQUESTED_PROFILE: ${{ inputs.performance_profile || 'fast' }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\configure-gradle-profile.ps1"
 
       - name: Select installed JDK 17+
@@ -94,7 +94,7 @@ jobs:
 
       - name: Run unit tests and assemble both APKs in one Gradle invocation
         shell: cmd
-        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug :app:assembleLiveRelease :app:bundleLiveRelease
+        run: gradle --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug :app:assembleLiveRelease :app:bundleLiveRelease
 
       - name: Verify minified Live release APK and App Bundle
         shell: cmd
