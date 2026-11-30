@@ -16,6 +16,7 @@ if ([string]::IsNullOrWhiteSpace($sourceDirectory)) {
     $livePath = Join-Path $sourceDirectory "sfc-connect-live-debug.apk"
     $manifestPath = Join-Path $sourceDirectory "MANIFEST.txt"
 }
+
 foreach ($path in @($qaPath, $livePath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw "Required debug APK is missing: $path"
@@ -57,6 +58,7 @@ $release = Invoke-RestMethod -Method Post -Uri "$apiUrl/repos/$repository/releas
 if ($null -eq $release.id -or [string]::IsNullOrWhiteSpace($release.upload_url)) {
     throw "GitHub created no usable draft release record."
 }
+
 $uploadTemplate = [string]$release.upload_url
 $braceIndex = $uploadTemplate.IndexOf("{")
 $uploadBase = if ($braceIndex -ge 0) {
@@ -68,6 +70,7 @@ $uploadBase = $uploadBase.TrimEnd("/")
 if ([string]::IsNullOrWhiteSpace($uploadBase) -or -not $uploadBase.StartsWith("https://uploads.github.com/", [StringComparison]::OrdinalIgnoreCase)) {
     throw "GitHub returned an invalid Release asset upload endpoint."
 }
+
 foreach ($path in @($qaPath, $livePath, $manifestPath)) {
     $file = Get-Item -LiteralPath $path
     $name = [Uri]::EscapeDataString($file.Name)
@@ -98,39 +101,5 @@ if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
         "This release is draft-only. It is not a production release."
     )
 }
-Write-Host "Draft release URL: $($release.html_url)"
-, '').TrimEnd("/")
-if ([string]::IsNullOrWhiteSpace($uploadBase) -or $uploadBase -notmatch "^https://uploads\.github\.com/") {
-    throw "GitHub returned an invalid Release asset upload endpoint."
-}
-foreach ($path in @($qaPath, $livePath, $manifestPath)) {
-    $file = Get-Item -LiteralPath $path
-    $name = [Uri]::EscapeDataString($file.Name)
-    $uri = "$uploadBase?name=$name"
-    $contentType = if ($file.Extension -eq ".txt") { "text/plain" } else { "application/octet-stream" }
-    $asset = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -InFile $file.FullName -ContentType $contentType
-    if ($asset.state -ne "uploaded" -or [int64]$asset.size -ne [int64]$file.Length) {
-        throw "GitHub Release asset upload did not verify for $($file.Name)."
-    }
-    Write-Host ("Uploaded {0} ({1:N0} bytes) to draft release." -f $asset.name, $asset.size)
-}
 
-$assets = Invoke-RestMethod -Method Get -Uri "$apiUrl/repos/$repository/releases/$($release.id)/assets?per_page=100" -Headers $headers
-foreach ($required in @("sfc-connect-qa-debug.apk", "sfc-connect-live-debug.apk", "MANIFEST.txt")) {
-    if (-not (@($assets) | Where-Object { $_.name -eq $required -and $_.state -eq "uploaded" })) {
-        throw "Draft release is missing the required uploaded APK asset: $required"
-    }
-}
-
-if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
-    Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value @(
-        "## Debug APKs uploaded to a draft GitHub Release",
-        "",
-        "Both QA and Live debug APKs were uploaded and verified outside the Actions artifact storage pool.",
-        "",
-        $release.html_url,
-        "",
-        "This release is draft-only. It is not a production release."
-    )
-}
 Write-Host "Draft release URL: $($release.html_url)"
