@@ -15,7 +15,7 @@ concurrency:
 jobs:
   emulator-role-accessibility:
     name: QA emulator role dashboard and accessibility
-    runs-on: [self-hosted, Windows, X64, sfc-android]
+    runs-on: [self-hosted, Windows, X64, sfc-laptop-android]
     timeout-minutes: 210
     steps:
       - name: Check out isolated QA branch
