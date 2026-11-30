@@ -29,7 +29,7 @@ concurrency:
 jobs:
   prune-artifacts:
     name: Prune superseded QA/Live debug APK artifacts
-    runs-on: [self-hosted, Windows, X64, sfc-laptop-android]
+    runs-on: [self-hosted, Windows, X64]
     permissions:
       contents: read
       actions: write
@@ -51,7 +51,7 @@ jobs:
       artifact_upload_failed: ${{ steps.verify_qa_artifact.outputs.upload_failed == 'true' || steps.verify_live_artifact.outputs.upload_failed == 'true' }}
     permissions:
       contents: read
-    runs-on: [self-hosted, Windows, X64, sfc-laptop-android]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 90
     steps:
       - name: Check out source
@@ -198,7 +198,7 @@ jobs:
     if: always() && needs.verify.outputs.artifact_upload_failed == 'true'
     permissions:
       contents: write
-    runs-on: [self-hosted, Windows, X64, sfc-laptop-android]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 30
     steps:
       - name: Check out source for the release helper
