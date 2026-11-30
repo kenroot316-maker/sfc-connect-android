@@ -1,8 +1,7 @@
 name: Android Linux Parallel Build Validation
 
 on:
-  push:
-    branches: [test/android-11-role-isolated-qa]
+  # Manual-only: this supplemental Linux matrix uses the laptop's WSL runner.
   workflow_dispatch:
 
 permissions:
@@ -26,7 +25,7 @@ jobs:
             tasks: ":app:testLiveDebugUnitTest :app:assembleLiveDebug"
           - lane: live-release
             tasks: ":app:testLiveReleaseUnitTest :app:assembleLiveRelease :app:bundleLiveRelease"
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, Linux, X64, sfc-laptop-backend]
     timeout-minutes: 90
     env:
       BUILD_LANE: ${{ matrix.lane }}
