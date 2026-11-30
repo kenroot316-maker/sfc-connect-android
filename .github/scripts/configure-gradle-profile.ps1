@@ -17,7 +17,7 @@ $fallbackReason = ""
 if ($requested -eq "fast") {
     $heapGb = 3
     $metaSpace = "768m"
-    $kotlinHeap = "1g"
+    $kotlinHeap = "768m"
     $workers = [math]::Min(2, [math]::Max(1, $logicalProcessors - 1))
     $parallel = "false"
 }
@@ -78,7 +78,8 @@ $settings = @(
     "org.gradle.jvmargs=-Xmx${heapGb}g -XX:MaxMetaspaceSize=$metaSpace -Dfile.encoding=UTF-8",
     "org.gradle.workers.max=$workers",
     "org.gradle.parallel=$parallel",
-    "kotlin.daemon.jvmargs=-Xmx$kotlinHeap"
+    "kotlin.daemon.jvmargs=-Xmx$kotlinHeap",
+    "kotlin.compiler.execution.strategy=in-process"
 )
 $updated = @($existing + $settings)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
