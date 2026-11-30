@@ -23,6 +23,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Configure memory-safe Gradle profile for laptop
+        shell: cmd
+        env:
+          REQUESTED_PROFILE: fast
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\configure-gradle-profile.ps1"
+
       - name: Select installed JDK 17+
         shell: cmd
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\ensure-jdk.ps1"
