@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,7 +115,19 @@ class RoleDashboardAccessibilityTest {
                 composeRule.onNodeWithText(title).assertExists().assertHasClickAction()
             }
             (allCatalogueTitles - expectation.visible).forEach { title ->
-                composeRule.onNodeWithText(title).assertDoesNotExist()
+                // LazyColumn only composes nearby rows. Scroll-search the full list so
+                // an off-screen forbidden service cannot pass as "not found".
+                var unexpectedlyVisible = false
+                try {
+                    composeRule.onNodeWithTag("service-catalog").performScrollToNode(hasText(title))
+                    unexpectedlyVisible = true
+                } catch (_: AssertionError) {
+                    // Expected: the service title is absent from this role's lazy list.
+                }
+                assertFalse(
+                    "${expectation.role} must not expose forbidden service: $title",
+                    unexpectedlyVisible
+                )
             }
         }
     }
