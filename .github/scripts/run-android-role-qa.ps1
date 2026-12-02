@@ -266,8 +266,8 @@ try {
     # The Compose accessibility suite contains two required test methods. A
     # lower count means test discovery or instrumentation execution was
     # incomplete, even if Gradle happened to return exit code zero.
-    if ($total -lt 2) {
-        throw "Insufficient Android instrumentation evidence: expected at least 2 testcases, found $total."
+    if ($total -lt 2 -or $passed -lt 2) {
+        throw "Insufficient Android instrumentation evidence: expected at least 2 executed, passing testcases; found total=$total passed=$passed skipped=$skipped."
     }
     if ($failures -gt 0 -or $errors -gt 0) {
         throw "Android instrumentation QA failed: $failures failure(s), $errors error(s)."
