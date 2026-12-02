@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -41,7 +42,7 @@ class RoleDashboardAccessibilityTest {
         }
 
         // Use the real Home -> Services control. It is a labelled TalkBack action.
-        composeRule.onNodeWithText("View all").assertHasClickAction().performClick()
+        composeRule.onNodeWithText("View all").performScrollTo().assertHasClickAction().performClick()
         composeRule.waitForIdle()
 
         val allCatalogueTitles = setOf(
