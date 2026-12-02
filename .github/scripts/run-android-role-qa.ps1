@@ -219,33 +219,58 @@ try {
     & gradle --no-daemon --stacktrace :app:connectedQaDebugAndroidTest
     $gradleExitCode = $LASTEXITCODE
 
-    $resultsPath = Join-Path (Get-Location) "app\build\outputs\androidTest-results\connected\qa\debug"
-    $xmlFiles = @(Get-ChildItem -Path $resultsPath -Filter "TEST-*.xml" -File -Recurse -ErrorAction SilentlyContinue)
-    if ($xmlFiles.Count -gt 0) {
-        $total = 0; $failures = 0; $errors = 0; $skipped = 0
-        foreach ($file in $xmlFiles) {
-            [xml]$report = Get-Content -Path $file.FullName -Raw
-            $suites = @()
-            if ($report.DocumentElement.LocalName -eq "testsuites") {
-                $suites = @($report.testsuites.testsuite)
-            } else {
-                $suites = @($report.DocumentElement)
-            }
-            foreach ($suite in $suites) {
-                $total += [int]$suite.tests
-                $failures += [int]$suite.failures
-                $errors += [int]$suite.errors
-                $skipped += [int]$suite.skipped
-            }
-        }
-        $passed = $total - $failures - $errors - $skipped
-        Write-Host "SFC_ROLE_QA_TEST_SUMMARY total=$total passed=$passed failures=$failures errors=$errors skipped=$skipped"
-    } else {
-        Write-Warning "No connected Android test XML was found. Inspect the Gradle output for test discovery or install failures."
-    }
-
     if ($gradleExitCode -ne 0) {
         throw "connectedQaDebugAndroidTest failed with exit code $gradleExitCode."
+    }
+
+    # A zero Gradle exit code is not sufficient evidence that instrumentation
+    # tests actually ran. Require parseable JUnit XML and inspect every testcase.
+    $resultsPath = Join-Path (Get-Location) "app\build\outputs\androidTest-results\connected\qa\debug"
+    if (-not (Test-Path -LiteralPath $resultsPath -PathType Container)) {
+        throw "Android instrumentation result directory is missing: $resultsPath"
+    }
+
+    $xmlFiles = @(Get-ChildItem -LiteralPath $resultsPath -Filter "TEST-*.xml" -File -Recurse -ErrorAction Stop)
+    if ($xmlFiles.Count -eq 0) {
+        throw "No connected Android JUnit XML was produced under $resultsPath. Gradle returned success, but QA cannot be verified."
+    }
+
+    $total = 0
+    $failures = 0
+    $errors = 0
+    $skipped = 0
+    foreach ($file in $xmlFiles) {
+        try {
+            [xml]$report = Get-Content -LiteralPath $file.FullName -Raw -ErrorAction Stop
+        } catch {
+            throw "Malformed JUnit XML '$($file.FullName)': $($_.Exception.Message)"
+        }
+        if ($null -eq $report.DocumentElement) {
+            throw "JUnit XML has no document element: $($file.FullName)"
+        }
+
+        # Count testcase nodes once; summing nested testsuite attributes can
+        # double-count suites when a testsuites root contains child suites.
+        $cases = @($report.SelectNodes("//*[local-name()='testcase']"))
+        foreach ($case in $cases) {
+            $total++
+            if ($case.SelectSingleNode("./*[local-name()='failure']")) { $failures++ }
+            if ($case.SelectSingleNode("./*[local-name()='error']")) { $errors++ }
+            if ($case.SelectSingleNode("./*[local-name()='skipped']")) { $skipped++ }
+        }
+    }
+
+    $passed = $total - $failures - $errors - $skipped
+    Write-Host "SFC_ROLE_QA_TEST_SUMMARY files=$($xmlFiles.Count) total=$total passed=$passed failures=$failures errors=$errors skipped=$skipped"
+
+    # The Compose accessibility suite contains two required test methods. A
+    # lower count means test discovery or instrumentation execution was
+    # incomplete, even if Gradle happened to return exit code zero.
+    if ($total -lt 2) {
+        throw "Insufficient Android instrumentation evidence: expected at least 2 testcases, found $total."
+    }
+    if ($failures -gt 0 -or $errors -gt 0) {
+        throw "Android instrumentation QA failed: $failures failure(s), $errors error(s)."
     }
 }
 finally {
