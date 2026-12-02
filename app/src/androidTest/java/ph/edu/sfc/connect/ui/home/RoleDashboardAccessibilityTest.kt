@@ -43,62 +43,66 @@ class RoleDashboardAccessibilityTest {
         composeRule.onNodeWithText("View all").assertHasClickAction().performClick()
         composeRule.waitForIdle()
 
+        val allCatalogueTitles = setOf(
+            "My learning hub", "Teaching workspace", "Family workspace",
+            "Assignments & tasks", "Task centre", "Class attendance", "Staff attendance",
+            "Gradebook", "Excuse letters", "Excuse review", "Elections & voting",
+            "Academic information", "Admissions desk", "Election commission",
+            "Assigned election duties", "Finance office", "Faith Formation",
+            "Governance audit", "Registrar & SIS", "Network overview", "Updates & inbox"
+        )
+
         val expectations = listOf(
-            RoleExpectation(
-                "SUPER_ADMIN",
-                setOf("Finance office", "Faith Formation", "Governance audit", "Registrar & SIS", "Network overview", "Staff attendance"),
-                emptySet()
-            ),
-            RoleExpectation(
-                "CAMPUS_ADMIN",
-                setOf("Finance office", "Faith Formation", "Governance audit", "Registrar & SIS", "Staff attendance"),
-                setOf("Network overview")
-            ),
-            RoleExpectation(
-                "REGISTRAR",
-                setOf("Admissions desk", "Registrar & SIS", "Election commission", "Academic information", "Gradebook", "Staff attendance"),
-                setOf("Network overview", "Finance office", "Faith Formation")
-            ),
-            RoleExpectation(
-                "PRINCIPAL",
-                setOf("Admissions desk", "Registrar & SIS", "Governance audit", "Gradebook", "Staff attendance"),
-                setOf("Finance office", "Network overview", "Faith Formation")
-            ),
-            RoleExpectation(
-                "DEAN",
-                setOf("Admissions desk", "Registrar & SIS", "Gradebook", "Staff attendance"),
-                setOf("Governance audit", "Finance office", "Network overview")
-            ),
-            RoleExpectation(
-                "FACULTY",
-                setOf("Teaching workspace", "Task centre", "Class attendance", "Gradebook", "Excuse review", "Staff attendance"),
-                setOf("Finance office", "Faith Formation", "Registrar & SIS", "Admissions desk")
-            ),
-            RoleExpectation(
-                "STUDENT",
-                setOf("My learning hub", "Assignments & tasks", "Elections & voting"),
-                setOf("Finance office", "Faith Formation", "Registrar & SIS", "Admissions desk", "Staff attendance", "Gradebook")
-            ),
-            RoleExpectation(
-                "PARENT",
-                setOf("Family workspace", "Excuse letters", "Elections & voting"),
-                setOf("Finance office", "Faith Formation", "Registrar & SIS", "Admissions desk", "Staff attendance", "Assignments & tasks")
-            ),
-            RoleExpectation(
-                "ACCOUNTING",
-                setOf("Finance office", "Staff attendance"),
-                setOf("Faith Formation", "Registrar & SIS", "Admissions desk", "Network overview")
-            ),
-            RoleExpectation(
-                "FFC",
-                setOf("Faith Formation", "Staff attendance"),
-                setOf("Finance office", "Registrar & SIS", "Admissions desk", "Network overview")
-            ),
-            RoleExpectation(
-                "HR_OFFICER",
-                setOf("Governance audit", "Network overview", "Staff attendance"),
-                setOf("Finance office", "Faith Formation", "Registrar & SIS", "Admissions desk")
-            )
+            RoleExpectation("SUPER_ADMIN", setOf(
+                "Task centre", "Staff attendance", "Gradebook", "Excuse review",
+                "Academic information", "Admissions desk", "Election commission",
+                "Finance office", "Faith Formation", "Governance audit", "Registrar & SIS",
+                "Network overview", "Updates & inbox"
+            )),
+            RoleExpectation("CAMPUS_ADMIN", setOf(
+                "Task centre", "Staff attendance", "Gradebook", "Excuse review",
+                "Academic information", "Admissions desk", "Election commission",
+                "Finance office", "Faith Formation", "Governance audit", "Registrar & SIS",
+                "Updates & inbox"
+            )),
+            RoleExpectation("REGISTRAR", setOf(
+                "Task centre", "Staff attendance", "Gradebook", "Excuse review",
+                "Academic information", "Admissions desk", "Election commission",
+                "Registrar & SIS", "Updates & inbox"
+            )),
+            RoleExpectation("PRINCIPAL", setOf(
+                "Task centre", "Staff attendance", "Gradebook", "Excuse review",
+                "Academic information", "Admissions desk", "Assigned election duties",
+                "Governance audit", "Registrar & SIS", "Updates & inbox"
+            )),
+            RoleExpectation("DEAN", setOf(
+                "Task centre", "Staff attendance", "Gradebook", "Excuse review",
+                "Academic information", "Admissions desk", "Assigned election duties",
+                "Registrar & SIS", "Updates & inbox"
+            )),
+            RoleExpectation("FACULTY", setOf(
+                "Teaching workspace", "Task centre", "Class attendance", "Staff attendance",
+                "Gradebook", "Excuse review", "Elections & voting", "Academic information",
+                "Assigned election duties", "Updates & inbox"
+            )),
+            RoleExpectation("STUDENT", setOf(
+                "My learning hub", "Assignments & tasks", "Elections & voting",
+                "Assigned election duties", "Updates & inbox"
+            )),
+            RoleExpectation("PARENT", setOf(
+                "Family workspace", "Excuse letters", "Elections & voting",
+                "Assigned election duties", "Updates & inbox"
+            )),
+            RoleExpectation("ACCOUNTING", setOf(
+                "Staff attendance", "Finance office", "Updates & inbox"
+            )),
+            RoleExpectation("FFC", setOf(
+                "Staff attendance", "Faith Formation", "Updates & inbox"
+            )),
+            RoleExpectation("HR_OFFICER", setOf(
+                "Staff attendance", "Assigned election duties", "Governance audit",
+                "Network overview", "Updates & inbox"
+            ))
         )
 
         expectations.forEach { expectation ->
@@ -109,7 +113,7 @@ class RoleDashboardAccessibilityTest {
                 composeRule.onNodeWithTag("service-catalog").performScrollToNode(hasText(title))
                 composeRule.onNodeWithText(title).assertExists().assertHasClickAction()
             }
-            expectation.hidden.forEach { title ->
+            (allCatalogueTitles - expectation.visible).forEach { title ->
                 composeRule.onNodeWithText(title).assertDoesNotExist()
             }
         }
@@ -141,7 +145,6 @@ class RoleDashboardAccessibilityTest {
 
     private data class RoleExpectation(
         val role: String,
-        val visible: Set<String>,
-        val hidden: Set<String>
+        val visible: Set<String>
     )
 }
