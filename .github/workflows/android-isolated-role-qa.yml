@@ -54,3 +54,15 @@ jobs:
         shell: cmd
         timeout-minutes: 60
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\run-android-role-qa.ps1"
+
+      - name: Preserve instrumentation reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-role-qa-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            app/build/outputs/androidTest-results/connected/qa/debug/**
+            app/build/reports/androidTests/connected/qa/debug/**
+            app/build/outputs/logs/**
