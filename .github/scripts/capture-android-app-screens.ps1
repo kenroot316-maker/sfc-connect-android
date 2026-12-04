@@ -112,7 +112,7 @@ try {
             $bitmap.Dispose()
         }
 
-        Write-Host "Captured $Name (\${sourceWidth}x\${sourceHeight} source pixels; $([Math]::Round($bytes.Length / 1KB, 1)) KiB JPEG)."
+        Write-Host "Captured $Name (${sourceWidth}x${sourceHeight} source pixels; $([Math]::Round($bytes.Length / 1KB, 1)) KiB JPEG)."
         Write-Host "Screenshot file: $jpg"
     }
 
