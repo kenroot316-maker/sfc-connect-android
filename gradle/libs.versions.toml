@@ -9,6 +9,7 @@ viewModel = "2.9.4"
 navigationCompose = "2.9.8" # Keep AGP 8.13.2 / compileSdk 36 compatibility; 2.10.x requires newer Android tooling.
 retrofit = "3.0.0"
 okhttp = "4.12.0"
+coroutinesTest = "1.10.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

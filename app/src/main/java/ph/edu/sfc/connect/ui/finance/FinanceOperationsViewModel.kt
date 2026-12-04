@@ -37,38 +37,68 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
     private val _state = MutableStateFlow(FinanceOperationsUiState())
     val state: StateFlow<FinanceOperationsUiState> = _state.asStateFlow()
 
+    // Only the newest lookup for a screen selection may publish its result.
+    // This prevents slow responses for a previous student/filter from replacing
+    // data for the selection that is currently visible.
+    private var studentsRequestGeneration = 0L
+    private var sectionsRequestGeneration = 0L
+    private var statementRequestGeneration = 0L
+    private var assessmentsRequestGeneration = 0L
+    private var paymentsRequestGeneration = 0L
+
     fun refresh() {
         val source = repository
         if (source == null) {
             _state.value = _state.value.copy(loading = false, error = "Finance service is not available in this session.")
             return
         }
+        val studentsRequest = ++studentsRequestGeneration
+        val paymentsRequest = ++paymentsRequestGeneration
+        val sectionsRequest = ++sectionsRequestGeneration
+        val requestedPaymentStatus = _state.value.paymentStatus
+        _state.value = _state.value.copy(
+            loading = true,
+            loadingStudents = true,
+            loadingSections = true,
+            error = null
+        )
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, loadingStudents = true, error = null)
             val students = source.loadFinanceStudents()
             val fees = source.loadFeeItems()
-            val payments = source.loadPayments(_state.value.paymentStatus)
+            val payments = source.loadPayments(requestedPaymentStatus)
             val years = source.loadAcademicYears()
             val catalog = years.getOrNull()
             val chosenYearId = catalog?.activeYearId?.takeIf(String::isNotBlank) ?: catalog?.years?.firstOrNull()?.id
             val sections = if (!chosenYearId.isNullOrBlank()) source.loadFinanceSections(chosenYearId) else Result.success(emptyList())
-            val errors = listOf(students.exceptionOrNull(), fees.exceptionOrNull(), payments.exceptionOrNull(), years.exceptionOrNull(), sections.exceptionOrNull()).filterNotNull()
-            _state.value = _state.value.copy(
+
+            val studentsStillCurrent = studentsRequest == studentsRequestGeneration
+            val paymentsStillCurrent = paymentsRequest == paymentsRequestGeneration
+            val sectionsStillCurrent = sectionsRequest == sectionsRequestGeneration
+            val current = _state.value
+            val errors = listOf(
+                if (studentsStillCurrent) students.exceptionOrNull() else null,
+                fees.exceptionOrNull(),
+                if (paymentsStillCurrent) payments.exceptionOrNull() else null,
+                years.exceptionOrNull(),
+                if (sectionsStillCurrent) sections.exceptionOrNull() else null
+            ).filterNotNull()
+            _state.value = current.copy(
                 loading = false,
-                loadingStudents = false,
-                loadingSections = false,
-                students = students.getOrElse { _state.value.students },
-                fees = fees.getOrElse { _state.value.fees },
-                payments = payments.getOrElse { _state.value.payments },
-                academicYears = catalog?.years ?: _state.value.academicYears,
-                activeAcademicYearId = chosenYearId ?: _state.value.activeAcademicYearId,
-                sections = sections.getOrElse { _state.value.sections },
+                loadingStudents = if (studentsStillCurrent) false else current.loadingStudents,
+                loadingSections = if (sectionsStillCurrent) false else current.loadingSections,
+                students = if (studentsStillCurrent) students.getOrElse { current.students } else current.students,
+                fees = fees.getOrElse { current.fees },
+                payments = if (paymentsStillCurrent) payments.getOrElse { current.payments } else current.payments,
+                academicYears = catalog?.years ?: current.academicYears,
+                activeAcademicYearId = chosenYearId ?: current.activeAcademicYearId,
+                sections = if (sectionsStillCurrent) sections.getOrElse { current.sections } else current.sections,
                 error = errors.firstOrNull()?.message
             )
         }
     }
 
     fun loadFinanceSections(academicYearId: String) {
+        val request = ++sectionsRequestGeneration
         val source = repository ?: return
         if (academicYearId.isBlank()) {
             _state.value = _state.value.copy(sections = emptyList(), loadingSections = false)
@@ -77,7 +107,12 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
         viewModelScope.launch {
             _state.value = _state.value.copy(loadingSections = true, error = null)
             val result = source.loadFinanceSections(academicYearId)
-            _state.value = _state.value.copy(loadingSections = false, sections = result.getOrElse { emptyList() }, error = result.exceptionOrNull()?.message)
+            if (request != sectionsRequestGeneration) return@launch
+            _state.value = _state.value.copy(
+                loadingSections = false,
+                sections = result.getOrElse { emptyList() },
+                error = result.exceptionOrNull()?.message
+            )
         }
     }
 
@@ -163,11 +198,13 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
     }
 
     fun searchStudents(query: String) {
+        val request = ++studentsRequestGeneration
         val source = repository ?: return
         val term = query.trim().take(100).takeIf(String::isNotEmpty)
         viewModelScope.launch {
             _state.value = _state.value.copy(loadingStudents = true, error = null)
             val result = source.loadFinanceStudents(term)
+            if (request != studentsRequestGeneration) return@launch
             _state.value = _state.value.copy(
                 loadingStudents = false,
                 students = result.getOrElse { emptyList() },
@@ -177,6 +214,7 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
     }
 
     fun loadStudentStatement(studentId: String) {
+        val request = ++statementRequestGeneration
         val source = repository
         if (source == null) {
             _state.value = _state.value.copy(loadingStatement = false, statement = null, error = "Finance service is not available in this session.")
@@ -189,6 +227,7 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
         viewModelScope.launch {
             _state.value = _state.value.copy(loadingStatement = true, statement = null, error = null)
             val result = source.loadStatement(studentId)
+            if (request != statementRequestGeneration) return@launch
             _state.value = _state.value.copy(
                 loadingStatement = false,
                 statement = result.getOrNull(),
@@ -198,10 +237,12 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
     }
 
     fun clearStudentStatement() {
+        statementRequestGeneration++
         _state.value = _state.value.copy(loadingStatement = false, statement = null, error = null)
     }
 
     fun loadAssessments(studentId: String) {
+        val request = ++assessmentsRequestGeneration
         val source = repository ?: run {
             _state.value = _state.value.copy(
                 assessments = emptyList(), assessmentsStudentId = null, loadingAssessments = false,
@@ -218,6 +259,7 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
                 assessments = emptyList(), assessmentsStudentId = null, loadingAssessments = true, error = null
             )
             val result = source.loadAssessments(studentId)
+            if (request != assessmentsRequestGeneration) return@launch
             _state.value = _state.value.copy(
                 loadingAssessments = false,
                 assessments = result.getOrElse { emptyList() },
@@ -261,11 +303,10 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
             return null
         }
         val receipt = result.getOrThrow()
-        val refreshed = source.loadPayments(_state.value.paymentStatus)
+        val refreshError = refreshPaymentsAfterMutation(source)
         _state.value = _state.value.copy(
             saving = false,
-            payments = refreshed.getOrElse { _state.value.payments },
-            error = refreshed.exceptionOrNull()?.message,
+            error = refreshError,
             message = "Payment recorded and official receipt ${receipt.orNumber} issued."
         )
         return receipt
@@ -295,22 +336,37 @@ class FinanceOperationsViewModel(private val repository: FinanceRepository?) : V
             _state.value = _state.value.copy(saving = false, error = result.exceptionOrNull()?.message ?: "The payment action was not completed.")
             return false
         }
-        val refreshed = source.loadPayments(_state.value.paymentStatus)
+        val refreshError = refreshPaymentsAfterMutation(source)
         _state.value = _state.value.copy(
             saving = false,
-            payments = refreshed.getOrElse { _state.value.payments },
-            error = refreshed.exceptionOrNull()?.message,
+            error = refreshError,
             message = "Payment record updated."
         )
         return true
     }
 
+    private suspend fun refreshPaymentsAfterMutation(source: FinanceRepository): String? {
+        val request = ++paymentsRequestGeneration
+        val status = _state.value.paymentStatus
+        val result = source.loadPayments(status)
+        if (request != paymentsRequestGeneration) return null
+        _state.value = _state.value.copy(payments = result.getOrElse { _state.value.payments })
+        return result.exceptionOrNull()?.message
+    }
+
     private fun reloadPayments() {
         val source = repository ?: return
+        val request = ++paymentsRequestGeneration
+        val status = _state.value.paymentStatus
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            val result = source.loadPayments(_state.value.paymentStatus)
-            _state.value = _state.value.copy(loading = false, payments = result.getOrElse { _state.value.payments }, error = result.exceptionOrNull()?.message)
+            val result = source.loadPayments(status)
+            if (request != paymentsRequestGeneration) return@launch
+            _state.value = _state.value.copy(
+                loading = false,
+                payments = result.getOrElse { _state.value.payments },
+                error = result.exceptionOrNull()?.message
+            )
         }
     }
 

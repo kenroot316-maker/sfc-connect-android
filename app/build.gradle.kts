@@ -78,5 +78,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.kotlinx.coroutines.test)
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
