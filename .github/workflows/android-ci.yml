@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: read
     runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -102,7 +102,7 @@ jobs:
         id: upload_qa
         if: success()
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 30
         uses: actions/upload-artifact@v4
         with:
           name: sfc-connect-qa-debug
@@ -115,7 +115,7 @@ jobs:
         id: retry_upload_qa
         if: steps.upload_qa.outcome == 'failure'
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 30
         uses: actions/upload-artifact@v4
         with:
           name: sfc-connect-qa-debug
@@ -138,7 +138,7 @@ jobs:
         id: upload_live
         if: success()
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 30
         uses: actions/upload-artifact@v4
         with:
           name: sfc-connect-live-debug
@@ -151,7 +151,7 @@ jobs:
         id: retry_upload_live
         if: steps.upload_live.outcome == 'failure'
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 30
         uses: actions/upload-artifact@v4
         with:
           name: sfc-connect-live-debug
