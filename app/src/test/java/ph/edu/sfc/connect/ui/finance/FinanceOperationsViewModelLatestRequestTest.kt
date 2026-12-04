@@ -98,6 +98,7 @@ class FinanceOperationsViewModelLatestRequestTest {
 private class DeferredFinanceRepository : FinanceRepository {
     val assessmentRequests = mutableMapOf<String, CompletableDeferred<Result<List<FinanceAssessmentOption>>>>()
     val statementRequests = mutableMapOf<String, CompletableDeferred<Result<StudentFinanceStatement>>>()
+    val collectionRequests = mutableMapOf<String, CompletableDeferred<Result<FinanceCollectionsReport>>>()
 
     override suspend fun loadStatement(studentId: String): Result<StudentFinanceStatement> =
         statementRequests.getOrPut(studentId) { CompletableDeferred() }.await()
@@ -108,7 +109,8 @@ private class DeferredFinanceRepository : FinanceRepository {
     private fun <T> unsupported(): Result<T> = Result.failure(UnsupportedOperationException("Not used by this test."))
 
     override suspend fun loadOverview(day: String?): Result<FinanceOverview> = unsupported()
-    override suspend fun loadCollections(day: String?, orFrom: String?, orTo: String?): Result<FinanceCollectionsReport> = unsupported()
+    override suspend fun loadCollections(day: String?, orFrom: String?, orTo: String?): Result<FinanceCollectionsReport> =
+        collectionRequests.getOrPut(day ?: "default") { CompletableDeferred() }.await()
     override suspend fun loadAging(): Result<FinanceAgingReport> = unsupported()
     override suspend fun loadFinanceStudents(query: String?): Result<List<FinanceStudentOption>> = unsupported()
     override suspend fun loadFeeItems(activeOnly: Boolean?): Result<List<FinanceFeeItem>> = unsupported()
@@ -123,4 +125,48 @@ private class DeferredFinanceRepository : FinanceRepository {
     override suspend fun confirmPayment(paymentId: String): Result<Unit> = unsupported()
     override suspend fun refundPayment(paymentId: String, note: String): Result<Unit> = unsupported()
     override suspend fun voidPayment(paymentId: String, reason: String): Result<Unit> = unsupported()
+}
+
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FinanceReportsViewModelLatestRequestTest {
+    private val repository = DeferredFinanceRepository()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun lateCollectionsResponseForPreviousFiltersCannotReplaceCurrentResults() = runBlocking {
+        val viewModel = FinanceViewModel(repository)
+
+        viewModel.updateCollectionDay("2026-12-01")
+        viewModel.applyCollectionFilters()
+        viewModel.updateCollectionDay("2026-12-02")
+        viewModel.applyCollectionFilters()
+
+        repository.collectionRequests.getValue("2026-12-02").complete(
+            Result.success(collections("2026-12-02"))
+        )
+        repository.collectionRequests.getValue("2026-12-01").complete(
+            Result.success(collections("2026-12-01"))
+        )
+
+        assertEquals("2026-12-02", viewModel.state.value.collections?.date)
+        assertEquals(false, viewModel.state.value.loading)
+    }
+
+    private fun collections(day: String) = FinanceCollectionsReport(
+        date = day,
+        rows = emptyList(),
+        totalAmount = 0.0,
+        paymentCount = 0,
+        byMethod = emptyMap()
+    )
 }

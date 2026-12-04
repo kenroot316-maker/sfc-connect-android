@@ -30,10 +30,15 @@ class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel()
     private val _state = MutableStateFlow(FinanceUiState())
     val state: StateFlow<FinanceUiState> = _state.asStateFlow()
 
+    // A single generation covers tab switches and filter changes. Only the
+    // latest visible request may publish records or loading/error state.
+    private var requestGeneration = 0L
+
     fun selectSection(section: FinanceSection) {
-        _state.value = _state.value.copy(section = section, error = null)
+        requestGeneration++
+        _state.value = _state.value.copy(section = section, loading = false, error = null)
         when (section) {
-            FinanceSection.OVERVIEW -> if (_state.value.overview == null) refresh()
+            FinanceSection.OVERVIEW -> if (_state.value.overview == null) loadOverview()
             FinanceSection.COLLECTIONS -> if (_state.value.collections == null) loadCollections()
             FinanceSection.AGING -> if (_state.value.aging == null) loadAging()
         }
@@ -76,54 +81,78 @@ class FinanceViewModel(private val repository: FinanceRepository?) : ViewModel()
         val current = _state.value
         val day = current.collectionDay.trim()
         if (day.isNotEmpty() && runCatching { LocalDate.parse(day) }.isFailure) {
-            _state.value = current.copy(error = "Enter a valid collection date in YYYY-MM-DD format.")
+            requestGeneration++
+            _state.value = current.copy(
+                loading = false,
+                error = "Enter a valid collection date in YYYY-MM-DD format."
+            )
             return
         }
         _state.value = current.copy(collections = null, error = null)
         loadCollections()
     }
 
-    private fun loadOverview() = execute { repository ->
-        repository.loadOverview().map { data ->
-            _state.value = _state.value.copy(overview = data)
-        }
-    }
-
-    private fun loadCollections() {
-        val filters = _state.value
-        execute { repository ->
-            repository.loadCollections(
-                day = filters.collectionDay.trim().takeIf(String::isNotEmpty),
-                orFrom = filters.orFrom.trim().takeIf(String::isNotEmpty),
-                orTo = filters.orTo.trim().takeIf(String::isNotEmpty)
-            ).map { data ->
-                _state.value = _state.value.copy(collections = data)
+    private fun loadOverview() {
+        val request = ++requestGeneration
+        execute(request) { source ->
+            source.loadOverview().map { data ->
+                if (request == requestGeneration) {
+                    _state.value = _state.value.copy(overview = data)
+                }
             }
         }
     }
 
-    private fun loadAging() = execute { repository ->
-        repository.loadAging().map { data ->
-            _state.value = _state.value.copy(aging = data)
+    private fun loadCollections() {
+        val request = ++requestGeneration
+        val filters = _state.value
+        execute(request) { source ->
+            source.loadCollections(
+                day = filters.collectionDay.trim().takeIf(String::isNotEmpty),
+                orFrom = filters.orFrom.trim().takeIf(String::isNotEmpty),
+                orTo = filters.orTo.trim().takeIf(String::isNotEmpty)
+            ).map { data ->
+                if (request == requestGeneration) {
+                    _state.value = _state.value.copy(collections = data)
+                }
+            }
         }
     }
 
-    private fun execute(request: suspend (FinanceRepository) -> Result<Unit>) {
+    private fun loadAging() {
+        val request = ++requestGeneration
+        execute(request) { source ->
+            source.loadAging().map { data ->
+                if (request == requestGeneration) {
+                    _state.value = _state.value.copy(aging = data)
+                }
+            }
+        }
+    }
+
+    private fun execute(
+        requestId: Long,
+        request: suspend (FinanceRepository) -> Result<Unit>
+    ) {
         val source = repository
         if (source == null) {
-            _state.value = _state.value.copy(
-                loading = false,
-                error = "Finance service is not available in this session."
-            )
+            if (requestId == requestGeneration) {
+                _state.value = _state.value.copy(
+                    loading = false,
+                    error = "Finance service is not available in this session."
+                )
+            }
             return
         }
         viewModelScope.launch {
+            if (requestId != requestGeneration) return@launch
             _state.value = _state.value.copy(loading = true, error = null)
             val result = try {
                 request(source)
             } catch (e: Exception) {
                 Result.failure(e)
             }
+            if (requestId != requestGeneration) return@launch
             _state.value = _state.value.copy(
                 loading = false,
                 error = result.exceptionOrNull()?.message
