@@ -66,8 +66,18 @@ try {
             if (Test-Path $emulatorErr) { Get-Content $emulatorErr -Tail 80 | ForEach-Object { Write-Host $_ } }
             throw "Android emulator exited before boot completed (exit $($emulatorProcess.ExitCode))."
         }
-        $bootValue = (& $adb -s "emulator-5554" shell getprop sys.boot_completed 2>$null | Out-String).Trim()
-        if ($bootValue -eq "1") { $booted = $true; break }
+
+        # Do not call adb shell until the emulator transport is online. Querying
+        # emulator-5554 while it is still starting raises a native-command error
+        # under ErrorActionPreference=Stop and aborts the boot wait prematurely.
+        $deviceList = (& $adb devices 2>&1 | Out-String)
+        if ($deviceList -match "(?m)^emulator-5554\s+device$") {
+            $bootValue = (& $adb -s "emulator-5554" shell getprop sys.boot_completed 2>&1 | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and $bootValue -eq "1") {
+                $booted = $true
+                break
+            }
+        }
         Start-Sleep -Seconds 5
     }
     if (-not $booted) {
