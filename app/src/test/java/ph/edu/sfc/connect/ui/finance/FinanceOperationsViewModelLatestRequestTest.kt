@@ -46,7 +46,7 @@ class FinanceOperationsViewModelLatestRequestTest {
     }
 
     @Test
-    fun lateStatementResponseForPreviousStudentCannotReplaceCurrentSelection() = runTest {
+    fun lateStatementResponseForPreviousStudentCannotReplaceCurrentSelection() = runBlocking {
         val viewModel = FinanceOperationsViewModel(repository)
 
         viewModel.loadStudentStatement("student-old")
@@ -60,7 +60,7 @@ class FinanceOperationsViewModelLatestRequestTest {
     }
 
     @Test
-    fun closingStatementInvalidatesAnOutstandingRequest() = runTest {
+    fun closingStatementInvalidatesAnOutstandingRequest() = runBlocking {
         val viewModel = FinanceOperationsViewModel(repository)
 
         viewModel.loadStudentStatement("student-old")
