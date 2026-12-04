@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,10 +25,12 @@ private val FinanceMuted = Color(0xFF806E62)
 private val FinanceGold = Color(0xFFB68D4E)
 
 @Composable
-fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
+fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit, onManage: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
     val money = remember { NumberFormat.getCurrencyInstance(Locale("en", "PH")) }
+    val context = LocalContext.current
+    var exportError by remember { mutableStateOf<String?>(null) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -45,6 +48,9 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 }
             }
             Text("Live, read-only campus finance information.", color = FinanceMuted, fontSize = 12.sp)
+            TextButton(onClick = onManage) {
+                Text("Manage fee items and official receipts", color = FinanceBrown, fontWeight = FontWeight.SemiBold)
+            }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -90,6 +96,11 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 }
             }
         } }
+        exportError?.let { message -> item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2E8))) {
+                Text(message, modifier = Modifier.padding(12.dp), color = FinanceBrown, fontSize = 11.sp)
+            }
+        } }
         when (state.section) {
             FinanceSection.OVERVIEW -> state.overview?.let { data ->
                 item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -119,6 +130,19 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                     )
                 }
                 state.collections?.let { report ->
+                    item {
+                        OutlinedButton(
+                            enabled = !state.loading,
+                            onClick = {
+                                runCatching {
+                                    val file = createFinanceCollectionsCsv(context, report)
+                                    shareFinanceCsv(context, file, "Collections report ${report.date}")
+                                    exportError = null
+                                }.onFailure { exportError = it.message ?: "The collections CSV could not be exported." }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Export collections CSV") }
+                    }
                     item { FinanceMetric("Total collected", money.format(report.totalAmount), "${report.paymentCount} confirmed receipts · ${report.date}") }
                     if (report.rows.isEmpty()) item { FinanceEmpty("No confirmed collections match these filters.") }
                     items(report.rows) { row ->
@@ -132,6 +156,19 @@ fun FinanceScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 }
             }
             FinanceSection.AGING -> state.aging?.let { report ->
+                item {
+                    OutlinedButton(
+                        enabled = !state.loading,
+                        onClick = {
+                            runCatching {
+                                val file = createFinanceAgingCsv(context, report)
+                                shareFinanceCsv(context, file, "Receivables aging ${report.asOf}")
+                                exportError = null
+                            }.onFailure { exportError = it.message ?: "The receivables CSV could not be exported." }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Export receivables CSV") }
+                }
                 item { FinanceMetric("Outstanding receivables", money.format(report.receivables), "As of ${report.asOf} · ${report.rows.size} unpaid assessments") }
                 if (report.bucketTotals.isNotEmpty()) {
                     item { Text("AGING BUCKETS", color = FinanceMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }

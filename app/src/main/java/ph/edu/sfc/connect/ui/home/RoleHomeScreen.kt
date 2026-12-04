@@ -1,5 +1,6 @@
 package ph.edu.sfc.connect.ui.home
 
+import ph.edu.sfc.connect.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +104,8 @@ import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
 import ph.edu.sfc.connect.ui.finance.FinanceScreen
 import ph.edu.sfc.connect.ui.finance.FinanceViewModel
+import ph.edu.sfc.connect.ui.finance.FinanceOperationsScreen
+import ph.edu.sfc.connect.ui.finance.FinanceOperationsViewModel
 import ph.edu.sfc.connect.ui.faith.FaithFormationScreen
 import ph.edu.sfc.connect.ui.faith.FaithFormationViewModel
 import ph.edu.sfc.connect.ui.audit.AuditScreen
@@ -136,6 +139,7 @@ private object AppDestination {
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
     const val Finance = "finance"
+    const val FinanceOperations = "finance-operations"
     const val FaithFormation = "faith-formation"
     const val Audit = "audit"
     const val Network = "network"
@@ -219,10 +223,10 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")) {
             add(ServiceItem("Election commission", "Campus election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
-        } else {
+        } else if (canReadAssignedElectionDuties(user.role)) {
             // The API returns only elections this account is appointed to manage.
-            // This also gives non-manager election officers a way into their
-            // assigned election without granting campus-wide management rights.
+            // Explicit client-side visibility prevents unrelated office roles
+            // from seeing this entry; the API remains the authorization boundary.
             add(ServiceItem("Assigned election duties", "Manage elections where the commission appointed your account", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
         if (user.role in setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
@@ -355,6 +359,9 @@ fun RoleHomeScreen(
     val financeViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FinanceViewModel(repository = repositories?.finance)
     }
+    val financeOperationsViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        FinanceOperationsViewModel(repository = repositories?.finance)
+    }
     val faithFormationViewModel = remember(user.userId, user.role, user.isOfflineSession) {
         FaithFormationViewModel(repository = repositories?.faith)
     }
@@ -451,13 +458,19 @@ fun RoleHomeScreen(
                 )
             }
             composable(AppDestination.Student) {
-                StudentWorkspaceScreen(studentViewModel) { navController.popBackStack() }
+                StudentWorkspaceScreen(
+                    studentViewModel,
+                    demoPaymentEnabled = BuildConfig.FLAVOR == "qa" && !user.isOfflineSession
+                ) { navController.popBackStack() }
             }
             composable(AppDestination.Faculty) {
                 FacultyWorkspaceScreen(facultyViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Parent) {
-                ParentWorkspaceScreen(parentViewModel) { navController.popBackStack() }
+                ParentWorkspaceScreen(
+                    parentViewModel,
+                    demoPaymentEnabled = BuildConfig.FLAVOR == "qa" && !user.isOfflineSession
+                ) { navController.popBackStack() }
             }
             composable(AppDestination.Academics) {
                 AcademicScreen(academicViewModel) { navController.popBackStack() }
@@ -497,7 +510,14 @@ fun RoleHomeScreen(
                 )
             }
             composable(AppDestination.Finance) {
-                FinanceScreen(financeViewModel) { navController.popBackStack() }
+                FinanceScreen(
+                    viewModel = financeViewModel,
+                    onBack = { navController.popBackStack() },
+                    onManage = { navController.navigate(AppDestination.FinanceOperations) }
+                )
+            }
+            composable(AppDestination.FinanceOperations) {
+                FinanceOperationsScreen(financeOperationsViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.FaithFormation) {
                 FaithFormationScreen(faithFormationViewModel) { navController.popBackStack() }

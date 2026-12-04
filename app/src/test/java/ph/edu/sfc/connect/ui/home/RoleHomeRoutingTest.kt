@@ -27,6 +27,25 @@ class RoleHomeRoutingTest {
         }
     }
 
+
+    @Test
+    fun assignedElectionDutiesAreLimitedToTheExplicitAppointedRoleAllowlist() {
+        val allowed = setOf("PRINCIPAL", "DEAN", "FACULTY", "STUDENT", "PARENT", "HR_OFFICER")
+        val canonicalRoles = listOf(
+            "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN",
+            "FACULTY", "STUDENT", "PARENT", "ACCOUNTING", "FFC", "HR_OFFICER"
+        )
+        canonicalRoles.forEach { role ->
+            assertEquals("$role assigned-election visibility", role in allowed, canReadAssignedElectionDuties(role))
+        }
+    }
+
+    @Test
+    fun unknownAndNonCanonicalRolesCannotSeeAssignedElectionDuties() {
+        assertEquals(false, canReadAssignedElectionDuties("UNKNOWN_ROLE"))
+        assertEquals(false, canReadAssignedElectionDuties(" student "))
+    }
+
     @Test
     fun unknownRoleRemainsUnassigned() {
         val user = AuthenticatedUser(

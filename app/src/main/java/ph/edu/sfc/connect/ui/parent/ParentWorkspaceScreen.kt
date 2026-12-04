@@ -19,12 +19,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ph.edu.sfc.connect.domain.model.ParentChildSummary
+import ph.edu.sfc.connect.domain.model.FinancePortalPaymentTarget
+import ph.edu.sfc.connect.domain.model.financePortalPaymentTargets
+import ph.edu.sfc.connect.ui.finance.PortalDemoPaymentDialog
 import java.text.DateFormat
 import java.util.Date
 
@@ -34,13 +40,23 @@ private val ParentIvory = Color(0xFFF8F5EF)
 private val ParentGold = Color(0xFFB68D4E)
 
 @Composable
-fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Unit) {
+fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, demoPaymentEnabled: Boolean = false, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
+    var selectedDemoPaymentTarget by remember { mutableStateOf<FinancePortalPaymentTarget?>(null) }
     LaunchedEffect(Unit) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = ParentIvory) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            OutlinedButton(onClick = { if (state.selectedChild != null) viewModel.backToChildren() else onBack() }) {
+            OutlinedButton(
+                enabled = state.portalPayment?.status != "PENDING",
+                onClick = {
+                    if (state.selectedChild != null) {
+                        selectedDemoPaymentTarget = null
+                        viewModel.clearPortalDemoPayment()
+                        viewModel.backToChildren()
+                    } else onBack()
+                }
+            ) {
                 Text("Back", color = ParentBrown)
             }
             Text("FAMILY CONNECTION", color = ParentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -104,6 +120,25 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                         Text("Credit / advance: ${money(statement.creditAdvance)}", color = ParentMuted, fontSize = 12.sp)
                     }
                     Text("ASSESSMENT LINE ITEMS", color = ParentMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    if (demoPaymentEnabled) {
+                        financePortalPaymentTargets(statement.items).forEach { target ->
+                            Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(target.label, color = ParentBrown, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Outstanding " + money(target.balance), color = ParentMuted, fontSize = 11.sp)
+                                    }
+                                    androidx.compose.material3.Button(
+                                        enabled = !state.isCached && !state.isPortalPaymentBusy,
+                                        onClick = {
+                                            viewModel.clearPortalDemoPayment()
+                                            selectedDemoPaymentTarget = target
+                                        }
+                                    ) { Text("Pay (demo)", color = Color.White) }
+                                }
+                            }
+                        }
+                    }
                     if (statement.items.isEmpty()) Text("No assessment line items are currently listed.", color = ParentMuted, fontSize = 12.sp)
                     statement.items.forEach { item ->
                         Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
@@ -141,8 +176,11 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
                             }
                         }
                     }
-                    Text("Detailed statement is read-only. Payments, refunds and adjustments must use the authorized school finance process.",
-                        color = ParentMuted, fontSize = 11.sp)
+                    Text(
+                        if (demoPaymentEnabled) "QA demo payment simulation only. No real GCash or Maya transaction is processed."
+                        else "Detailed statement is read-only. Payments, refunds and adjustments must use the authorized school finance process.",
+                        color = ParentMuted, fontSize = 11.sp
+                    )
                 } else {
                     SectionTitle("School finance")
                     Text("Assessed: ${money(detail.finance.assessmentTotal)}   Paid: ${money(detail.finance.paid)}",
@@ -184,6 +222,22 @@ fun ParentWorkspaceScreen(viewModel: ParentWorkspaceViewModel, onBack: () -> Uni
             Spacer(Modifier.height(12.dp))
         }
     }
+    PortalDemoPaymentDialog(
+        target = selectedDemoPaymentTarget,
+        payment = state.portalPayment,
+        busy = state.isPortalPaymentBusy,
+        error = state.portalPaymentError,
+        onDismiss = {
+            if (state.portalPayment?.status != "PENDING") {
+                selectedDemoPaymentTarget = null
+                viewModel.clearPortalDemoPayment()
+            }
+        },
+        onStartPayment = { amount, selectedMethod ->
+            selectedDemoPaymentTarget?.let { viewModel.startPortalDemoPayment(it.assessmentId, amount, selectedMethod) }
+        },
+        onConfirmPayment = viewModel::confirmPortalDemoPayment
+    )
 }
 
 @Composable
