@@ -1,9 +1,9 @@
 name: Capture Android app screens
 
 on:
-  push:
-    branches:
-      - feat/android-finance-office-workflows
+  # Visual capture is intentionally manual: avoid occupying the single laptop
+  # runner with a duplicate APK build on every feature-branch push.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,6 +48,15 @@ jobs:
       - name: Boot emulator and capture entry screens
         shell: cmd
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\capture-android-app-screens.ps1"
+
+      - name: Upload app entry screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfc-connect-app-entry-screens
+          path: ${{ runner.temp }}/sfc-connect-screens/*.jpg
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Stop Gradle daemons
         if: always()

@@ -94,25 +94,26 @@ try {
 
         $bitmap = [System.Drawing.Bitmap]::FromFile($png)
         try {
+            $sourceWidth = $bitmap.Width
+            $sourceHeight = $bitmap.Height
             $encoder = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" } | Select-Object -First 1
+            if ($null -eq $encoder) { throw "JPEG encoder is unavailable." }
             $encoderParams = New-Object System.Drawing.Imaging.EncoderParameters(1)
-            $encoderParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]72)
-            $bitmap.Save($jpg, $encoder, $encoderParams)
+            try {
+                $encoderParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]72)
+                $bitmap.Save($jpg, $encoder, $encoderParams)
+            }
+            finally {
+                $encoderParams.Dispose()
+            }
             $bytes = [System.IO.File]::ReadAllBytes($jpg)
-            $base64 = [Convert]::ToBase64String($bytes)
         }
         finally {
             $bitmap.Dispose()
         }
 
-        Write-Host "SFC_SCREENSHOT_BEGIN=$Name"
-        $chunkSize = 6000
-        for ($offset = 0; $offset -lt $base64.Length; $offset += $chunkSize) {
-            $length = [Math]::Min($chunkSize, $base64.Length - $offset)
-            Write-Host ("SFC_SCREENSHOT_CHUNK=" + [string]([int]($offset / $chunkSize)) + "|" + $base64.Substring($offset, $length))
-        }
-        Write-Host "SFC_SCREENSHOT_END=$Name"
-        Write-Host "Captured $Name ($($bitmap.Width)x$($bitmap.Height) source pixels; $([Math]::Round($bytes.Length / 1KB, 1)) KiB JPEG)."
+        Write-Host "Captured $Name (\${sourceWidth}x\${sourceHeight} source pixels; $([Math]::Round($bytes.Length / 1KB, 1)) KiB JPEG)."
+        Write-Host "Screenshot file: $jpg"
     }
 
     # The app opens to its real Welcome screen when the clean QA emulator has no session.
