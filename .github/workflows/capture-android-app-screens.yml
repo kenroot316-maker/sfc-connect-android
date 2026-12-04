@@ -15,7 +15,7 @@ concurrency:
 jobs:
   capture:
     name: Capture QA app entry screens on local emulator
-    runs-on: [self-hosted, Windows, X64, sfc-android]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 45
     steps:
       - name: Check out source
