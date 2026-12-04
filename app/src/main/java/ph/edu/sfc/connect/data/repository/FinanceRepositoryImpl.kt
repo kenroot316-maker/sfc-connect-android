@@ -191,7 +191,7 @@ class FinanceRepositoryImpl(
     private fun FinanceFeeItemDto.toDomain() = FinanceFeeItem(id, name, amount, category, gradeLevel, active)
 
     private suspend fun <T> financeRequest(financeOnly: Boolean, block: suspend (String, String) -> Result<T>): Result<T> {
-        val allowed = if (financeOnly) canUseFinanceOfficeRole(role) else role.trim().uppercase() in FINANCE_ROLES + setOf("STUDENT", "PARENT")
+        val allowed = if (financeOnly) canUseFinanceOfficeRole(role) else role.trim().uppercase() in RoleAccessPolicy.financeOfficeRoles + setOf("STUDENT", "PARENT")
         if (!allowed) return Result.failure(FinanceFailure.Forbidden)
         val campus = campusId?.takeIf(String::isNotBlank) ?: return Result.failure(FinanceFailure.CampusContextRequired)
         val token = try { tokenStore.read() } catch (_: Exception) { null } ?: return Result.failure(FinanceFailure.SessionUnavailable)
@@ -216,8 +216,8 @@ class FinanceRepositoryImpl(
     }
 }
 
-internal fun canUseFinanceOfficeRole(role: String): Boolean = role.trim().uppercase() in FINANCE_ROLES
-private val FINANCE_ROLES = setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")
+internal fun canUseFinanceOfficeRole(role: String): Boolean =
+    RoleAccessPolicy.canUseFinanceOffice(role)
 
 sealed class FinanceFailure(message: String) : Exception(message) {
     data object CampusContextRequired : FinanceFailure("A campus account is required to view finance information.")

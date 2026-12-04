@@ -12,25 +12,23 @@ class ExcusesRepositoryImpl(
     private val campusId: String?,
     private val role: String
 ) : ExcusesRepository {
-    private val reviewerRoles = setOf("FACULTY", "REGISTRAR", "PRINCIPAL", "DEAN", "CAMPUS_ADMIN", "SUPER_ADMIN")
-
     override suspend fun loadMyLetters(): Result<ExcuseListDto> {
-        if (role != "PARENT") return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canUseParentPortal(role)) return Result.failure(ExcusesFailure.Forbidden)
         return request { token, campus -> api.mine(token, campus).checked() }
     }
 
     override suspend fun loadReviewQueue(): Result<ExcuseListDto> {
-        if (role !in reviewerRoles) return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canReviewExcuses(role)) return Result.failure(ExcusesFailure.Forbidden)
         return request { token, campus -> api.list(token, campus, status = "PENDING").checked() }
     }
 
     override suspend fun loadSummary(): Result<ExcuseSummaryDto> {
-        if (role != "PARENT" && role !in reviewerRoles) return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canReadExcuseSummary(role)) return Result.failure(ExcusesFailure.Forbidden)
         return request { token, campus -> api.summary(token, campus).checked() }
     }
 
     override suspend fun submit(studentId: String, date: String, reason: String): Result<ExcuseLetterDto> {
-        if (role != "PARENT" && role != "SUPER_ADMIN") return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canSubmitExcuse(role)) return Result.failure(ExcusesFailure.Forbidden)
         if (studentId.isBlank() || !date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) || reason.isBlank()) {
             return Result.failure(ExcusesFailure.InvalidInput)
         }
@@ -39,7 +37,7 @@ class ExcusesRepositoryImpl(
     }
 
     override suspend fun decide(letterId: String, status: String, note: String?): Result<DecideExcuseResultDto> {
-        if (role !in reviewerRoles) return Result.failure(ExcusesFailure.Forbidden)
+        if (!RoleAccessPolicy.canReviewExcuses(role)) return Result.failure(ExcusesFailure.Forbidden)
         if (letterId.isBlank() || status !in setOf("APPROVED", "REJECTED")) {
             return Result.failure(ExcusesFailure.InvalidInput)
         }

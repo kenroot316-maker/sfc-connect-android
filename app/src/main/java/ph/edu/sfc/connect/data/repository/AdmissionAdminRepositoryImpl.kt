@@ -201,13 +201,11 @@ class AdmissionAdminRepositoryImpl(
 
 private fun String?.clean(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
-internal fun canWriteAdmissionsRole(role: String): Boolean = role in setOf(
-    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"
-)
+internal fun canWriteAdmissionsRole(role: String): Boolean =
+    RoleAccessPolicy.canWriteAdmissions(role)
 
-internal fun canReadAdmissionsRole(role: String): Boolean = role in setOf(
-    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
-)
+internal fun canReadAdmissionsRole(role: String): Boolean =
+    RoleAccessPolicy.canReadAdmissions(role)
 
 sealed class AdmissionAdminFailure(message: String) : Exception(message) {
     data object CampusContextRequired : AdmissionAdminFailure("A campus account is required for the admissions desk.")

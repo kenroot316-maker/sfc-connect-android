@@ -14,7 +14,7 @@ on:
         options:
           - maximum
           - fast
-        default: maximum
+        default: fast
 
 permissions:
   contents: read
@@ -28,8 +28,8 @@ concurrency:
 
 jobs:
   prune-artifacts:
-    name: Retain previous QA/Live APK artifact pair
-    runs-on: [self-hosted, Windows, X64, sfc-android]
+    name: Prune superseded QA/Live debug APK artifacts
+    runs-on: [self-hosted, Windows, X64]
     permissions:
       contents: read
       actions: write
@@ -47,9 +47,11 @@ jobs:
   verify:
     name: Build and test
     needs: prune-artifacts
+    outputs:
+      artifact_upload_failed: ${{ steps.verify_qa_artifact.outputs.upload_failed == 'true' || steps.verify_live_artifact.outputs.upload_failed == 'true' }}
     permissions:
       contents: read
-    runs-on: [self-hosted, Windows, X64, sfc-android]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 90
     steps:
       - name: Check out source
@@ -60,7 +62,7 @@ jobs:
       - name: Configure Gradle performance profile
         shell: cmd
         env:
-          REQUESTED_PROFILE: ${{ inputs.performance_profile || 'maximum' }}
+          REQUESTED_PROFILE: ${{ inputs.performance_profile || 'fast' }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\configure-gradle-profile.ps1"
 
       - name: Select installed JDK 17+
@@ -92,11 +94,21 @@ jobs:
 
       - name: Run unit tests and assemble both APKs in one Gradle invocation
         shell: cmd
-        run: gradle --parallel --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug
+        run: gradle --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest :app:assembleQaDebug :app:assembleLiveDebug :app:assembleLiveRelease :app:bundleLiveRelease
+
+      - name: Verify minified Live release APK and App Bundle
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-release-variant.ps1"
 
       - name: Verify APK installability metadata and signatures
         shell: cmd
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-apk-installability.ps1"
+
+      - name: Retain verified QA and Live APKs on self-hosted runner
+        id: retain_local_apks
+        if: success()
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\retain-local-apk-artifacts.ps1"
 
       - name: Upload isolated QA APK
         id: upload_qa
@@ -109,7 +121,7 @@ jobs:
           path: app/build/outputs/apk/qa/debug/*.apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
 
       - name: Retry isolated QA APK upload
         id: retry_upload_qa
@@ -123,20 +135,22 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-          retention-days: 7
+          retention-days: 1
 
       - name: Verify QA APK artifact
+        id: verify_qa_artifact
         if: always()
         shell: cmd
         env:
           FIRST_UPLOAD: ${{ steps.upload_qa.outcome }}
           RETRY_UPLOAD: ${{ steps.retry_upload_qa.outcome }}
           ARTIFACT_LABEL: QA
+          LOCAL_ARTIFACT_DIRECTORY: ${{ steps.retain_local_apks.outputs.directory }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
 
       - name: Upload live school-system APK
         id: upload_live
-        if: success()
+        if: always() && steps.retain_local_apks.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -145,11 +159,11 @@ jobs:
           path: app/build/outputs/apk/live/debug/*.apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
 
       - name: Retry live school-system APK upload
         id: retry_upload_live
-        if: steps.upload_live.outcome == 'failure'
+        if: always() && steps.upload_live.outcome == 'failure'
         continue-on-error: true
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
@@ -159,18 +173,55 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-          retention-days: 7
+          retention-days: 1
 
       - name: Verify Live APK artifact
+        id: verify_live_artifact
         if: always()
         shell: cmd
         env:
           FIRST_UPLOAD: ${{ steps.upload_live.outcome }}
           RETRY_UPLOAD: ${{ steps.retry_upload_live.outcome }}
           ARTIFACT_LABEL: Live
+          LOCAL_ARTIFACT_DIRECTORY: ${{ steps.retain_local_apks.outputs.directory }}
         run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
 
       - name: Stop Gradle daemons
         if: always() && steps.install_gradle.outcome == 'success'
         shell: cmd
         run: gradle --stop
+
+
+  publish-debug-release-fallback:
+    name: Publish private draft Release if Actions artifact upload is blocked
+    needs: verify
+    if: always() && needs.verify.outputs.artifact_upload_failed == 'true'
+    permissions:
+      contents: write
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    steps:
+      - name: Check out source for the release helper
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve the validated APK archive from this run
+        shell: cmd
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: >-
+          powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$repoWork = Split-Path -Parent $env:GITHUB_WORKSPACE; $runnerRoot = Split-Path -Parent $repoWork; $attempt = if ([string]::IsNullOrWhiteSpace($env:RUN_ATTEMPT)) { '1' } else { $env:RUN_ATTEMPT }; $dir = Join-Path $runnerRoot ('sfc-connect-apk-archive\run-{0}-attempt-{1}' -f $env:RUN_ID, $attempt); if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw ('Validated local APK archive is missing: ' + $dir) }; foreach ($name in @('sfc-connect-qa-debug.apk','sfc-connect-live-debug.apk','MANIFEST.txt')) { if (-not (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)) { throw ('Required retained APK archive file is missing: ' + $name) } }; Add-Content -LiteralPath $env:GITHUB_ENV -Value ('SFC_APK_ARCHIVE_DIR=' + $dir); Write-Host ('Using verified local APK archive: ' + $dir)"
+
+      - name: Upload retained APKs to a private draft GitHub Release
+        shell: cmd
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_SHA: ${{ github.sha }}
+          SFC_TARGET_COMMITISH: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github/scripts/publish-debug-apks-to-draft-release.ps1"

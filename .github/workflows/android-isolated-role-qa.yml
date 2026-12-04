@@ -1,0 +1,68 @@
+name: Isolated Android Role QA
+
+on:
+  pull_request:
+    branches: [feat/android-finance-office-workflows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-role-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  emulator-role-accessibility:
+    name: QA emulator role dashboard and accessibility
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 210
+    steps:
+      - name: Check out isolated QA branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure memory-safe Gradle profile for laptop
+        shell: cmd
+        env:
+          REQUESTED_PROFILE: fast
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\configure-gradle-profile.ps1"
+
+      - name: Select installed JDK 17+
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\ensure-jdk.ps1"
+
+      - name: Set up Android SDK
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\setup-android-sdk.ps1"
+
+      - name: Install and verify Android SDK components with network retries
+        shell: cmd
+        timeout-minutes: 165
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\install-android-qa-sdk.ps1"
+
+      - name: Install cached Gradle 8.13
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\install-gradle.ps1"
+
+      - name: Verify Gradle
+        shell: cmd
+        run: gradle --version
+
+      - name: Run connected QA role and accessibility tests
+        shell: cmd
+        timeout-minutes: 60
+        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\run-android-role-qa.ps1"
+
+      - name: Preserve instrumentation reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-role-qa-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            app/build/outputs/androidTest-results/**
+            app/build/reports/androidTests/**
+            app/build/outputs/logs/**

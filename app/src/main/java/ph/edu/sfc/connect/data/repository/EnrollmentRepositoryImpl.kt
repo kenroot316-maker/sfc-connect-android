@@ -133,13 +133,11 @@ class EnrollmentRepositoryImpl(
     )
 }
 
-internal fun canWriteEnrollmentRole(role: String): Boolean = role in setOf(
-    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR"
-)
+internal fun canWriteEnrollmentRole(role: String): Boolean =
+    RoleAccessPolicy.canWriteEnrollment(role)
 
-internal fun canReadEnrollmentRole(role: String): Boolean = role in setOf(
-    "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
-)
+internal fun canReadEnrollmentRole(role: String): Boolean =
+    RoleAccessPolicy.canReadEnrollment(role)
 
 private fun String?.clean(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 

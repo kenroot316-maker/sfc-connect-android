@@ -14,8 +14,8 @@ class GradingRepositoryImpl(
     private val campusId: String?,
     private val role: String
 ) : GradingRepository {
-    private val canWrite = role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "FACULTY")
-    private val canRead = canWrite || role in setOf("PRINCIPAL", "DEAN")
+    private val canWrite = RoleAccessPolicy.canWriteGradebook(role)
+    private val canRead = RoleAccessPolicy.canReadGradebook(role)
 
     override suspend fun sheet(loadId: String): Result<GradeSheetDto> {
         if (!canRead) return Result.failure(GradingFailure.Forbidden)

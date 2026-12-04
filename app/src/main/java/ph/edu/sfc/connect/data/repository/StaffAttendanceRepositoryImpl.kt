@@ -69,16 +69,13 @@ class StaffAttendanceRepositoryImpl(
 }
 
 internal fun canReadStaffAttendanceWorkspaceRole(role: String): Boolean =
-    role in setOf(
-        "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN",
-        "FACULTY", "ACCOUNTING", "FFC", "HR_OFFICER"
-    )
+    RoleAccessPolicy.canReadStaffAttendanceWorkspace(role)
 
 internal fun canReadStaffAttendanceDayRole(role: String): Boolean =
-    role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
+    RoleAccessPolicy.canReadStaffAttendanceDay(role)
 
 internal fun canScanStaffAttendanceRole(role: String): Boolean =
-    role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY")
+    RoleAccessPolicy.canScanStaffAttendance(role)
 
 sealed class StaffAttendanceFailure(message: String) : Exception(message) {
     data object CampusContextRequired : StaffAttendanceFailure("A campus context is required for staff attendance.")

@@ -52,7 +52,7 @@ class ParentPortalRepositoryImpl(
     }
 
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
-        if (role != "PARENT") return Result.failure(ParentPortalFailure.Forbidden)
+        if (!RoleAccessPolicy.canUseParentPortal(role)) return Result.failure(ParentPortalFailure.Forbidden)
         val campus = campusId?.takeIf(String::isNotBlank)
             ?: return Result.failure(ParentPortalFailure.CampusContextRequired)
         val token = try { tokenStore.read() } catch (_: Exception) { null }

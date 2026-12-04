@@ -3,16 +3,23 @@ package ph.edu.sfc.connect.data.security
 import com.google.gson.Gson
 import ph.edu.sfc.connect.domain.model.AuthenticatedUser
 
+/** Testable boundary for the locally cached last-known account identity. */
+interface OfflineSessionCache {
+    fun save(user: AuthenticatedUser)
+    fun read(): AuthenticatedUser?
+    fun clear()
+}
+
 /**
  * Last validated account identity used only for a short, read-only offline session.
  * The actual access token remains in the separate KeystoreTokenStore.
  */
 class OfflineSessionStore(
-    private val cache: EncryptedOfflineStore
-) {
+    private val cache: OfflineDataStore
+) : OfflineSessionCache {
     private val gson = Gson()
 
-    fun save(user: AuthenticatedUser) {
+    override fun save(user: AuthenticatedUser) {
         val previousUserId = cache.read(SESSION_NAMESPACE, CLEANUP_MAX_AGE_MILLIS)?.let { saved ->
             runCatching { gson.fromJson(saved.json, AuthenticatedUser::class.java)?.userId }.getOrNull()
         }
@@ -22,7 +29,7 @@ class OfflineSessionStore(
         cache.write(SESSION_NAMESPACE, gson.toJson(user.copy(isOfflineSession = false)))
     }
 
-    fun read(): AuthenticatedUser? {
+    override fun read(): AuthenticatedUser? {
         val snapshot = cache.read(SESSION_NAMESPACE, SESSION_MAX_AGE_MILLIS) ?: return null
         return runCatching {
             gson.fromJson(snapshot.json, AuthenticatedUser::class.java)
@@ -31,7 +38,7 @@ class OfflineSessionStore(
         }.getOrNull()
     }
 
-    fun clear() {
+    override fun clear() {
         val previous = cache.read(SESSION_NAMESPACE, CLEANUP_MAX_AGE_MILLIS)
         val userId = previous?.let {
             runCatching {

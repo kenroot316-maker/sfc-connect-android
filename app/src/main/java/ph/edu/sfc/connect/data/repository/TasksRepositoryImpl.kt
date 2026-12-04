@@ -19,11 +19,9 @@ class TasksRepositoryImpl(
     private val campusId: String?,
     private val role: String
 ) : TasksRepository {
-    private val canManageOwnTeachingLoad = role in setOf(
-        "FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN"
-    )
+    private val canManageOwnTeachingLoad = RoleAccessPolicy.canManageFacultyTasks(role)
     override suspend fun loadStudentTasks(): Result<StudentTasksDto> {
-        if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
+        if (!RoleAccessPolicy.canReadStudentTasks(role)) return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.studentTasks(token, campus).checked() }
     }
     override suspend fun loadFacultyTasks(): Result<FacultyTasksDto> {

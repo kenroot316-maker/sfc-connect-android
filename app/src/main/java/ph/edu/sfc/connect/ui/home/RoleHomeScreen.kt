@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +69,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import ph.edu.sfc.connect.data.repository.RoleAccessPolicy
 import ph.edu.sfc.connect.data.repository.canReadAcademicCatalogueRole
 import ph.edu.sfc.connect.data.repository.canReadAdmissionsRole
 import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
@@ -183,8 +185,7 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
 
         if (
-            destination == HomeDestination.STUDENT ||
-            user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")
+            RoleAccessPolicy.canReadStudentTasks(user.role) || RoleAccessPolicy.canManageFacultyTasks(user.role)
         ) {
             add(
                 ServiceItem(
@@ -199,15 +200,15 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         if (destination == HomeDestination.FACULTY) {
             add(ServiceItem("Class attendance", "Open rosters and record daily roll call", AppDestination.Attendance, Icons.Outlined.FactCheck))
         }
-        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN", "FACULTY", "ACCOUNTING", "FFC", "HR_OFFICER")) {
+        if (RoleAccessPolicy.canReadStaffAttendanceWorkspace(user.role)) {
             add(ServiceItem("Staff attendance", "Your monthly record, check-in/out and authorized campus overview", AppDestination.StaffAttendance, Icons.Outlined.Schedule))
         }
-        if (user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
+        if (RoleAccessPolicy.canReadGradebook(user.role)) {
             add(ServiceItem("Gradebook", "School grading, class records and finalization", AppDestination.Gradebook, Icons.Outlined.Assessment))
         }
-        if (user.role == "PARENT") {
+        if (RoleAccessPolicy.canUseParentPortal(user.role)) {
             add(ServiceItem("Excuse letters", "File and track absence explanations for linked children", AppDestination.Excuses, Icons.Outlined.Description))
-        } else if (user.role in setOf("FACULTY", "SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
+        } else if (RoleAccessPolicy.canReviewExcuses(user.role)) {
             add(ServiceItem("Excuse review", "Review and decide parent absence letters", AppDestination.Excuses, Icons.Outlined.Description))
         }
 
@@ -222,25 +223,25 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         }
         if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR")) {
             add(ServiceItem("Election commission", "Campus election lifecycle and integrity controls", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
-        } else {
+        } else if (RoleAccessPolicy.canReadAssignedElectionDuties(user.role)) {
             // The API returns only elections this account is appointed to manage.
-            // This also gives non-manager election officers a way into their
-            // assigned election without granting campus-wide management rights.
+            // Explicit client-side visibility prevents unrelated office roles from
+            // seeing this entry; the API remains the authorization boundary.
             add(ServiceItem("Assigned election duties", "Manage elections where the commission appointed your account", AppDestination.ElectionAdmin, Icons.Outlined.AdminPanelSettings))
         }
-        if (user.role in setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
+        if (RoleAccessPolicy.canUseFinanceOffice(user.role)) {
             add(ServiceItem("Finance office", "Read campus collections and receivables", AppDestination.Finance, Icons.Outlined.AccountBalance))
         }
-        if (user.role in setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN")) {
+        if (RoleAccessPolicy.canReadFaithFormation(user.role)) {
             add(ServiceItem("Faith Formation", "Formation events, sacraments and service-hour overview", AppDestination.FaithFormation, Icons.Outlined.School))
         }
-        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "HR_OFFICER", "PRINCIPAL")) {
+        if (RoleAccessPolicy.canReadAudit(user.role)) {
             add(ServiceItem("Governance audit", "Review searchable administrative activity", AppDestination.Audit, Icons.Outlined.Assessment))
         }
-        if (user.role in setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "REGISTRAR", "PRINCIPAL", "DEAN")) {
+        if (RoleAccessPolicy.canReadEnrollment(user.role)) {
             add(ServiceItem("Registrar & SIS", "Learner directory, enrollment history, learner profiles and DepEd SF1", AppDestination.Registrar, Icons.Outlined.Assessment))
         }
-        if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER")) {
+        if (RoleAccessPolicy.canReadNetworkOverview(user.role)) {
             add(ServiceItem("Network overview", "Cross-campus enrolment, collections, attendance and learner risk", AppDestination.Network, Icons.Outlined.Assessment))
         }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
@@ -522,7 +523,7 @@ fun RoleHomeScreen(
                 RegistrarScreen(registrarViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Network) {
-                if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER")) {
+                if (RoleAccessPolicy.canReadNetworkOverview(user.role)) {
                     NetworkOverviewScreen(networkViewModel)
                 } else {
                     Text("This workspace is restricted to authorized network roles.")
@@ -578,7 +579,7 @@ private fun HomeDashboard(
     val destination = destinationForRole(user.role)
     val name = user.displayName?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotBlank() } ?: "Franciscan"
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("service-catalog"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -706,7 +707,7 @@ private fun ServiceCatalogScreen(
     onOpenFeature: (String) -> Unit
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("service-catalog"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -771,7 +772,7 @@ private fun AccountScreen(
     onSignOut: () -> Unit
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("account-screen"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {

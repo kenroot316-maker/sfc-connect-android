@@ -10,18 +10,25 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Minimal session-token contract so authentication and upload workflows can be tested in isolation. */
+interface SessionTokenStore {
+    fun read(): String?
+    fun write(token: String)
+    fun clear()
+}
+
 /**
  * Stores only AES-GCM ciphertext and its IV in private app preferences.
  * The AES key is generated and retained by Android Keystore and is never exported.
  */
-class KeystoreTokenStore(context: Context) {
+class KeystoreTokenStore(context: Context) : SessionTokenStore {
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
 
     @Synchronized
-    fun read(): String? {
+    override fun read(): String? {
         val ciphertext = preferences.getString(KEY_CIPHERTEXT, null) ?: return null
         val ivText = preferences.getString(KEY_IV, null) ?: return clearAndReturnNull()
         return try {
@@ -36,7 +43,7 @@ class KeystoreTokenStore(context: Context) {
     }
 
     @Synchronized
-    fun write(token: String) {
+    override fun write(token: String) {
         require(token.isNotBlank()) { "Access token must not be blank." }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
@@ -48,7 +55,7 @@ class KeystoreTokenStore(context: Context) {
     }
 
     @Synchronized
-    fun clear() {
+    override fun clear() {
         preferences.edit().clear().commit()
     }
 

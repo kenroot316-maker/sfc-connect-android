@@ -18,8 +18,6 @@ class FaithFormationRepositoryImpl(
     private val campusId: String?,
     private val role: String
 ) : FaithFormationRepository {
-    private val allowedRoles = setOf("FFC", "SUPER_ADMIN", "CAMPUS_ADMIN")
-
     override suspend fun loadOverview(): Result<FaithFormationOverview> =
         request { token, campus -> api.overview(token, campus).checked { it.toDomain() } }
 
@@ -33,7 +31,7 @@ class FaithFormationRepositoryImpl(
         request { token, campus -> api.serviceLogs(token, campus).checked { rows -> rows.map { it.toDomain() } } }
 
     private suspend fun <T> request(block: suspend (String, String) -> Result<T>): Result<T> {
-        if (role !in allowedRoles) return Result.failure(FaithFailure.Forbidden)
+        if (!RoleAccessPolicy.canReadFaithFormation(role)) return Result.failure(FaithFailure.Forbidden)
         val campus = campusId?.takeIf(String::isNotBlank)
             ?: return Result.failure(FaithFailure.CampusRequired)
         val token = try { tokenStore.read() } catch (_: Exception) { null }

@@ -17,7 +17,7 @@ $fallbackReason = ""
 if ($requested -eq "fast") {
     $heapGb = 3
     $metaSpace = "768m"
-    $kotlinHeap = "1g"
+    $kotlinHeap = "768m"
     $workers = [math]::Min(2, [math]::Max(1, $logicalProcessors - 1))
     $parallel = "false"
 }
@@ -69,16 +69,36 @@ else {
     }
 }
 
+
+# The laptop's Android and WSL runners share 16 GB of physical memory. When
+# another app/emulator is active, trim the fast profile rather than swapping.
+if ($requested -eq "fast" -and $freeGb -lt 4.5) {
+    $heapGb = 2
+    $metaSpace = "512m"
+    $kotlinHeap = "512m"
+    $workers = 1
+    $parallel = "false"
+    $fallbackReason = "Free RAM was $freeGb GB; reduced to a 2 GB heap and one worker."
+}
+if ($requested -eq "fast" -and $freeGb -lt 3.0) {
+    $heapGb = 2
+    $workers = 1
+    $parallel = "false"
+    $fallbackReason = "Free RAM was critically low ($freeGb GB); using the smallest safe profile."
+}
+
 $path = Join-Path $PWD "gradle.properties"
 $existing = @(Get-Content $path | Where-Object {
     $_ -notmatch '^\s*org\.gradle\.(jvmargs|workers\.max|parallel)=' -and
-    $_ -notmatch '^\s*kotlin\.daemon\.jvmargs='
+    $_ -notmatch '^\s*kotlin\.daemon\.jvmargs=' -and
+    $_ -notmatch '^\s*kotlin\.compiler\.execution\.strategy='
 })
 $settings = @(
     "org.gradle.jvmargs=-Xmx${heapGb}g -XX:MaxMetaspaceSize=$metaSpace -Dfile.encoding=UTF-8",
     "org.gradle.workers.max=$workers",
     "org.gradle.parallel=$parallel",
-    "kotlin.daemon.jvmargs=-Xmx$kotlinHeap"
+    "kotlin.daemon.jvmargs=-Xmx$kotlinHeap",
+    "kotlin.compiler.execution.strategy=in-process"
 )
 $updated = @($existing + $settings)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)

@@ -61,6 +61,7 @@ import ph.edu.sfc.connect.data.repository.ApplicantAdmissionsRepositoryImpl
 import ph.edu.sfc.connect.data.security.KeystoreTokenStore
 import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.data.security.OfflineSessionStore
+import ph.edu.sfc.connect.data.security.canUseAuthenticatedWorkspaceApi
 import ph.edu.sfc.connect.data.security.ApplicantCredentialStore
 import ph.edu.sfc.connect.ui.auth.SignInViewModel
 import ph.edu.sfc.connect.ui.admissions.ApplicantAdmissionsViewModel
@@ -176,7 +177,7 @@ private fun buildRoleWorkspaceRepositories(
     tokenStore: KeystoreTokenStore,
     user: AuthenticatedUser
 ): RoleWorkspaceRepositories? {
-    if (baseUrl.isBlank() || user.isOfflineSession) return null
+    if (!canUseAuthenticatedWorkspaceApi(baseUrl, user.isOfflineSession)) return null
     return runCatching {
         RoleWorkspaceRepositories(
             communication = CommunicationRepositoryImpl(

@@ -14,13 +14,11 @@ class AuditRepositoryImpl(
     private val campusId: String?,
     private val role: String
 ) : AuditRepository {
-    private val allowedRoles = setOf("SUPER_ADMIN", "CAMPUS_ADMIN", "HR_OFFICER", "PRINCIPAL")
-
     override suspend fun load(filters: AuditFilters, limit: Int): Result<List<AuditRecord>> {
-        if (role !in allowedRoles) return Result.failure(AuditFailure.Forbidden)
+        if (!RoleAccessPolicy.canReadAudit(role)) return Result.failure(AuditFailure.Forbidden)
         if (limit !in 1..500) return Result.failure(AuditFailure.InvalidLimit)
         val campus = campusId?.takeIf(String::isNotBlank)
-        if (role in setOf("CAMPUS_ADMIN", "PRINCIPAL") && campus == null) {
+        if (RoleAccessPolicy.auditRequiresCampus(role) && campus == null) {
             return Result.failure(AuditFailure.CampusRequired)
         }
         val token = try { tokenStore.read() } catch (_: Exception) { null }

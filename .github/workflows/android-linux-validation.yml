@@ -1,0 +1,173 @@
+name: Android Linux Parallel Build Validation
+
+on:
+  # Manual-only: this supplemental Linux matrix uses the laptop's WSL runner.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-linux-build-validation
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Linux build lane - ${{ matrix.lane }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - lane: qa
+            tasks: ":app:testQaDebugUnitTest :app:assembleQaDebug"
+          - lane: live-debug
+            tasks: ":app:testLiveDebugUnitTest :app:assembleLiveDebug"
+          - lane: live-release
+            tasks: ":app:testLiveReleaseUnitTest :app:assembleLiveRelease :app:bundleLiveRelease"
+    runs-on: [self-hosted, Linux, X64, sfc-laptop-backend]
+    timeout-minutes: 90
+    env:
+      BUILD_LANE: ${{ matrix.lane }}
+      GRADLE_OPTS: "-Xmx2304m -XX:MaxMetaspaceSize=384m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
+
+    steps:
+      - name: Check out Android source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up full JDK 17 (compiler toolchain)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify JDK and available build resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          if ! java -version 2>&1 | grep -Eq 'version "(17|18|19|20|21|22|23|24)'; then
+            echo "Android Gradle Plugin requires JDK 17 or newer."
+            exit 1
+          fi
+          echo "Runner: $RUNNER_NAME"
+          echo "CPU count: $(nproc)"
+          free -h
+          df -h "$RUNNER_WORKSPACE"
+
+      - name: Set up user-space Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
+
+      - name: Install required Android platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+
+          # Accept all SDK licenses without treating the expected early close
+          # of the "yes" pipe as a failure of the sdkmanager command.
+          set +e
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses
+          SDK_LICENSE_STATUS=${PIPESTATUS[1]}
+          set -e
+          set -o pipefail
+          if [ "$SDK_LICENSE_STATUS" -ne 0 ]; then
+            echo "Android SDK license acceptance failed with exit code $SDK_LICENSE_STATUS."
+            exit "$SDK_LICENSE_STATUS"
+          fi
+
+          sdkmanager --sdk_root="$SDK_ROOT" --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+          } >> "$GITHUB_ENV"
+          echo "Android SDK packages installed for $BUILD_LANE."
+
+      - name: Set up cached Gradle 8.13
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.13"
+          cache-provider: basic
+          cache-read-only: false
+
+      - name: Run lane-specific unit tests and build tasks with bounded memory
+        shell: bash
+        env:
+          LANE_TASKS: ${{ matrix.tasks }}
+        run: |
+          set -euo pipefail
+          COMMON_ARGS=(
+            --no-daemon
+            --no-parallel
+            --max-workers=1
+            -Dorg.gradle.jvmargs="-Xmx2304m -XX:MaxMetaspaceSize=384m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
+            -Pkotlin.compiler.execution.strategy=in-process
+            --stacktrace
+          )
+
+          case "$BUILD_LANE" in
+            qa)
+              TEST_TASKS=":app:testQaDebugUnitTest"
+              BUILD_TASKS=":app:assembleQaDebug"
+              ;;
+            live-debug)
+              TEST_TASKS=":app:testLiveDebugUnitTest"
+              BUILD_TASKS=":app:assembleLiveDebug"
+              ;;
+            live-release)
+              TEST_TASKS=":app:testLiveReleaseUnitTest"
+              BUILD_TASKS=":app:assembleLiveRelease :app:bundleLiveRelease"
+              ;;
+            *)
+              echo "Unsupported Android build lane: $BUILD_LANE" >&2
+              exit 2
+              ;;
+          esac
+
+          echo "Runner: $RUNNER_NAME"
+          echo "Lane: $BUILD_LANE"
+          echo "Kotlin compilation: in-process (no separate Kotlin daemon)"
+          echo "Gradle heap: 2304 MiB; metaspace: 384 MiB; workers: 1"
+
+          echo "=== Unit tests: $TEST_TASKS ==="
+          gradle "${COMMON_ARGS[@]}" $TEST_TASKS
+
+          # Free the single-use daemon and its heap before the resource-intensive
+          # D8/R8 APK/AAB packaging phase on a 4 GiB runner.
+          gradle --stop || true
+
+          echo "=== Packaging: $BUILD_TASKS ==="
+          gradle "${COMMON_ARGS[@]}" $BUILD_TASKS
+
+          gradle --stop || true
+
+      - name: Record lane result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Android Linux validation"
+            echo
+            echo "- Runner: $RUNNER_NAME"
+            echo "- Lane: $BUILD_LANE"
+            echo "- JDK: $(java -version 2>&1 | head -n 1)"
+            echo "- Gradle: $(gradle --version 2>/dev/null | grep '^Gradle ' | head -n 1 || echo unavailable)"
+            echo
+            echo "Compilation and unit-test validation only. Emulator instrumentation remains on Windows."
+            echo "No APKs or build reports are uploaded to Actions artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop Gradle daemons
+        if: always()
+        shell: bash
+        run: gradle --stop || true
