@@ -86,6 +86,9 @@ internal object RoleAccessPolicy {
     fun canReviewExcuses(role: String) =
         role in setOf("FACULTY", "REGISTRAR", "PRINCIPAL", "DEAN", "CAMPUS_ADMIN", "SUPER_ADMIN")
 
+    fun canReadAssignedElectionDuties(role: String) =
+        role in setOf("PRINCIPAL", "DEAN", "FACULTY", "STUDENT", "PARENT", "HR_OFFICER")
+
     fun canReadExcuseSummary(role: String) = canUseParentPortal(role) || canReviewExcuses(role)
 
     fun canSubmitExcuse(role: String) = canUseParentPortal(role) || role == "SUPER_ADMIN"

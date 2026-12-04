@@ -39,6 +39,15 @@ class RoleAccessPolicyMatrixTest {
     }
 
     @Test
+    fun assignedElectionDutiesAreVisibleOnlyToAppointedSchoolRoles() {
+        assertPolicy(
+            "assigned election duties",
+            setOf("PRINCIPAL", "DEAN", "FACULTY", "STUDENT", "PARENT", "HR_OFFICER"),
+            { role -> RoleAccessPolicy.canReadAssignedElectionDuties(role) }
+        )
+    }
+
+    @Test
     fun financeStatementReadsIncludeLearnerPortalRolesWithoutGrantingFinanceOffice() {
         assertEquals(setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN"), RoleAccessPolicy.financeOfficeRoles)
         val statementReaders = RoleAccessPolicy.financeOfficeRoles + setOf("STUDENT", "PARENT")
@@ -129,6 +138,7 @@ class RoleAccessPolicyMatrixTest {
             { role -> RoleAccessPolicy.canReadGradebook(role) },
             { role -> RoleAccessPolicy.canWriteGradebook(role) },
             { role -> RoleAccessPolicy.canReviewExcuses(role) },
+            { role -> RoleAccessPolicy.canReadAssignedElectionDuties(role) },
             { role -> RoleAccessPolicy.canReadExcuseSummary(role) },
             { role -> RoleAccessPolicy.canSubmitExcuse(role) },
             { role -> RoleAccessPolicy.canUploadTaskAttachment(role) }
