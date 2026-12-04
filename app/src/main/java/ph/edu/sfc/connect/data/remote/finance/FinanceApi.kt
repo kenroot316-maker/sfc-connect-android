@@ -66,6 +66,13 @@ interface FinanceApi {
     @POST("v1/finance/payments")
     suspend fun recordPayment(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Body body: FinanceRecordPaymentWriteDto): Response<FinanceRecordedPaymentDto>
 
+    // Student/Parent mock-gateway routes; identity and environment are enforced by the backend.
+    @POST("v1/portal/me/payments")
+    suspend fun createPortalDemoPayment(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Body body: FinancePortalPaymentWriteDto): Response<FinancePortalPaymentDto>
+
+    @POST("v1/portal/me/payments/{id}/confirm")
+    suspend fun confirmPortalDemoPayment(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String): Response<FinancePortalPaymentDto>
+
     @POST("v1/finance/payments/{id}/confirm")
     suspend fun confirmPayment(@Header("Authorization") bearerToken: String, @Header("x-tenant-id") campusId: String, @Path("id") id: String): Response<FinanceMutationResultDto>
 

@@ -11,6 +11,8 @@ import ph.edu.sfc.connect.data.security.EncryptedOfflineStore
 import ph.edu.sfc.connect.domain.model.ParentChildDetail
 import ph.edu.sfc.connect.domain.model.ParentChildSummary
 import ph.edu.sfc.connect.domain.model.StudentFinanceStatement
+import ph.edu.sfc.connect.domain.model.FinancePortalPayment
+import ph.edu.sfc.connect.domain.model.FinancePortalPaymentInput
 import ph.edu.sfc.connect.domain.repository.FinanceRepository
 import ph.edu.sfc.connect.domain.repository.ParentPortalRepository
 
@@ -23,7 +25,10 @@ data class ParentWorkspaceState(
     val isCached: Boolean = false,
     val lastSyncedAtMillis: Long? = null,
     val selectedFinanceStatement: StudentFinanceStatement? = null,
-    val financeStatementError: String? = null
+    val financeStatementError: String? = null,
+    val portalPayment: FinancePortalPayment? = null,
+    val isPortalPaymentBusy: Boolean = false,
+    val portalPaymentError: String? = null
 )
 
 private data class ParentCacheSnapshot(
@@ -97,7 +102,9 @@ class ParentWorkspaceViewModel(
                 errorMessage = null,
                 selectedChild = null,
                 selectedFinanceStatement = null,
-                financeStatementError = null
+                financeStatementError = null,
+                portalPayment = null,
+                portalPaymentError = null
             )
             val result = repo.loadChildren()
             _uiState.value = result.fold(
@@ -153,7 +160,9 @@ class ParentWorkspaceViewModel(
                 errorMessage = null,
                 selectedChild = null,
                 selectedFinanceStatement = null,
-                financeStatementError = null
+                financeStatementError = null,
+                portalPayment = null,
+                portalPaymentError = null
             )
 
             // childId comes from the authenticated parent's linked-child list. The I-LEARN
@@ -194,11 +203,82 @@ class ParentWorkspaceViewModel(
         }
     }
 
+    fun startPortalDemoPayment(assessmentId: String, amount: Double, method: String) {
+        if (!isParent) {
+            _uiState.value = _uiState.value.copy(portalPaymentError = "Only parent accounts can use linked-child payments.")
+            return
+        }
+        val current = _uiState.value
+        val statement = current.selectedFinanceStatement
+        val allowedBalance = statement?.items?.filter { it.assessmentId == assessmentId }?.sumOf { it.outstanding } ?: 0.0
+        val normalizedMethod = method.trim().uppercase()
+        val repo = financeRepository
+        if (repo == null) {
+            _uiState.value = current.copy(portalPaymentError = "The demo payment service is unavailable while offline.")
+            return
+        }
+        if (statement == null || assessmentId.isBlank() || allowedBalance <= 0.005 ||
+            !amount.isFinite() || amount <= 0.0 || amount > allowedBalance + 0.005 ||
+            normalizedMethod !in setOf("GCASH", "MAYA")) {
+            _uiState.value = current.copy(portalPaymentError = "The selected linked-child fee or amount is no longer valid. Refresh the statement and try again.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isPortalPaymentBusy = true, portalPayment = null, portalPaymentError = null)
+            val result = repo.initiatePortalDemoPayment(FinancePortalPaymentInput(assessmentId, amount, normalizedMethod))
+            _uiState.value = _uiState.value.copy(
+                isPortalPaymentBusy = false,
+                portalPayment = result.getOrNull(),
+                portalPaymentError = result.exceptionOrNull()?.message
+            )
+        }
+    }
+
+    fun confirmPortalDemoPayment() {
+        if (!isParent) return
+        val repo = financeRepository ?: return
+        val current = _uiState.value
+        val pending = current.portalPayment ?: return
+        if (pending.status != "PENDING") return
+        val studentId = current.selectedFinanceStatement?.studentId ?: return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isPortalPaymentBusy = true, portalPaymentError = null)
+            val result = repo.confirmPortalDemoPayment(pending.id)
+            if (result.isFailure) {
+                _uiState.value = _uiState.value.copy(
+                    isPortalPaymentBusy = false,
+                    portalPaymentError = result.exceptionOrNull()?.message ?: "The demo payment could not be confirmed."
+                )
+                return@launch
+            }
+            val confirmed = result.getOrThrow()
+            val refreshedStatement = repo.loadStatement(studentId)
+            val refreshedChild = repository?.loadChild(studentId)?.getOrNull()
+            _uiState.value = _uiState.value.copy(
+                isPortalPaymentBusy = false,
+                portalPayment = confirmed,
+                portalPaymentError = null,
+                selectedFinanceStatement = refreshedStatement.getOrNull() ?: _uiState.value.selectedFinanceStatement,
+                selectedChild = refreshedChild ?: _uiState.value.selectedChild,
+                financeStatementError = if (refreshedStatement.isFailure) {
+                    "Demo payment confirmed. The updated child statement could not be refreshed yet."
+                } else null
+            )
+        }
+    }
+
+    fun clearPortalDemoPayment() {
+        if (_uiState.value.isPortalPaymentBusy) return
+        _uiState.value = _uiState.value.copy(portalPayment = null, portalPaymentError = null)
+    }
+
     fun backToChildren() {
         _uiState.value = _uiState.value.copy(
             selectedChild = null,
             selectedFinanceStatement = null,
             financeStatementError = null,
+            portalPayment = null,
+            portalPaymentError = null,
             errorMessage = null
         )
     }

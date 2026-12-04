@@ -1,8 +1,43 @@
 package ph.edu.sfc.connect.domain.model
 
+import kotlin.math.roundToLong
+
 data class FinanceOverview(val dayDate: String, val dayCollected: Double, val dayPaymentCount: Int, val monthLabel: String, val monthCollected: Double, val monthByMethod: Map<String, Double>, val receivables: Double, val pendingConfirmations: Int)
 data class StudentFinanceStatement(val studentId: String, val studentName: String, val lrn: String?, val items: List<FinanceStatementItem>, val payments: List<FinanceStatementPayment>, val totalAssessed: Double, val totalPaidConfirmed: Double, val totalOutstanding: Double, val creditAdvance: Double)
-data class FinanceStatementItem(val id: String, val academicYearCode: String, val name: String, val amount: Double, val paid: Double, val outstanding: Double)
+data class FinanceStatementItem(
+    val id: String,
+    val academicYearCode: String,
+    val name: String,
+    val amount: Double,
+    val paid: Double,
+    val outstanding: Double,
+    val assessmentId: String = ""
+)
+
+data class FinancePortalPaymentInput(val assessmentId: String, val amount: Double, val method: String)
+data class FinancePortalPayment(
+    val id: String,
+    val orNumber: String,
+    val amount: Double,
+    val method: String,
+    val status: String,
+    val reference: String? = null
+)
+data class FinancePortalPaymentTarget(val assessmentId: String, val label: String, val balance: Double)
+
+/** Groups statement lines by assessment; settled or unlinked lines never get a Pay action. */
+fun financePortalPaymentTargets(items: List<FinanceStatementItem>): List<FinancePortalPaymentTarget> =
+    items.filter { it.assessmentId.isNotBlank() }
+        .groupBy { it.assessmentId }
+        .mapNotNull { (assessmentId, lines) ->
+            val balance = (lines.sumOf { it.outstanding.coerceAtLeast(0.0) } * 100.0).roundToLong() / 100.0
+            if (balance <= 0.005) null
+            else FinancePortalPaymentTarget(
+                assessmentId = assessmentId,
+                label = lines.firstOrNull()?.academicYearCode?.takeIf(String::isNotBlank)?.let { "SY " + it } ?: "School fees",
+                balance = balance
+            )
+        }
 data class FinanceStatementPayment(val orNumber: String, val amount: Double, val method: String, val status: String, val paidAt: String, val allocations: List<FinancePaymentAllocation>, val unallocated: Double)
 data class FinancePaymentAllocation(val itemName: String, val amount: Double)
 data class FinanceCollectionsReport(val date: String, val rows: List<FinanceCollectionRow>, val totalAmount: Double, val paymentCount: Int, val byMethod: Map<String, Double>)

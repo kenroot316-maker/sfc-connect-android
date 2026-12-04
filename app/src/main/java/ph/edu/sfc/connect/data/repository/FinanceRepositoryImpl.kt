@@ -30,7 +30,7 @@ class FinanceRepositoryImpl(
                     dto.student.id,
                     listOf(dto.student.firstName, dto.student.lastName).filter(String::isNotBlank).joinToString(" "),
                     dto.student.lrn,
-                    dto.items.map { FinanceStatementItem(it.assessmentItemId, it.academicYearCode, it.name, it.amount, it.allocatedConfirmed, it.outstanding) },
+                    dto.items.map { FinanceStatementItem(it.assessmentItemId, it.academicYearCode, it.name, it.amount, it.allocatedConfirmed, it.outstanding, it.assessmentId) },
                     dto.payments.map { p -> FinanceStatementPayment(p.orNumber, p.amount, p.method, p.status, p.paidAt, p.allocations.map { FinancePaymentAllocation(it.itemName, it.amount) }, p.unallocated) },
                     dto.totals.totalAssessed, dto.totals.totalPaidConfirmed, dto.totals.totalOutstanding, dto.totals.creditAdvance
                 )
@@ -178,6 +178,27 @@ class FinanceRepositoryImpl(
         return financeRequest(financeOnly = true) { token, campus -> api.confirmPayment(token, campus, paymentId).checked { Unit } }
     }
 
+    override suspend fun initiatePortalDemoPayment(input: FinancePortalPaymentInput): Result<FinancePortalPayment> {
+        if (!canUsePortalDemoPaymentRole(role)) return Result.failure(FinanceFailure.Forbidden)
+        val method = input.method.trim().uppercase()
+        if (input.assessmentId.isBlank() || !input.amount.isFinite() || input.amount <= 0.0 ||
+            input.amount > 1_000_000.0 || method !in setOf("GCASH", "MAYA")) {
+            return Result.failure(FinanceFailure.InvalidInput)
+        }
+        return financeRequest(financeOnly = false) { token, campus ->
+            api.createPortalDemoPayment(token, campus, FinancePortalPaymentWriteDto(input.assessmentId, input.amount, method))
+                .checked { dto -> dto.toDomain() }
+        }
+    }
+
+    override suspend fun confirmPortalDemoPayment(paymentId: String): Result<FinancePortalPayment> {
+        if (!canUsePortalDemoPaymentRole(role)) return Result.failure(FinanceFailure.Forbidden)
+        if (paymentId.isBlank()) return Result.failure(FinanceFailure.InvalidInput)
+        return financeRequest(financeOnly = false) { token, campus ->
+            api.confirmPortalDemoPayment(token, campus, paymentId).checked { dto -> dto.toDomain() }
+        }
+    }
+
     override suspend fun refundPayment(paymentId: String, note: String): Result<Unit> {
         if (paymentId.isBlank() || note.isBlank()) return Result.failure(FinanceFailure.InvalidInput)
         return financeRequest(financeOnly = true) { token, campus -> api.refundPayment(token, campus, paymentId, FinanceNoteWriteDto(note.trim())).checked { Unit } }
@@ -187,6 +208,9 @@ class FinanceRepositoryImpl(
         if (paymentId.isBlank() || reason.isBlank()) return Result.failure(FinanceFailure.InvalidInput)
         return financeRequest(financeOnly = true) { token, campus -> api.voidPayment(token, campus, paymentId, FinanceReasonWriteDto(reason.trim())).checked { Unit } }
     }
+
+    private fun FinancePortalPaymentDto.toDomain() =
+        FinancePortalPayment(id, orNumber, amount, method, status, reference)
 
     private fun FinanceFeeItemDto.toDomain() = FinanceFeeItem(id, name, amount, category, gradeLevel, active)
 
@@ -217,6 +241,8 @@ class FinanceRepositoryImpl(
 }
 
 internal fun canUseFinanceOfficeRole(role: String): Boolean = role.trim().uppercase() in FINANCE_ROLES
+internal fun canUsePortalDemoPaymentRole(role: String): Boolean =
+    role.trim().uppercase() in setOf("STUDENT", "PARENT")
 private val FINANCE_ROLES = setOf("ACCOUNTING", "SUPER_ADMIN", "CAMPUS_ADMIN")
 
 sealed class FinanceFailure(message: String) : Exception(message) {

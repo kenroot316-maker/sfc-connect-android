@@ -26,7 +26,10 @@ data class StudentWorkspaceState(
     val isCached: Boolean = false,
     val lastSyncedAtMillis: Long? = null,
     val financeStatement: StudentFinanceStatement? = null,
-    val financeStatementError: String? = null
+    val financeStatementError: String? = null,
+    val portalPayment: FinancePortalPayment? = null,
+    val isPortalPaymentBusy: Boolean = false,
+    val portalPaymentError: String? = null
 ) {
     val hasRecords: Boolean
         get() = profile != null || schedule != null || grades != null || attendance != null ||
@@ -175,6 +178,71 @@ class StudentWorkspaceViewModel(
                 errorMessage = failures.firstOrNull()?.exceptionOrNull()?.message
             )
         }
+    }
+
+    fun startPortalDemoPayment(assessmentId: String, amount: Double, method: String) {
+        if (!isStudent) {
+            _uiState.value = _uiState.value.copy(portalPaymentError = "Only student accounts can use this payment workspace.")
+            return
+        }
+        val repo = financeRepository
+        val statement = _uiState.value.financeStatement
+        val allowedBalance = statement?.items?.filter { it.assessmentId == assessmentId }?.sumOf { it.outstanding } ?: 0.0
+        val normalizedMethod = method.trim().uppercase()
+        if (repo == null) {
+            _uiState.value = _uiState.value.copy(portalPaymentError = "The demo payment service is unavailable while offline.")
+            return
+        }
+        if (assessmentId.isBlank() || allowedBalance <= 0.005 || !amount.isFinite() || amount <= 0.0 ||
+            amount > allowedBalance + 0.005 || normalizedMethod !in setOf("GCASH", "MAYA")) {
+            _uiState.value = _uiState.value.copy(portalPaymentError = "The selected fee or amount is no longer valid. Refresh the statement and try again.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isPortalPaymentBusy = true, portalPayment = null, portalPaymentError = null)
+            val result = repo.initiatePortalDemoPayment(FinancePortalPaymentInput(assessmentId, amount, normalizedMethod))
+            _uiState.value = _uiState.value.copy(
+                isPortalPaymentBusy = false,
+                portalPayment = result.getOrNull(),
+                portalPaymentError = result.exceptionOrNull()?.message
+            )
+        }
+    }
+
+    fun confirmPortalDemoPayment() {
+        if (!isStudent) return
+        val repo = financeRepository ?: return
+        val current = _uiState.value
+        val pending = current.portalPayment ?: return
+        if (pending.status != "PENDING") return
+        val studentId = current.financeStatement?.studentId ?: current.profile?.studentId
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isPortalPaymentBusy = true, portalPaymentError = null)
+            val result = repo.confirmPortalDemoPayment(pending.id)
+            if (result.isFailure) {
+                _uiState.value = _uiState.value.copy(
+                    isPortalPaymentBusy = false,
+                    portalPaymentError = result.exceptionOrNull()?.message ?: "The demo payment could not be confirmed."
+                )
+                return@launch
+            }
+            val confirmed = result.getOrThrow()
+            val refreshed = studentId?.let { repo.loadStatement(it) }
+            _uiState.value = _uiState.value.copy(
+                isPortalPaymentBusy = false,
+                portalPayment = confirmed,
+                portalPaymentError = null,
+                financeStatement = refreshed?.getOrNull() ?: _uiState.value.financeStatement,
+                financeStatementError = if (refreshed?.isFailure == true) {
+                    "Demo payment confirmed. The updated statement could not be refreshed yet."
+                } else null
+            )
+        }
+    }
+
+    fun clearPortalDemoPayment() {
+        if (_uiState.value.isPortalPaymentBusy) return
+        _uiState.value = _uiState.value.copy(portalPayment = null, portalPaymentError = null)
     }
 
     fun clear() {

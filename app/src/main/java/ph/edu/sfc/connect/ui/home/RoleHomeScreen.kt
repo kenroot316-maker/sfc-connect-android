@@ -1,5 +1,6 @@
 package ph.edu.sfc.connect.ui.home
 
+import ph.edu.sfc.connect.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -457,13 +458,19 @@ fun RoleHomeScreen(
                 )
             }
             composable(AppDestination.Student) {
-                StudentWorkspaceScreen(studentViewModel) { navController.popBackStack() }
+                StudentWorkspaceScreen(
+                    studentViewModel,
+                    demoPaymentEnabled = BuildConfig.FLAVOR == "qa" && !user.isOfflineSession
+                ) { navController.popBackStack() }
             }
             composable(AppDestination.Faculty) {
                 FacultyWorkspaceScreen(facultyViewModel) { navController.popBackStack() }
             }
             composable(AppDestination.Parent) {
-                ParentWorkspaceScreen(parentViewModel) { navController.popBackStack() }
+                ParentWorkspaceScreen(
+                    parentViewModel,
+                    demoPaymentEnabled = BuildConfig.FLAVOR == "qa" && !user.isOfflineSession
+                ) { navController.popBackStack() }
             }
             composable(AppDestination.Academics) {
                 AcademicScreen(academicViewModel) { navController.popBackStack() }

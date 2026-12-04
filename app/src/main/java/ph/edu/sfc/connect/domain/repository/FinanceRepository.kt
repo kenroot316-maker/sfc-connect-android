@@ -20,6 +20,10 @@ interface FinanceRepository {
     suspend fun loadPayments(status: String? = null): Result<List<FinancePaymentRecord>>
     suspend fun recordPayment(input: FinancePaymentInput): Result<FinanceRecordedReceipt>
     suspend fun confirmPayment(paymentId: String): Result<Unit>
+    suspend fun initiatePortalDemoPayment(input: FinancePortalPaymentInput): Result<FinancePortalPayment> =
+        Result.failure(UnsupportedOperationException("Portal demo payments are not configured in this repository."))
+    suspend fun confirmPortalDemoPayment(paymentId: String): Result<FinancePortalPayment> =
+        Result.failure(UnsupportedOperationException("Portal demo payments are not configured in this repository."))
     suspend fun refundPayment(paymentId: String, note: String): Result<Unit>
     suspend fun voidPayment(paymentId: String, reason: String): Result<Unit>
 }

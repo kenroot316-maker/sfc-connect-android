@@ -20,6 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.DateFormat
 import java.util.Date
 import ph.edu.sfc.connect.domain.model.StudentGradeTerm
+import ph.edu.sfc.connect.domain.model.FinancePortalPaymentTarget
+import ph.edu.sfc.connect.domain.model.financePortalPaymentTargets
+import ph.edu.sfc.connect.ui.finance.PortalDemoPaymentDialog
 
 private val StudentBrown = Color(0xFF3F2A20)
 private val StudentMuted = Color(0xFF735541)
@@ -36,8 +42,9 @@ private val StudentIvory = Color(0xFFF8F5EF)
 private val StudentGold = Color(0xFFB68D4E)
 
 @Composable
-fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> Unit) {
+fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, demoPaymentEnabled: Boolean = false, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var selectedDemoPaymentTarget by remember { mutableStateOf<FinancePortalPaymentTarget?>(null) }
     LaunchedEffect(Unit) { viewModel.refresh() }
     Surface(Modifier.fillMaxSize(), color = StudentIvory) {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
@@ -139,8 +146,33 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
                                 }
                                 Text("Assessment items: ${statement.items.size} • Payment records: ${statement.payments.size}",
                                     color = StudentMuted, fontSize = 11.sp)
-                                Text("Finance records are read-only. Payment actions are completed through the authorized school finance office.",
-                                    color = StudentMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                                Text(
+                                    if (demoPaymentEnabled) "QA demo payment simulation only. No real GCash or Maya transaction is processed."
+                                    else "Finance records are read-only. Payment actions are completed through the authorized school finance office.",
+                                    color = StudentMuted, fontSize = 11.sp, lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                    if (demoPaymentEnabled) {
+                        financePortalPaymentTargets(statement.items).forEach { target ->
+                            item {
+                                Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(12.dp)) {
+                                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(target.label, color = StudentBrown, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Outstanding " + money(target.balance), color = StudentMuted, fontSize = 11.sp)
+                                        }
+                                        Button(
+                                            enabled = !state.isCached && !state.isPortalPaymentBusy,
+                                            onClick = {
+                                                viewModel.clearPortalDemoPayment()
+                                                selectedDemoPaymentTarget = target
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = StudentBrown)
+                                        ) { Text("Pay (demo)") }
+                                    }
+                                }
                             }
                         }
                     }
@@ -265,6 +297,22 @@ fun StudentWorkspaceScreen(viewModel: StudentWorkspaceViewModel, onBack: () -> U
             }
         }
     }
+    PortalDemoPaymentDialog(
+        target = selectedDemoPaymentTarget,
+        payment = state.portalPayment,
+        busy = state.isPortalPaymentBusy,
+        error = state.portalPaymentError,
+        onDismiss = {
+            if (state.portalPayment?.status != "PENDING") {
+                selectedDemoPaymentTarget = null
+                viewModel.clearPortalDemoPayment()
+            }
+        },
+        onStartPayment = { amount, selectedMethod ->
+            selectedDemoPaymentTarget?.let { viewModel.startPortalDemoPayment(it.assessmentId, amount, selectedMethod) }
+        },
+        onConfirmPayment = viewModel::confirmPortalDemoPayment
+    )
 }
 
 @Composable

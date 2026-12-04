@@ -50,3 +50,17 @@ data class FinanceRecordedPaymentDto(val id: String, val studentId: String, val 
 data class FinanceNoteWriteDto(val note: String)
 data class FinanceReasonWriteDto(val reason: String)
 data class FinanceMutationResultDto(val id: String? = null, val status: String? = null)
+
+
+/* Student/Parent demo-gateway contracts; not real payment-provider charges. */
+data class FinancePortalPaymentWriteDto(val assessmentId: String, val amount: Double, val method: String)
+data class FinancePortalPaymentDto(
+    val id: String,
+    val orNumber: String,
+    val amount: Double,
+    val method: String,
+    val status: String,
+    val reference: String? = null,
+    val note: String? = null,
+    val paidAt: String? = null
+)
