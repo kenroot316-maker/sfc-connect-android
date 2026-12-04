@@ -63,6 +63,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           path: |
-            app/build/outputs/androidTest-results/connected/qa/debug/**
-            app/build/reports/androidTests/connected/qa/debug/**
+            app/build/outputs/androidTest-results/**
+            app/build/reports/androidTests/**
             app/build/outputs/logs/**

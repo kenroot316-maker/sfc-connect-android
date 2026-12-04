@@ -216,6 +216,7 @@ try {
     }
 
     Write-Host "Running QA-only Android UI/accessibility instrumentation tests"
+    $qaRunStartedAtUtc = [DateTime]::UtcNow
     & gradle --no-daemon --stacktrace :app:connectedQaDebugAndroidTest
     $gradleExitCode = $LASTEXITCODE
 
@@ -224,16 +225,31 @@ try {
     }
 
     # A zero Gradle exit code is not sufficient evidence that instrumentation
-    # tests actually ran. Require parseable JUnit XML and inspect every testcase.
-    $resultsPath = Join-Path (Get-Location) "app\build\outputs\androidTest-results\connected\qa\debug"
-    if (-not (Test-Path -LiteralPath $resultsPath -PathType Container)) {
-        throw "Android instrumentation result directory is missing: $resultsPath"
+    # tests actually ran. AGP nests flavor reports by build type first
+    # (for example connected/debug/flavors/qa), and that layout can vary across
+    # plugin versions. Search the connected instrumentation output root rather
+    # than assuming a fixed connected/qa/debug directory.
+    $resultsRoot = Join-Path (Get-Location) "app\build\outputs\androidTest-results"
+    if (-not (Test-Path -LiteralPath $resultsRoot -PathType Container)) {
+        throw "Android instrumentation result root is missing: $resultsRoot"
     }
 
-    $xmlFiles = @(Get-ChildItem -LiteralPath $resultsPath -Filter "TEST-*.xml" -File -Recurse -ErrorAction Stop)
+    # Ignore stale XML left by an interrupted earlier build. The checkout step
+    # may be unable to clean a few long Windows filenames, so only accept
+    # report files written during this instrumentation invocation.
+    $xmlFiles = @(
+        Get-ChildItem -LiteralPath $resultsRoot -Filter "TEST-*.xml" -File -Recurse -ErrorAction Stop |
+            Where-Object { $_.LastWriteTimeUtc -ge $qaRunStartedAtUtc.AddSeconds(-5) }
+    )
     if ($xmlFiles.Count -eq 0) {
-        throw "No connected Android JUnit XML was produced under $resultsPath. Gradle returned success, but QA cannot be verified."
+        $candidateReports = @(Get-ChildItem -LiteralPath $resultsRoot -Filter "*.xml" -File -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty FullName)
+        throw ("No fresh connected Android JUnit XML was produced under $resultsRoot. " +
+            "Gradle returned success, but QA cannot be verified. XML candidates: " +
+            ($candidateReports -join "; "))
     }
+    Write-Host "Found $($xmlFiles.Count) fresh connected Android JUnit XML report(s):"
+    $xmlFiles | ForEach-Object { Write-Host " - $($_.FullName)" }
 
     $total = 0
     $failures = 0
