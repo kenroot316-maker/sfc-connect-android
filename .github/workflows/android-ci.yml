@@ -1,156 +1,111 @@
 name: Android CI
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      performance_profile:
-        description: Build performance profile
-        required: true
-        type: choice
-        options:
-          - maximum
-          - fast
-        default: maximum
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-concurrency:
-  group: android-ci-${{ github.ref }}
-  # Do not kill an active Android build when another audit commit is pushed.
-  # The latest pending run may still replace an older pending run, but the
-  # current Gradle/test/APK job is allowed to finish.
-  cancel-in-progress: false
-
 jobs:
-  verify:
-    name: Build and test
-    runs-on: [self-hosted, Windows, X64, sfc-android]
-    timeout-minutes: 90
+  build-test:
+    name: Build and Test (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
         with:
-          persist-credentials: false
+          distribution: temurin
+          java-version: '17'
 
-      - name: Configure Gradle performance profile
-        shell: cmd
-        env:
-          REQUESTED_PROFILE: ${{ inputs.performance_profile || 'maximum' }}
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\configure-gradle-profile.ps1"
-
-      - name: Select installed JDK 17+
-        shell: cmd
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\ensure-jdk.ps1"
-
-      - name: Set up Android SDK
-        shell: cmd
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\setup-android-sdk.ps1"
-
-      - name: Install Android SDK components
-        shell: cmd
+      - name: Set up Android SDK (pinned)
         run: |
-          call "%ANDROID_HOME%\cmdline-tools\16.0\bin\sdkmanager.bat" --sdk_root="%ANDROID_HOME%" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          if errorlevel 1 exit /b %errorlevel%
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Check dependency repository DNS and HTTPS
-        shell: cmd
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\check-dependency-network.ps1"
+      - name: Install Gradle 8.13 (no wrapper in repo) + cache ~/.gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
 
-      - name: Install cached Gradle 8.13
-        id: install_gradle
-        shell: cmd
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\scripts\install-gradle.ps1"
+      - name: Configure Gradle performance profile (RAM-aware)
+        run: |
+          RAM_MB=$(free -m | awk '/^Mem:/{print $2}')
+          if [ "$RAM_MB" -ge 9216 ]; then
+            GRADLE_MEM="-Xmx5g -XX:MaxMetaspaceSize=1g"
+            WORKERS=4
+            PROFILE=maximum
+          else
+            GRADLE_MEM="-Xmx3g -XX:MaxMetaspaceSize=768m"
+            WORKERS=2
+            PROFILE=fast
+          fi
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=$GRADLE_MEM -Dfile.encoding=UTF-8"
+            echo "org.gradle.workers.max=$WORKERS"
+            echo "org.gradle.parallel=true"
+            echo "org.gradle.caching=true"
+            echo "org.gradle.configureondemand=true"
+          } > ~/.gradle/gradle.properties
+          echo "Detected ${RAM_MB} MB RAM -> profile: $PROFILE, workers: $WORKERS"
+          if [ "$PROFILE" != "maximum" ]; then
+            echo "Runner below 9216 MB RAM: Gradle profile degraded from maximum to fast." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: Verify Gradle configuration
-        shell: cmd
-        run: gradle --version
+      - name: Unit tests (QA + Live)
+        run: |
+          gradle --version
+          gradle :app:testQaDebugUnitTest :app:testLiveDebugUnitTest --stacktrace
 
-      - name: Run unit tests
-        shell: cmd
-        run: gradle --stacktrace :app:testQaDebugUnitTest :app:testLiveDebugUnitTest
+      - name: Assemble QA debug APK
+        run: gradle :app:assembleQaDebug --stacktrace
 
-      - name: Assemble debug APK
-        shell: cmd
-        run: gradle --stacktrace :app:assembleQaDebug :app:assembleLiveDebug
+      - name: Assemble Live debug APK
+        run: gradle :app:assembleLiveDebug --stacktrace
 
-      - name: Upload isolated QA APK
-        id: upload_qa
-        if: success()
-        continue-on-error: true
-        timeout-minutes: 10
+      - name: Verify QA APK exists
+        run: |
+          APK=$(ls app/build/outputs/apk/qa/debug/*.apk 2>/dev/null || true)
+          if [ -z "$APK" ]; then
+            echo "QA debug APK not found after assemble."
+            exit 1
+          fi
+          ls -la app/build/outputs/apk/qa/debug/
+
+      - name: Verify Live APK exists
+        run: |
+          APK=$(ls app/build/outputs/apk/live/debug/*.apk 2>/dev/null || true)
+          if [ -z "$APK" ]; then
+            echo "Live debug APK not found after assemble."
+            exit 1
+          fi
+          ls -la app/build/outputs/apk/live/debug/
+
+      - name: Upload QA debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: sfc-connect-qa-debug
+          name: qa-debug-apk
           path: app/build/outputs/apk/qa/debug/*.apk
-          if-no-files-found: error
           compression-level: 0
           retention-days: 7
+          if-no-files-found: error
+          retry-attempts: 3
+          retry-delay: 15000
 
-      - name: Retry isolated QA APK upload
-        id: retry_upload_qa
-        if: steps.upload_qa.outcome == 'failure'
-        continue-on-error: true
-        timeout-minutes: 10
+      - name: Upload Live debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: sfc-connect-qa-debug
-          path: app/build/outputs/apk/qa/debug/*.apk
-          if-no-files-found: error
-          compression-level: 0
-          overwrite: true
-          retention-days: 7
-
-      - name: Verify QA APK artifact
-        if: always()
-        shell: cmd
-        env:
-          FIRST_UPLOAD: ${{ steps.upload_qa.outcome }}
-          RETRY_UPLOAD: ${{ steps.retry_upload_qa.outcome }}
-          ARTIFACT_LABEL: QA
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
-
-      - name: Upload live school-system APK
-        id: upload_live
-        if: success()
-        continue-on-error: true
-        timeout-minutes: 10
-        uses: actions/upload-artifact@v4
-        with:
-          name: sfc-connect-live-debug
-          path: app/build/outputs/apk/live/debug/*.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-      - name: Retry live school-system APK upload
-        id: retry_upload_live
-        if: steps.upload_live.outcome == 'failure'
-        continue-on-error: true
-        timeout-minutes: 10
-        uses: actions/upload-artifact@v4
-        with:
-          name: sfc-connect-live-debug
-          path: app/build/outputs/apk/live/debug/*.apk
-          if-no-files-found: error
-          compression-level: 0
-          overwrite: true
-          retention-days: 7
-
-      - name: Verify Live APK artifact
-        if: always()
-        shell: cmd
-        env:
-          FIRST_UPLOAD: ${{ steps.upload_live.outcome }}
-          RETRY_UPLOAD: ${{ steps.retry_upload_live.outcome }}
-          ARTIFACT_LABEL: Live
-        run: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".github\\scripts\\verify-artifact-upload.ps1"
-
-      - name: Stop Gradle daemons
-        if: always() && steps.install_gradle.outcome == 'success'
-        shell: cmd
-        run: gradle --stop
+          name: live-debug-apk
