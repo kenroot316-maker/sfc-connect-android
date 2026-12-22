@@ -43,7 +43,7 @@ Offline snapshots are displayed as read-only and marked as cached. Sign-out clea
 
 ## Build and CI
 
-- Android CI runs on the Windows self-hosted runner labeled `sfc-android`.
+- Android CI runs on GitHub-hosted `ubuntu-latest` runners; no self-hosted runner is required.
 - CI runs QA and Live variant unit tests, assembles both installable debug APKs, and uploads them as separate artifacts.
 - Open the project in a compatible Android Studio release and allow Gradle sync.
 
