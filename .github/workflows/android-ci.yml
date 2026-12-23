@@ -108,4 +108,10 @@ jobs:
       - name: Upload Live debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: live-debug-apk
+          name: live-debug-apk  
+          path: app/build/outputs/apk/live/debug/*.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+          retry-attempts: 3
+          retry-delay: 15000
