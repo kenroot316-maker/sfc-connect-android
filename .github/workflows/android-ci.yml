@@ -32,8 +32,19 @@ jobs:
 
       - name: Set up Android SDK (pinned)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+                 SDKM="$(command -v sdkmanager || true)"
+                 if [ -z "$SDKM" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+                 SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+                 fi
+                 if [ -n "$SDKM" ]; then
+                 yes | "$SDKM" --licenses > /dev/null || true
+                 "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+                 else
+                 echo "sdkmanager unavailable on image; verifying preinstalled pinned components".    
+                 test -d "$ANDROID_HOME/platforms/android-36" || { echo "platforms;android-36 missing"; exit 1; }
+                 test -d "$ANDROID_HOME/build-tools/36.0.0" || { echo "build-tools;36.0.0 missing"; exit 1; }
+                 fi
+        
 
       - name: Install Gradle 8.13 (no wrapper in repo) + cache ~/.gradle
         uses: gradle/actions/setup-gradle@v4
