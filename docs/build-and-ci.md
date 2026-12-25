@@ -1,13 +1,14 @@
 # Build and CI
 
 ## Continuous integration
-The GitHub Actions workflow runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. It:
+The Android CI workflow runs on GitHub-hosted `ubuntu-latest` runners — no self-hosted runner is required — on pushes to `main`, pull requests targeting `main`, and manual dispatch. It:
 1. Checks out the repository.
-2. Sets up JDK 17.
-3. Installs Gradle 8.13 through the Gradle setup action.
-4. Runs local unit tests.
-5. Assembles a debug APK.
-6. Publishes the debug APK as a short-lived workflow artifact.
+2. Applies the RAM-aware Gradle performance profile detected at job start (`maximum` on standard runners: 5 GB JVM heap, 4 workers, parallel execution; automatically degrades to `fast` below ~9 GB of available RAM and notes it in the job summary).
+3. Sets up JDK 17 (Temurin) via `actions/setup-java`.
+4. Pins the Android SDK components the build declares: `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`.
+5. Installs Gradle 8.13 via `gradle/actions/setup-gradle`, which also caches `~/.gradle` between runs.
+6. Runs both flavor unit-test suites (`:app:testQaDebugUnitTest`, `:app:testLiveDebugUnitTest`).
+7. Assembles QA and live debug APKs and uploads them as separate short-lived artifacts with retry-verified uploads.
 
 The workflow does not sign or publish a release APK, deploy to Vercel, or access school production systems.
 
