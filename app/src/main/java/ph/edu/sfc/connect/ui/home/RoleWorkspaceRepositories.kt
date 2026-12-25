@@ -12,6 +12,7 @@ import ph.edu.sfc.connect.domain.repository.AttendanceRepository
 import ph.edu.sfc.connect.domain.repository.GradingRepository
 import ph.edu.sfc.connect.domain.repository.ExcusesRepository
 import ph.edu.sfc.connect.domain.repository.MediaRepository
+import ph.edu.sfc.connect.domain.repository.AdminUsersRepository
 
 /**
  * Authenticated, role-scoped adapters created from the selected QA or Live API session.
@@ -30,5 +31,6 @@ data class RoleWorkspaceRepositories(
     val attendance: AttendanceRepository? = null,
     val grading: GradingRepository? = null,
     val excuses: ExcusesRepository? = null,
-    val media: MediaRepository? = null
+    val media: MediaRepository? = null,
+    val adminUsers: AdminUsersRepository? = null
 )
