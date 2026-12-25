@@ -77,6 +77,10 @@ import ph.edu.sfc.connect.ui.academic.AcademicScreen
 import ph.edu.sfc.connect.ui.academic.AcademicViewModel
 import ph.edu.sfc.connect.ui.admissions.AdmissionAdminScreen
 import ph.edu.sfc.connect.ui.admissions.AdmissionAdminViewModel
+import ph.edu.sfc.connect.ui.admin.governance.AdminGovernanceScreen
+import ph.edu.sfc.connect.ui.admin.governance.AdminGovernanceViewModel
+import ph.edu.sfc.connect.ui.admin.users.AdminUsersScreen
+import ph.edu.sfc.connect.ui.admin.users.AdminUsersViewModel
 import ph.edu.sfc.connect.ui.communication.CommunicationScreen
 import ph.edu.sfc.connect.ui.communication.CommunicationViewModel
 import ph.edu.sfc.connect.ui.elections.ElectionAdminScreen
@@ -97,8 +101,6 @@ import ph.edu.sfc.connect.ui.grading.FacultyGradebookScreen
 import ph.edu.sfc.connect.ui.grading.FacultyGradebookViewModel
 import ph.edu.sfc.connect.ui.excuses.ExcusesScreen
 import ph.edu.sfc.connect.ui.excuses.ExcusesViewModel
-import ph.edu.sfc.connect.ui.admin.users.AdminUsersScreen
-import ph.edu.sfc.connect.ui.admin.users.AdminUsersViewModel
 
 private val SfcBrown = Color(0xFF3F2A20)
 private val SfcBrownLight = Color(0xFF735541)
@@ -122,6 +124,7 @@ private object AppDestination {
     const val Attendance = "attendance"
     const val Gradebook = "gradebook"
     const val Excuses = "excuses"
+    const val Governance = "governance"
     const val AdminUsers = "admin-users"
 }
 
@@ -208,6 +211,14 @@ private fun serviceItems(user: AuthenticatedUser): List<ServiceItem> {
         if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER", "CAMPUS_ADMIN")) {
             add(ServiceItem("User & account administration", "Manage school accounts, roles and access", AppDestination.AdminUsers, Icons.Outlined.AdminPanelSettings))
         }
+        if (user.role in setOf("SUPER_ADMIN", "HR_OFFICER", "CAMPUS_ADMIN", "PRINCIPAL")) {
+            add(ServiceItem(
+                "Governance & oversight",
+                "Network metrics, campus configuration and audit trail",
+                AppDestination.Governance,
+                Icons.Outlined.AdminPanelSettings
+            ))
+        }
         add(ServiceItem("Updates & inbox", "Announcements and personal notifications", AppDestination.Inbox, Icons.Outlined.Campaign))
     }
 }
@@ -238,6 +249,13 @@ fun RoleHomeScreen(
             role = user.role,
             offlineStore = offlineStore,
             cacheNamespace = "account:${user.userId}:communication"
+        )
+    }
+    val governanceViewModel = remember(user.userId, user.role, user.isOfflineSession) {
+        AdminGovernanceViewModel(
+            repository = repositories?.governance,
+            role = user.role,
+            ownCampusId = user.campusId
         )
     }
     val adminUsersViewModel = remember(user.userId, user.role, user.isOfflineSession) {
@@ -446,6 +464,14 @@ fun RoleHomeScreen(
             composable(AppDestination.Excuses) {
                 ExcusesScreen(
                     viewModel = excusesViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(AppDestination.Governance) {
+                AdminGovernanceScreen(
+                    viewModel = governanceViewModel,
+                    role = user.role,
+                    ownCampusId = user.campusId,
                     onBack = { navController.popBackStack() }
                 )
             }
