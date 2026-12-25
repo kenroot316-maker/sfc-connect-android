@@ -107,11 +107,13 @@ class AdminGovernanceViewModel(
     }
 
     fun openCampus(campusId: String) {
-        val source = repository ?: return
+        // Role boundary is enforced first: a Campus Admin may only ever open the
+        // campus their account is assigned to, even when no API session exists.
         if (role == "CAMPUS_ADMIN" && campusId != ownCampusId) {
             _uiState.value = _uiState.value.copy(errorMessage = "Campus administrators can only open their assigned campus.")
             return
         }
+        val source = repository ?: return
         viewModelScope.launch {
             source.loadCampusDetail(campusId).fold(
                 onSuccess = { campus -> _uiState.value = _uiState.value.copy(selectedCampus = campus, errorMessage = null) },
