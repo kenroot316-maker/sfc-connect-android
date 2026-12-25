@@ -36,7 +36,7 @@ class AdminGovernanceRepositoryImpl(
             networkApi.networkSummary(bearer, tenant).checked { dto ->
                 NetworkSummary(
                     generatedAt = dto.generatedAt,
-                    campuses = dto.campuses.map(CampusMetricsDto::toDomain),
+                    campuses = dto.campuses.map { it.toDomain() },
                     totals = dto.totals?.toDomain()
                 )
             }
