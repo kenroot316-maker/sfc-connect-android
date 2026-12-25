@@ -71,6 +71,34 @@ class TasksRepositoryImpl(
         return request { token, campus -> api.publishFacultyTask(token, campus, taskId).checked() }
     }
 
+    override suspend fun loadFacultyTaskDetail(taskId: String): Result<FacultyTaskAuthorDetailDto> {
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.facultyTaskDetail(token, campus, taskId).checked() }
+    }
+
+    override suspend fun updateFacultyTask(
+        taskId: String,
+        body: UpdateFacultyTaskRequestDto
+    ): Result<FacultyTaskActionResultDto> {
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.updateFacultyTask(token, campus, taskId, body).checked() }
+    }
+
+    override suspend fun archiveFacultyTask(taskId: String): Result<FacultyTaskActionResultDto> {
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.archiveFacultyTask(token, campus, taskId).checked() }
+    }
+
+    override suspend fun unarchiveFacultyTask(taskId: String): Result<FacultyTaskActionResultDto> {
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.unarchiveFacultyTask(token, campus, taskId).checked() }
+    }
+
+    override suspend fun duplicateFacultyTask(taskId: String): Result<FacultyTaskActionResultDto> {
+        if (!canManageOwnTeachingLoad) return Result.failure(TasksFailure.Forbidden)
+        return request { token, campus -> api.duplicateFacultyTask(token, campus, taskId).checked() }
+    }
+
     override suspend fun loadStudentTaskDetail(taskId: String): Result<StudentTaskDetailDto> {
         if (role != "STUDENT") return Result.failure(TasksFailure.Forbidden)
         return request { token, campus -> api.studentTaskDetail(token, campus, taskId).checked() }

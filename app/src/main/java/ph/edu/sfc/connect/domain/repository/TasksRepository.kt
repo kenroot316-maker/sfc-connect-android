@@ -8,6 +8,8 @@ import ph.edu.sfc.connect.data.remote.tasks.GradeTaskSubmissionResultDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskLoadDto
 import ph.edu.sfc.connect.data.remote.tasks.CreateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskActionResultDto
+import ph.edu.sfc.connect.data.remote.tasks.FacultyTaskAuthorDetailDto
+import ph.edu.sfc.connect.data.remote.tasks.UpdateFacultyTaskRequestDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTasksDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskDetailDto
 import ph.edu.sfc.connect.data.remote.tasks.StudentTaskStartResultDto
@@ -29,6 +31,11 @@ interface TasksRepository {
     suspend fun loadFacultyTaskLoads(): Result<List<FacultyTaskLoadDto>>
     suspend fun createFacultyTask(body: CreateFacultyTaskRequestDto): Result<FacultyTaskActionResultDto>
     suspend fun publishFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>
+    suspend fun loadFacultyTaskDetail(taskId: String): Result<FacultyTaskAuthorDetailDto>
+    suspend fun updateFacultyTask(taskId: String, body: UpdateFacultyTaskRequestDto): Result<FacultyTaskActionResultDto>
+    suspend fun archiveFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>
+    suspend fun unarchiveFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>
+    suspend fun duplicateFacultyTask(taskId: String): Result<FacultyTaskActionResultDto>
     suspend fun loadStudentTaskDetail(taskId: String): Result<StudentTaskDetailDto>
     suspend fun startStudentTask(taskId: String): Result<StudentTaskStartResultDto>
     suspend fun autosaveStudentTask(taskId: String, body: StudentTaskWorkRequestDto): Result<StudentTaskAutosaveResultDto>
