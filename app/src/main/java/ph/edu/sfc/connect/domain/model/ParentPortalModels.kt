@@ -13,7 +13,8 @@ data class ParentChildDetail(
     val profile: StudentPortalData,
     val grades: StudentGradesData,
     val attendance: StudentAttendanceData,
-    val finance: ParentFinanceData
+    val finance: ParentFinanceData,
+    val schedule: StudentScheduleData? = null
 )
 data class ParentFinanceData(
     val assessmentTotal: Double, val paid: Double, val balance: Double,
@@ -26,5 +27,6 @@ data class ParentAssessment(
 data class ParentAssessmentItem(val name: String, val amount: Double)
 data class ParentPayment(
     val orNumber: String, val amount: Double, val method: String,
-    val status: String, val paidAt: String
+    val status: String, val paidAt: String,
+    val id: String? = null, val reference: String? = null, val note: String? = null
 )

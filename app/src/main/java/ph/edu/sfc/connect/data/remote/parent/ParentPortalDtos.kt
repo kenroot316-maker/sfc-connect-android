@@ -15,6 +15,7 @@ data class ParentChildSummaryDto(
 
 data class ParentChildDetailDto(
     val student: StudentIdentityDto? = null,
+    val schedule: StudentScheduleDto? = null,
     val grades: StudentGradesDto? = null,
     val attendance: StudentAttendanceDto? = null,
     val finance: ParentFinanceDto? = null
