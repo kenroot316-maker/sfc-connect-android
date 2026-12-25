@@ -17,6 +17,8 @@ import ph.edu.sfc.connect.data.remote.attendance.AttendanceApi
 import ph.edu.sfc.connect.data.remote.grading.GradingApi
 import ph.edu.sfc.connect.data.remote.excuses.ExcusesApi
 import ph.edu.sfc.connect.data.remote.media.MediaApi
+import ph.edu.sfc.connect.data.remote.governance.AdminGovernanceApi
+import ph.edu.sfc.connect.data.remote.governance.NetworkApi
 import ph.edu.sfc.connect.data.remote.users.AdminUsersApi
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -128,6 +130,12 @@ object ApiClientFactory {
             baseUrl,
             httpClient.newBuilder().retryOnConnectionFailure(false).build()
         ).create(ExcusesApi::class.java)
+
+    fun createAdminGovernanceApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AdminGovernanceApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(AdminGovernanceApi::class.java)
+
+    fun createNetworkApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): NetworkApi =
+        createValidatedRetrofit(baseUrl, httpClient).create(NetworkApi::class.java)
 
     fun createAdminUsersApi(baseUrl: String, httpClient: OkHttpClient = defaultHttpClient()): AdminUsersApi =
         createValidatedRetrofit(
