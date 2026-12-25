@@ -12,6 +12,7 @@ import ph.edu.sfc.connect.domain.repository.AttendanceRepository
 import ph.edu.sfc.connect.domain.repository.GradingRepository
 import ph.edu.sfc.connect.domain.repository.ExcusesRepository
 import ph.edu.sfc.connect.domain.repository.MediaRepository
+import ph.edu.sfc.connect.domain.repository.AdminGovernanceRepository
 import ph.edu.sfc.connect.domain.repository.AdminUsersRepository
 
 /**
@@ -32,5 +33,6 @@ data class RoleWorkspaceRepositories(
     val grading: GradingRepository? = null,
     val excuses: ExcusesRepository? = null,
     val media: MediaRepository? = null,
-    val adminUsers: AdminUsersRepository? = null
+    val adminUsers: AdminUsersRepository? = null,
+    val governance: AdminGovernanceRepository? = null
 )
